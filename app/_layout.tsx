@@ -3,9 +3,10 @@ import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useContext } from 'react';
+import { useEffect } from 'react';
 import 'react-native-reanimated';
 import { AuthContext, AuthProvider } from '../contexts/AuthContext';
+import { useAuthGate } from '../hooks/useAuthGate';
 import "../global.css";
 
 // font imports
@@ -63,17 +64,24 @@ export default function RootLayout() {
 
 
 
+import { useAuth } from '../contexts/AuthContext';
+import { ActivityIndicator, View } from 'react-native';
+
 function RootLayoutNav() {
-  const { user } = useContext(AuthContext) || {};
-  // If user is authenticated, show (main) group, else show (auth) group
+  // Central guard handles all routing decisions including welcome screen exposure
+  useAuthGate();
+  const { loading } = useAuth();
   return (
     <ThemeProvider value={DefaultTheme}>
+      {loading && (
+        <View style={{ position: 'absolute', top:0, left:0, right:0, bottom:0, zIndex: 50, alignItems:'center', justifyContent:'center', backgroundColor: 'rgba(255,255,255,0.85)'}}>
+          <ActivityIndicator size="large" />
+        </View>
+      )}
       <Stack screenOptions={{ headerShown: false }}>
-        {user ? (
-          <Stack.Screen name="(main)" />
-        ) : (
-          <Stack.Screen name="(auth)" />
-        )}
+        <Stack.Screen name="(auth)" />
+        <Stack.Screen name="(onboarding)" />
+        <Stack.Screen name="(main)" />
       </Stack>
     </ThemeProvider>
   );
