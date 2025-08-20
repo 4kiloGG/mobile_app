@@ -33,3 +33,7 @@ yarn-error.*
 
 # typescript
 *.tsbuildinfo
+
+
+# some unnecessary files in my codebase, I will remove them
+my-expo-app/
