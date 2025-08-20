@@ -1,0 +1,12 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+	.btn { @apply rounded-xl py-4 px-4 flex-row items-center justify-center active:opacity-90; }
+	.btn-primary { @apply btn bg-forest text-white shadow-xl shadow-forest/30; }
+	.btn-outline { @apply btn border border-lemongrass/40 bg-lemongrass/30 text-forest; }
+	.heading-xl { @apply text-[26px] font-extrabold tracking-tight text-forest font-display; }
+	.body-sm-muted { @apply text-charcoal/60 text-sm font-inter; }
+	.input { @apply bg-white border border-gray-300 rounded-xl px-4 py-3 text-charcoal font-inter focus:border-forest; }
+}

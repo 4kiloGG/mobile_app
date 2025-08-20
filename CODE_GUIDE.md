@@ -1,57 +1,138 @@
-# Project Code Structure & Quality Principles
+# Mobile Code Structure & Quality Guide
 
-This document serves as a guiding reference for all contributors. Always follow these principles to ensure a maintainable, scalable, and high-quality codebase.
+Authoritative reference for building and maintaining the React Native (Expo) application.
 
-## 1. Separation of Concerns
-- Keep business logic, data access, and presentation layers strictly separated.
-- Each module or file should have a single responsibility.
-- Avoid mixing unrelated logic in the same file or function.
+## 1. Directory Layout (Top Level)
+```
+app/                  # Expo Router entrypoints (screens only)
+	(auth)/             # Authentication flow group (login, registration, onboarding slides)
+	(main)/             # Post-auth screens (dashboard, tabs, etc.)
+	shared/             # Reusable layout wrappers (optional)
+components/
+	primitives/         # Low-level UI building blocks (Button, Input, Typography, Card, Icon)
+	forms/              # Form-specific components (RegistrationForm, LoginForm)
+	composite/          # Higher-level composed widgets (ProfileHeader, AnnouncementList)
+contexts/             # React context providers (AuthContext, ThemeContext)
+services/             # API layer (http client, feature service modules)
+theme/                # Color tokens, typography, spacing, gradients, shadows
+utils/                # Pure utilities (date, formatting, validation helpers)
+schemas/              # TypeScript types & Zod schemas (form & API contracts)
+tests/                # Jest + React Testing Library tests
+assets/               # Fonts, images, static resources
+```
 
-## 2. Modularity & Reusability
-- Organize code into logical modules (e.g., routes, controllers, services, models, utils).
-- Write small, focused functions and classes that do one thing well.
-- Reuse code by creating utility functions or shared modules.
+Keep only route files in `app/` – all logic/UI abstractions belong under `components/` or feature folders.
 
-## 3. Readability & Understandability
-- Use clear, descriptive names for files, functions, variables, and classes.
-- Write self-explanatory code; use comments to clarify complex logic.
-- Structure files and folders logically (e.g., `routes/`, `services/`, `models/`, `tests/`).
-- Avoid deep nesting and long files; split code as needed.
+## 2. Naming Conventions
+- React components: `PascalCase.tsx`.
+- Utility / service / schema files: `kebab-case.ts`.
+- Folder names: lower-kebab (except route group parentheses).
+- Avoid duplicate screen copies (one canonical route file).
 
-## 4. Documentation
-- Document all public APIs, endpoints, and modules.
-- Use docstrings and comments to explain the purpose and usage of functions and classes.
-- Maintain a clear and up-to-date README and other project documentation.
+## 3. Components Architecture
+| Layer        | Purpose | Rules |
+|--------------|---------|-------|
+| primitives   | Styling + minimal props | No business logic or network calls |
+| forms        | Form state, validation, submit handler | Uses services; no navigation side-effects beyond success callbacks |
+| composite    | Compose primitives + forms into sections | Accept data via props |
+| screens      | Fetch/prepare data, wire navigation, render composition | No complex styling duplication |
 
-## 5. Software Design Best Practices
-- Apply established design patterns where appropriate (e.g., MVC, Repository, Service Layer).
-- Use dependency injection and inversion of control for flexibility and testability.
-- Avoid hardcoding values; use configuration files or environment variables.
-- Handle errors and exceptions gracefully; never expose sensitive information.
+Prefer composition over inheritance. Keep components pure (no side-effects in render). Memoize only when measurable benefit.
 
-## 6. Code Quality & Consistency
-- Enforce consistent code style and formatting (use linters and formatters).
-- Follow language and framework conventions.
-- Avoid code duplication; refactor repeated logic.
-- Write unit, integration, and end-to-end tests for critical logic.
-- Use version control (e.g., Git) with clear commit messages.
+## 4. Styling & Theming
+- Tailwind (NativeWind) utilities for speed; centralize brand colors in `theme/colors.ts` & `tailwind.config.js`.
+- Abstract repeated utility class bundles into semantic component classes via `@layer components` in `global.css` (e.g. `.btn-primary`, `.heading-xl`).
+- Use semantic font utilities: `font-display`, `font-inter`, not raw family names in multiple places.
+- Gradients & elevations defined in `theme/` (e.g. `gradients.ts`).
 
-## 7. Security & Privacy
-- Validate and sanitize all user input.
-- Use secure authentication and authorization mechanisms.
-- Store sensitive data securely; never commit secrets to version control.
-- Follow best practices for data privacy and protection.
+## 5. Forms & Validation
+- Define a Zod schema per form in `schemas/` (e.g. `schemas/registration.ts`).
+- Surface inline errors directly below inputs; disable submit while pending.
+- Never store plaintext passwords after submission.
 
-## 8. Collaboration & Review
-- Use pull requests and code reviews for all changes.
-- Provide constructive feedback and be open to suggestions.
-- Keep communication clear and respectful.
+## 6. State Management
+- React Context: only for global cross-cutting concerns (auth, theme, feature flags).
+- Server state (announcements, profiles): prefer a lightweight fetch wrapper; consider TanStack Query when complexity grows.
+- Derived UI state kept local to components.
 
-## 9. Continuous Improvement
-- Regularly review and refactor code to maintain quality.
-- Stay updated with new best practices and technologies.
-- Encourage learning and knowledge sharing within the team.
+## 7. Services & API Layer
+- Single exported fetch-based client in `services/api/client.ts` handling:
+	- Base URL (from `EXPO_PUBLIC_API_BASE_URL`)
+	- JSON serialization
+	- Auth header injection (from AuthContext token)
+	- Error normalization -> `{ code, message, status }`
+- Only introduce axios if we later require request cancellation tokens, upload/download progress, or advanced interceptors.
+- Feature service modules (e.g. `services/auth.ts`) expose typed functions returning domain shapes.
+- All network errors normalized to a standard `{ code, message }` object.
+
+## 8. Auth
+- Auth token stored securely (e.g., SecureStore on device) & loaded once at bootstrap.
+- Refresh / sign-out logic centralized (no scattered token mutations).
+- Never embed service role keys in mobile code.
+
+## 9. Error Handling & UX
+- Show non-blocking toast/snackbar for recoverable errors; inline for form validation.
+- Log unexpected errors (development console only); avoid leaking stack traces to users.
+- Provide empty, loading, and error states for all data-driven screens.
+
+## 10. Accessibility
+- Proper `accessibilityLabel`, focus order, touch target size ≥ 44x44.
+- Text contrast respects WCAG AA against background colors.
+
+## 11. Performance
+- Avoid anonymous functions inside large lists; use `useCallback` or separate components.
+- Use FlatList/SectionList for scrollable collections.
+- Lazy-load secondary screens; code-split heavy modules if bundle grows.
+
+## 12. Testing Strategy
+| Level        | Tools | Scope |
+|--------------|-------|-------|
+| Unit         | Jest  | Pure utilities, small helpers |
+| Component    | React Testing Library | Forms submit, button states |
+| Integration  | RTL + mocked services | Auth flow (login success/fail) |
+| E2E (future) | Detox/Appium | Critical journeys (registration → dashboard) |
+
+Minimum bar for a new form: validation error test + successful submit test.
+
+## 13. File Size & Complexity Limits
+- Max screen file length: ~200 lines (extract if larger).
+- Max component cyclomatic complexity: 10 (refactor when exceeded).
+
+## 14. Commit & Branching
+- Conventional commits: `feat:`, `fix:`, `refactor:`, `chore:`, `test:`, `docs:`.
+- Branch naming: `feat/<area>-<short-desc>` (e.g. `feat/auth-refresh-token`).
+
+## 15. Dependency Guidelines
+- Prefer built-in APIs + lightweight libs. Avoid adding a package for trivial utilities.
+- All new dependencies require justification (size, maintenance, security).
+
+## 16. Secrets & Configuration
+- Only public (anon) Supabase key in mobile `.env` (prefixed `EXPO_PUBLIC_`).
+- No service role, API secrets, or private keys in mobile bundle.
+- `EXPO_PUBLIC_API_BASE_URL` defines backend base; fallback is baked default (update for each environment).
+- Avoid editing generated `expo-env.d.ts`; it's ignored and not committed.
+
+## 17. Logging & Analytics (future)
+- Wrap analytics calls in a single module; never scatter vendor SDK calls.
+- Respect user privacy & opt-out flags.
+
+## 18. Deletion & Deprecation
+- Mark with `// @deprecated <reason>`; remove after two release cycles.
+- Delete unused duplicate screens promptly.
+
+## 19. Review Checklist (PR Template)
+- [ ] No duplicate screens/components
+- [ ] Components follow layer (screen vs form vs primitive)
+- [ ] Styling uses semantic utilities where possible
+- [ ] All network calls via services layer
+- [ ] Form validation present & tested
+- [ ] No secrets / service role keys
+- [ ] Types & schemas updated
+- [ ] README / code comments updated if behavior changed
+
+## 20. Continuous Improvement
+- Regular audit for dead code & duplicated Tailwind classes.
+- Track bundle size; remove stale pkg versions.
 
 ---
-
-**Always refer to this guide before writing, reviewing, or refactoring code. Quality and clarity are the foundation of a successful project.**
+**Adhere to this guide before writing, reviewing, or refactoring. Consistency compounds velocity.**
