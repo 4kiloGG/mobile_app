@@ -33,7 +33,7 @@ npm run test:ci
 - Fetch-based API client with error normalization.
 - Zod schemas for form validation (login & registration).
 - Primitives (`Button`, `TextField`, `Typography`, `Card`, `SocialButton`) for consistent styling.
-- AuthContext handles token persistence (SecureStore), hydration, signIn/signOut.
+- AuthContext handles token persistence (SecureStore), hydration, signIn/signOut, profile completeness gating.
 
 ## Adding a New Form
 1. Create schema in `schemas/` with Zod
@@ -48,6 +48,16 @@ Create `services/<feature>.ts` and use `apiGet/apiPost` from `services/api/clien
 - Token refresh / silent reauth
 - TanStack Query for server state
 - E2E via Detox
+ - Profile auto-fetch & caching hook (useProfileGate)
+
+## Onboarding Flow (Progressive Profile Completion)
+1. User registers (basic fields only) and confirms email.
+2. User logs in; backend returns `profile_complete` flag.
+3. If false, user is redirected to `/(onboarding)/complete-profile` screen.
+4. User submits phone, academic_year, department. Backend responds with updated completeness.
+5. On success, modal confirmation navigates to main area.
+
+Defensive guard exists in main index to re-route if profile becomes incomplete.
 
 ---
 Keep style tokens DRY, prefer composition, and update the code guide when introducing new patterns.

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Pressable, Alert } from 'react-native';
+import { View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { registerStudent } from '../../services/registration';
 import { registrationSchema } from '../../schemas/registration';
@@ -7,6 +7,7 @@ import TextField from '../primitives/TextField';
 import Button from '../primitives/Button';
 import { Typography } from '../primitives/Typography';
 import SocialButton from '../primitives/SocialButton';
+import ModalNotice from '../primitives/ModalNotice';
 
 export default function RegistrationForm({ onSuccess }: { onSuccess?: () => void }) {
   const [firstName, setFirstName] = useState('');
@@ -15,6 +16,7 @@ export default function RegistrationForm({ onSuccess }: { onSuccess?: () => void
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ first_name?: string; last_name?: string; email?: string; password?: string }>({});
+  const [showSuccess, setShowSuccess] = useState(false);
   const router = useRouter();
 
   const handleRegister = async () => {
@@ -33,21 +35,21 @@ export default function RegistrationForm({ onSuccess }: { onSuccess?: () => void
     setLoading(true);
     try {
       await registerStudent(parse.data);
-      Alert.alert('Success', 'Registration successful! Please check your email to confirm your account.');
       if (onSuccess) onSuccess();
       setFirstName('');
       setLastName('');
       setEmail('');
       setPassword('');
+      setShowSuccess(true);
     } catch (e: any) {
-      Alert.alert('Registration Failed', e.message || 'An error occurred.');
+      setErrors(prev => ({ ...prev, email: e.message || 'Registration failed' }));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <View className="flex-1 -mt-8 rounded-t-3xl bg-white px-6 pt-8 pb-6 shadow-2xl border-t border-lemongrass/30">
+  <View className="flex-1 -mt-8 rounded-t-3xl bg-white px-6 pt-8 pb-6 shadow-2xl border-t border-lemongrass/30">
       <View className="items-center mb-6">
         <View className="h-1.5 w-16 bg-lemongrass/60 rounded-full mb-4" />
         <Typography variant="headingXL">Create account</Typography>
@@ -65,6 +67,14 @@ export default function RegistrationForm({ onSuccess }: { onSuccess?: () => void
       <Pressable onPress={() => router.push('/(auth)/login')} className="py-2 items-center">
         <Typography variant="bodySmMuted" className="text-[12px]">Already have an account? <Typography className="text-forest font-inter-semibold">Login</Typography></Typography>
       </Pressable>
+      <ModalNotice
+        open={showSuccess}
+        title="Confirm your email"
+        message="We sent a confirmation link to your inbox. Verify your email, then log in."
+        confirmLabel="Go to Login"
+        onConfirm={() => { setShowSuccess(false); router.replace('/(auth)/login'); }}
+        onClose={() => { setShowSuccess(false); }}
+      />
     </View>
   );
 }

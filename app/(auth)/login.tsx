@@ -9,6 +9,7 @@ import Button from '../../components/primitives/Button';
 import SocialButton from '../../components/primitives/SocialButton';
 import { Typography } from '../../components/primitives/Typography';
 import { useAuth } from '../../contexts/AuthContext';
+import ModalNotice from '../../components/primitives/ModalNotice';
 import { loginSchema } from '../../schemas/auth';
 
 const illustration = require('../../assets/images/splash-icon.png');
@@ -19,6 +20,7 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const { signIn } = useAuth();
+  const [showConfirmNotice, setShowConfirmNotice] = useState(false);
   const router = useRouter();
 
   const handleLogin = async () => {
@@ -37,10 +39,19 @@ export default function LoginScreen() {
     }
     setLoading(true);
     try {
-  await signIn(email, password);
-  router.replace('/(main)');
+  const res = await signIn(email, password);
+  if (!res.profile_complete) {
+    router.replace('/(onboarding)/complete-profile');
+  } else {
+    router.replace('/(main)');
+  }
     } catch (e: any) {
-      Alert.alert('Login Failed', e.message || 'Error logging in');
+      const msg = e.message || '';
+      if (/confirm/i.test(msg) || /not.*confirm/i.test(msg) || /email.*verify/i.test(msg)) {
+        setShowConfirmNotice(true);
+      } else {
+        Alert.alert('Login Failed', msg || 'Error logging in');
+      }
     } finally {
       setLoading(false);
     }
@@ -58,7 +69,7 @@ export default function LoginScreen() {
         </View>
         <Image source={illustration} resizeMode="contain" className="w-full h-full" style={{ maxHeight: 240 }} />
       </LinearGradient>
-      <View className="flex-1 -mt-6 rounded-t-3xl bg-white px-6 pt-8 pb-8 shadow-2xl border-t border-lemongrass/30">
+  <View className="flex-1 -mt-6 rounded-t-3xl bg-white px-6 pt-8 pb-8 shadow-2xl border-t border-lemongrass/30">
         <View className="items-center mb-6">
           <View className="h-1.5 w-16 bg-lemongrass/60 rounded-full mb-4" />
           <Typography variant="headingXL">Welcome back</Typography>
@@ -77,6 +88,14 @@ export default function LoginScreen() {
         <Pressable onPress={() => router.push('/(auth)/registration')}>
           <Typography variant="bodySmMuted" className="text-center">Don't have an account? <Typography className="text-forest font-inter-semibold">Register</Typography></Typography>
         </Pressable>
+        <ModalNotice
+          open={showConfirmNotice}
+          title="Confirm your email"
+          message="Your email is not confirmed yet. Please verify via the link we sent to your inbox."
+          confirmLabel="Got it"
+          onConfirm={() => setShowConfirmNotice(false)}
+          onClose={() => setShowConfirmNotice(false)}
+        />
       </View>
     </View>
   );
