@@ -1,0 +1,25 @@
+import { apiGet } from './api/client';
+
+export interface EventSummary {
+  id: string;
+  title: string;
+  description?: string | null;
+  starts_at: string;
+  ends_at?: string | null;
+  location?: string | null;
+  created_at: string;
+}
+
+export interface UpcomingEventsResponse {
+  items: EventSummary[];
+  next_cursor?: string | null;
+}
+
+export async function listUpcomingEvents(params: { days?: number; limit?: number; cursor?: string } = {}): Promise<UpcomingEventsResponse> {
+  const q: string[] = [];
+  if (params.days) q.push(`days=${params.days}`);
+  if (params.limit) q.push(`limit=${params.limit}`);
+  if (params.cursor) q.push(`cursor=${encodeURIComponent(params.cursor)}`);
+  const qs = q.length ? `?${q.join('&')}` : '';
+  return apiGet<UpcomingEventsResponse>(`/events/upcoming${qs}`);
+}

@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext, ReactNode, useEffect, useCallback } from 'react';
+import React, { createContext, useState, useContext, ReactNode, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
@@ -38,6 +38,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   // Placeholder user decode; expand with JWT claims or profile fetch later.
   const [user, setUser] = useState<User | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
+  const profileAttemptedRef = useRef(false);
 
   const persistToken = useCallback(async (newToken: string | null, refreshToken?: string) => {
     setToken(newToken);
@@ -90,17 +91,28 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   // Prefetch profile once token present but user missing (e.g., persisted token reload)
   useEffect(() => {
     const run = async () => {
-      if (user || !token || profileLoading) return;
+      if (user || !token || profileLoading || profileAttemptedRef.current) return;
+      profileAttemptedRef.current = true;
       setProfileLoading(true);
       try {
         const res = await getMyProfile(token);
+        if (!res?.profile?.user_id) {
+          await persistToken(null);
+          setUser(null);
+          return;
+        }
         setUser(prev => prev ? prev : { id: res.profile.user_id, token, role: (res.profile.role || undefined), profileComplete: !!res.profile_complete, refreshToken: undefined });
-      } catch (e) {
-        // Ignore; likely 404 until completed registration path
+      } catch (e: any) {
+        // If unauthorized token, clear it to force login; otherwise just stop retrying (defer to user action)
+        if (e?.status === 401) {
+          await persistToken(null);
+          setUser(null);
+        }
+        // Other errors (e.g., 404) mean profile not yet created; do nothing further.
       } finally { setProfileLoading(false); }
     };
     run();
-  }, [token, user, profileLoading]);
+  }, [token, user, profileLoading, persistToken]);
 
   // Bind auth accessor for API client (refresh flow)
   useEffect(() => {
@@ -120,6 +132,10 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     const res = await login({ email, password });
     const accessToken = res.access_token;
     if (!accessToken) throw new Error('No token in response');
+    if (!res.user_id) {
+      await persistToken(null);
+      throw new Error('Invalid authentication response');
+    }
     await persistToken(accessToken, res.refresh_token);
   setUser({ id: res.user_id, token: accessToken, role: (res.role || undefined), profileComplete: !!res.profile_complete, refreshToken: res.refresh_token });
     // Fire-and-forget profile fetch to sync any latest fields

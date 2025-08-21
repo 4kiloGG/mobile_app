@@ -4,6 +4,13 @@ export interface AnnouncementSummary {
   id: string;
   title: string;
   created_at: string;
+  tags?: string[];
+}
+
+export interface Announcement extends AnnouncementSummary {
+  body: string;
+  updated_at?: string;
+  created_by?: string | null;
 }
 
 export interface AnnouncementListResponse {
@@ -17,4 +24,8 @@ export async function listAnnouncements(params: { limit?: number; cursor?: strin
   if (params.cursor) q.push(`cursor=${encodeURIComponent(params.cursor)}`);
   const qs = q.length ? `?${q.join('&')}` : '';
   return apiGet<AnnouncementListResponse>(`/announcements${qs}`);
+}
+
+export async function getAnnouncement(id: string): Promise<Announcement> {
+  return apiGet<Announcement>(`/announcements/${id}`);
 }

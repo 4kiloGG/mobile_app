@@ -1,8 +1,12 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { View, FlatList, RefreshControl, ActivityIndicator, Pressable } from 'react-native';
+import { useRouter } from 'expo-router';
+import TagChip from '../../components/primitives/TagChip';
 import { Typography } from '../../components/primitives/Typography';
 import Card from '../../components/primitives/Card';
+import Skeleton from '../../components/primitives/Skeleton';
 import { listAnnouncements, AnnouncementSummary } from '../../services/announcements';
+import { formatRelative } from '../../utils/relative-time';
 
 interface State {
   items: AnnouncementSummary[];
@@ -14,6 +18,7 @@ interface State {
 }
 
 export default function AnnouncementsScreen() {
+  const router = useRouter();
   const [state, setState] = useState<State>({
     items: [],
     loading: true,
@@ -55,20 +60,25 @@ export default function AnnouncementsScreen() {
   };
 
   const renderItem = ({ item }: { item: AnnouncementSummary }) => (
-    <Card className="mb-3">
-      <Typography variant="body" className="font-semibold mb-1">{item.title}</Typography>
-      <Typography variant="bodySmMuted" className="text-gray-500">{new Date(item.created_at).toLocaleString()}</Typography>
-    </Card>
+    <Pressable
+      onPress={() => router.push({ pathname: '/announcements/[id]', params: { id: item.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={`View announcement ${item.title}`}
+    >
+      <Card className="mb-3">
+        <Typography variant="body" className="font-semibold mb-1">{item.title}</Typography>
+        {item.tags && item.tags.length > 0 && (
+          <View className="flex-row flex-wrap mb-1">
+            {item.tags.slice(0,3).map(t => <TagChip key={t} label={t} />)}
+            {item.tags.length > 3 && <Typography variant="bodySmMuted" className="ml-1">+{item.tags.length - 3}</Typography>}
+          </View>
+        )}
+  <Typography variant="bodySmMuted" className="text-gray-500">{formatRelative(item.created_at)}</Typography>
+      </Card>
+    </Pressable>
   );
 
-  if (state.loading && !state.refreshing && state.items.length === 0) {
-    return (
-      <View className="flex-1 items-center justify-center">
-        <ActivityIndicator />
-        {state.error ? <Typography className="mt-3 text-red-500">{state.error}</Typography> : null}
-      </View>
-    );
-  }
+  const loadingSkeletons = state.loading && state.refreshing;
 
   return (
     <FlatList
@@ -78,9 +88,19 @@ export default function AnnouncementsScreen() {
       renderItem={renderItem}
       refreshControl={<RefreshControl refreshing={state.refreshing} onRefresh={onRefresh} />}
       ListHeaderComponent={<Typography variant="headingLg" className="mb-4">Announcements</Typography>}
-      ListEmptyComponent={!state.loading ? (
+      ListEmptyComponent={loadingSkeletons ? (
+        <View>
+          {[0,1,2].map(i => (
+            <Card key={i} className="mb-3 p-4">
+              <Skeleton height={18} className="mb-3" />
+              <Skeleton height={12} width={140} className="mb-2" />
+              <Skeleton height={12} width={100} />
+            </Card>
+          ))}
+        </View>
+      ) : (
         <Card><Typography>No announcements yet.</Typography></Card>
-      ) : null}
+      )}
       ListFooterComponent={
         <View className="py-6">
           {state.error && !state.loading && (
