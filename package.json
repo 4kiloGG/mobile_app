@@ -13,12 +13,16 @@
   },
   "jest": {
     "preset": "jest-expo",
-    "setupFilesAfterEnv": ["<rootDir>/tests/setup.ts"]
+    "setupFilesAfterEnv": [
+      "<rootDir>/tests/setup.ts"
+    ]
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.1",
     "@expo-google-fonts/sora": "^0.4.1",
     "@expo/vector-icons": "^14.1.0",
+    "@react-native-async-storage/async-storage": "^2.2.0",
+    "@react-native-community/datetimepicker": "^8.4.4",
     "@react-navigation/native": "^7.1.6",
     "@testing-library/jest-native": "^5.4.3",
     "@testing-library/react-native": "^13.3.1",
@@ -26,6 +30,7 @@
     "clsx": "^2.1.1",
     "expo": "~53.0.20",
     "expo-font": "~13.3.2",
+    "expo-image-picker": "^16.1.4",
     "expo-linear-gradient": "^14.1.5",
     "expo-linking": "~7.1.7",
     "expo-router": "~5.1.4",
@@ -40,6 +45,7 @@
     "react-dom": "19.0.0",
     "react-native": "0.79.5",
     "react-native-animatable": "^1.4.0",
+    "react-native-markdown-display": "^7.0.2",
     "react-native-reanimated": "~3.17.4",
     "react-native-safe-area-context": "^5.4.0",
     "react-native-screens": "~4.11.1",

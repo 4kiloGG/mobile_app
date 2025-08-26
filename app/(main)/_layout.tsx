@@ -10,6 +10,7 @@ export default function MainTabsLayout() {
       <Tabs.Screen name="events" options={{ title: 'Events' }} />
       <Tabs.Screen name="community" options={{ title: 'Community' }} />
       <Tabs.Screen name="hub" options={{ title: 'My Hub' }} />
+  <Tabs.Screen name="more" options={{ title: 'More' }} />
     </Tabs>
   );
 }

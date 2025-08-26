@@ -1,4 +1,4 @@
-import { apiGet } from './api/client';
+import { apiGet } from '@/services/api/client';
 
 export interface EventSummary {
   id: string;
@@ -8,6 +8,8 @@ export interface EventSummary {
   ends_at?: string | null;
   location?: string | null;
   created_at: string;
+  image_path?: string | null;
+  image_alt?: string | null;
 }
 
 export interface UpcomingEventsResponse {

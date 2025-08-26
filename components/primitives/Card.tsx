@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, ViewProps } from 'react-native';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 import clsx from 'clsx';
 
 interface CardProps extends ViewProps {
@@ -8,9 +9,12 @@ interface CardProps extends ViewProps {
 }
 
 export const Card: React.FC<CardProps> = ({ className, style, padded = true, children, ...rest }) => {
+  const { mode, colors } = useThemeTokens();
+  const bg = mode === 'dark' ? colors.surface : 'white';
+  const border = mode === 'dark' ? 'border-olive/30' : 'border-lemongrass/20';
   return (
     <View
-      className={clsx('bg-white rounded-2xl shadow-xl shadow-forest/10 border border-lemongrass/20', padded && 'p-4', className)}
+      className={clsx(bg === 'white' ? 'bg-white' : 'bg-[#111C18]', 'rounded-2xl shadow-xl', border, padded && 'p-4', className)}
       style={style}
       {...rest}
     >

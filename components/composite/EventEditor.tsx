@@ -1,0 +1,241 @@
+import React, { useState, useCallback, useRef } from 'react';
+import { View, TextInput, Pressable, ScrollView, NativeSyntheticEvent, TextInputSelectionChangeEventData, Keyboard, Platform } from 'react-native';
+import { Typography } from '../primitives/Typography';
+import MediaImagePicker from '../forms/MediaImagePicker';
+import MarkdownToolbar, { MarkdownAction } from '@/components/forms/MarkdownToolbar';
+import MarkdownRenderer from '@/components/primitives/MarkdownRenderer';
+import { useThemeTokens } from '@/contexts/ThemeContext';
+import { useColor } from '@/hooks/useColor';
+import DateTimeField from '@/components/forms/DateTimeField';
+import { isValidISODateTime } from '@/utils/datetime';
+import { useToast } from '@/components/primitives/Toast';
+
+interface EventInitial {
+  title?: string;
+  description?: string | null;
+  starts_at?: string; // ISO
+  ends_at?: string | null;
+  location?: string | null;
+  image_path?: string | null;
+  image_alt?: string | null;
+}
+
+interface Props {
+  initial?: EventInitial;
+  loading?: boolean;
+  submitLabel?: string;
+  onSubmit: (data: { title: string; description: string; starts_at: string; ends_at?: string | null; location?: string | null; image_path?: string | null; image_alt?: string | null; }) => Promise<void>;
+  onCancel?: () => void;
+}
+
+// Event editor reuses markdown for description (optional rich formatting).
+export default function EventEditor({ initial, loading, submitLabel = 'Save', onSubmit, onCancel }: Props) {
+  const [title, setTitle] = useState(initial?.title || '');
+  const [description, setDescription] = useState(initial?.description || '');
+  const [location, setLocation] = useState(initial?.location || '');
+  const [startsAt, setStartsAt] = useState(initial?.starts_at || '');
+  const [endsAt, setEndsAt] = useState(initial?.ends_at || '');
+  const [image, setImage] = useState<{ path: string; url: string; alt?: string | null } | null>(initial?.image_path ? { path: initial.image_path, url: initial.image_path, alt: initial.image_alt } : null);
+  const [alt, setAlt] = useState(initial?.image_alt || '');
+  const [error, setError] = useState<string | null>(null);
+  const [startsError, setStartsError] = useState<string | null>(null);
+  const [endsError, setEndsError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const descRef = useRef<TextInput | null>(null);
+  const selectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
+  const { colors } = useThemeTokens();
+  const bgSurface = useColor('surface').color;
+  const bgSurfaceAlt = useColor('surfaceAlt').color;
+  const borderColor = useColor('outline').color;
+  const textMuted = useColor('textMuted').color;
+  const textColor = useColor('text').color;
+  const primaryColor = colors.primary;
+  const dangerColor = colors.danger;
+  const { show } = useToast();
+
+  const applyWrap = (start: string, end: string = start) => {
+    setDescription(prev => {
+      const { start: s, end: e } = selectionRef.current;
+      if (s === e) {
+        const insertion = start + end;
+        const next = prev.slice(0, s) + insertion + prev.slice(e);
+        selectionRef.current = { start: s + start.length, end: s + start.length };
+        return next;
+      }
+      const before = prev.slice(0, s);
+      const selected = prev.slice(s, e);
+      const after = prev.slice(e);
+      const next = before + start + selected + end + after;
+      const caret = before.length + start.length + selected.length + end.length;
+      selectionRef.current = { start: caret, end: caret };
+      return next;
+    });
+  };
+
+  const insertAtCursor = (text: string) => {
+    setDescription(prev => {
+      const { start: s, end: e } = selectionRef.current;
+      const before = prev.slice(0, s);
+      const after = prev.slice(e);
+      const newPos = s + text.length;
+      selectionRef.current = { start: newPos, end: newPos };
+      return before + text + after;
+    });
+  };
+
+  const onSelectionChange = (e: NativeSyntheticEvent<TextInputSelectionChangeEventData>) => {
+    selectionRef.current = e.nativeEvent.selection;
+  };
+
+  const onAction = useCallback((action: MarkdownAction) => {
+    if (action !== 'preview') descRef.current?.focus();
+    const wrap = (token: string) => applyWrap(token, token);
+    switch (action) {
+      case 'bold': wrap('**'); break;
+      case 'italic': wrap('*'); break;
+      case 'h1': insertAtCursor('\n# '); break;
+      case 'h2': insertAtCursor('\n## '); break;
+      case 'ul': insertAtCursor('\n- '); break;
+      case 'quote': insertAtCursor('\n> '); break;
+      case 'code': wrap('`'); break;
+      case 'codeBlock': insertAtCursor('\n```\ncode\n```\n'); break;
+      case 'link': insertAtCursor('[text](https://)'); break;
+      case 'image': insertAtCursor('![alt](https://)'); break;
+      case 'preview': Keyboard.dismiss(); setPreview(p => !p); break;
+    }
+  }, []);
+
+  const handleSubmit = async () => {
+    setError(null);
+    if (!title.trim()) { setError('Title required'); show('Title required', 'error'); return; }
+    if (!startsAt.trim()) { setError('Start time required'); setStartsError('Required'); show('Start time required', 'error'); return; }
+    if (!isValidISODateTime(startsAt.trim())) { setStartsError('Invalid datetime'); show('Invalid start datetime', 'error'); return; }
+    if (endsAt && !isValidISODateTime(endsAt.trim())) { setEndsError('Invalid datetime'); show('Invalid end datetime', 'error'); return; }
+    if (endsAt && isValidISODateTime(endsAt) && isValidISODateTime(startsAt) && new Date(endsAt) < new Date(startsAt)) { setEndsError('End before start'); show('End time must be after start', 'error'); return; }
+    setSubmitting(true);
+    try {
+      await onSubmit({
+        title: title.trim(),
+        description: description.trim(),
+        starts_at: startsAt.trim(),
+        ends_at: endsAt ? endsAt.trim() : null,
+        location: location.trim() || null,
+        image_path: image?.path,
+        image_alt: alt || null,
+      });
+      show('Event saved', 'success');
+    } catch (e: any) {
+      const msg = e?.message || 'Failed to save';
+      setError(msg);
+      show(msg, 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const baseInputStyle = {
+    backgroundColor: bgSurface,
+    borderColor,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    color: textColor,
+    fontSize: 16,
+    lineHeight: 24,
+  } as const;
+
+  return (
+    <View style={{ paddingBottom: 8 }}>
+      {error && <Typography style={{ color: dangerColor }} className="mb-2">{error}</Typography>}
+  <MediaImagePicker entity="event" value={image} onChange={(v) => { setImage(v); if (!alt && v?.alt) setAlt(v.alt); }} />
+      {image && (
+        <TextInput
+          placeholder="Image alt text (accessibility)"
+          value={alt}
+          onChangeText={setAlt}
+          editable={!submitting && !loading}
+          className="border border-gray-300 rounded px-3 py-2 mt-2 mb-3"
+        />
+      )}
+      <TextInput
+        placeholder="Title"
+        placeholderTextColor={textMuted}
+        value={title}
+        onChangeText={setTitle}
+        editable={!submitting && !loading}
+        style={[baseInputStyle, { marginBottom: 14 }]}
+      />
+      <View style={{ flexDirection: Platform.OS === 'web' ? 'row' : 'column', gap: 12, marginBottom: 4 }}>
+        <View style={{ flex:1 }}>
+          <DateTimeField
+            label="Starts"
+            value={startsAt}
+            onChange={(iso) => { setStartsAt(iso); setStartsError(null); }}
+            required
+            error={startsError}
+            disabled={submitting || loading}
+          />
+        </View>
+        <View style={{ flex:1 }}>
+          <DateTimeField
+            label="Ends"
+            value={endsAt}
+            onChange={(iso) => { setEndsAt(iso); setEndsError(null); }}
+            error={endsError}
+            disabled={submitting || loading}
+          />
+        </View>
+      </View>
+      <TextInput
+        placeholder="Location (optional)"
+        placeholderTextColor={textMuted}
+        value={location}
+        onChangeText={setLocation}
+        editable={!submitting && !loading}
+        style={[baseInputStyle, { marginBottom: 14 }]}
+      />
+      <View style={{ marginBottom: 14 }}>
+        <MarkdownToolbar onAction={onAction} previewing={preview} />
+      </View>
+      {preview ? (
+        <View style={{ borderWidth:1, borderColor, backgroundColor: bgSurfaceAlt, padding:16, borderRadius:18, marginBottom:16, maxHeight:420 }}>
+          <ScrollView>
+            <MarkdownRenderer content={description || '*Nothing to preview*'} />
+          </ScrollView>
+        </View>
+      ) : (
+        <TextInput
+          ref={descRef}
+          placeholder="Description (Markdown supported)"
+          placeholderTextColor={textMuted}
+          value={description}
+          onChangeText={setDescription}
+          multiline
+          onSelectionChange={onSelectionChange}
+          editable={!submitting && !loading}
+          style={[baseInputStyle, { minHeight: 360, textAlignVertical: 'top', paddingTop: Platform.OS === 'ios' ? 18 : 16 }]}
+        />
+      )}
+      <View style={{ flexDirection: 'row' }}>
+        {onCancel && (
+          <Pressable
+            onPress={onCancel}
+            disabled={submitting}
+            style={{ paddingHorizontal:20, paddingVertical:14, borderRadius:16, backgroundColor: bgSurfaceAlt, borderWidth:1, borderColor, marginRight:14 }}
+          >
+            <Typography style={{ color: textColor }}>Cancel</Typography>
+          </Pressable>
+        )}
+        <Pressable
+          onPress={handleSubmit}
+          disabled={submitting}
+          style={{ paddingHorizontal:26, paddingVertical:14, borderRadius:16, backgroundColor: primaryColor, opacity: submitting ? 0.75 : 1 }}
+        >
+          <Typography style={{ color: '#FFFFFF', fontWeight: '600' }}>{submitting ? 'Saving…' : submitLabel}</Typography>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
