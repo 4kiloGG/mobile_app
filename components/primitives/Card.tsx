@@ -10,7 +10,7 @@ interface CardProps extends ViewProps {
 
 export const Card: React.FC<CardProps> = ({ className, style, padded = true, children, ...rest }) => {
   const { mode, colors } = useThemeTokens();
-  const bg = mode === 'dark' ? colors.surface : 'white';
+  const bg = mode === 'dark' ? colors.surfaceDepth : 'white';
   const border = mode === 'dark' ? 'border-olive/30' : 'border-lemongrass/20';
   return (
     <View

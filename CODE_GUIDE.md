@@ -45,6 +45,28 @@ Prefer composition over inheritance. Keep components pure (no side-effects in re
 - Use semantic font utilities: `font-display`, `font-inter`, not raw family names in multiple places.
 - Gradients & elevations defined in `theme/` (e.g. `gradients.ts`).
 
+### 4.1 Design System Phases (Current Focus)
+
+We operate a lean 2-phase plan to keep velocity on core product features (courses, grades, attendance) while ensuring UI scalability:
+
+Phase 1 – Foundation (in progress)
+- Centralized tokens: colors, spacing (4-based scale), radii, motion placeholders, elevation.
+- Primitive API standardization: Button, Card, Surface, Typography, Input, Badge/Tag use `variant`, `size`, `tone` where applicable.
+- No raw hex or ad-hoc spacing numbers (enforced by token audit script).
+- Introduce `Surface` primitive for container consistency to reduce duplicated shadows/background styling.
+- Keep visuals minimal—function over polish.
+
+Phase 2 – Advanced Polish (deferred)
+- Radiant backdrop & navigation light transitions.
+- Glass surfaces, refined shadow & elevation spec, gradient centralization.
+- Contrast + accessibility audits, motion refinement, visual regression tests.
+- Only executed after core domain feature set stabilizes.
+
+Rules Right Now:
+- New UI must consume tokens (no literals except temporary 1px borders).
+- Add variants before duplicating a primitive pattern.
+- Defer animation/visual flair unless it unblocks UX clarity.
+
 ## 5. Forms & Validation
 - Define a Zod schema per form in `schemas/` (e.g. `schemas/registration.ts`).
 - Surface inline errors directly below inputs; disable submit while pending.

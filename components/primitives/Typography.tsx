@@ -23,7 +23,7 @@ export const Typography: React.FC<TypoProps> = ({ variant = 'body', className, c
   // Could dynamically apply fontSize from typography.sizes if we decouple from Tailwind
   const { colors, mode } = useThemeTokens();
   const isMuted = variant === 'bodySmMuted' || variant === 'bodyXs';
-  const color = isMuted ? (mode === 'dark' ? '#8DA59D' : '#555555') : (mode === 'dark' ? colors.charcoal : colors.charcoal);
+  const color = isMuted ? (mode === 'dark' ? colors.textMuted : colors.textMuted) : colors.charcoal;
   const classes = baseVariantMap[variant];
   return (
     <Text className={clsx(classes, className)} style={[{ color }, style]} {...rest}>

@@ -1,0 +1,126 @@
+GitHub Copilot
+
+Below is a focused, phased refactor/visual evolution plan. Dense by design; each item = actionable.
+
+Requirements (extracted)
+Professional‑grade visual system & code quality.
+Global “sun light” (radiant top‑left) background aesthetic.
+Animated radiating expansion on navigation (not abrupt).
+Theme awareness (light/dark) and future extensibility.
+Thorough phased roadmap before coding to avoid drift.
+Phase 0 – Audit & Baseline
+Inventory: list all primitives, color usages, ad‑hoc class clusters.
+Metrics: current bundle size, first paint (app load), avg JS frame time.
+Produce style debt matrix (duplicate colors, inconsistent spacing, magic numbers).
+Freeze: add ESLint rule discouraging raw hex / spacing numbers outside tokens.
+Deliverables: Audit doc, screenshot catalog, token usage map.
+
+Phase 1 – Expanded Design Tokens
+Add/standardize:
+
+Color scales: primary, accentA|B|C, neutrals gray[50–950], semantic overlays, gradient seeds (sunCore, sunHalo, glassTint).
+Elevation: layered shadows + “ambient + key” spec; define blur radii.
+Motion: timing (xs=120, sm=180, md=240, lg=360 ms), curves (standard, entrance, exit, spring presets), stagger scale.
+Radiance: radiance { coreColor, haloColor, rayColor, intensityRange }.
+Opacity, zIndex scale (z.bg, z.radiance, z.surface, z.overlay).
+Typography scale review (line heights, tracking).
+Border radius scale consolidation.
+Deliverables: theme/tokens.ts (single export), migration script replacing old imports.
+
+Phase 2 – Layout & Spacing System
+Introduce spacing grid (4 or 8 base). Enforce via lint rule (disallow arbitrary pixel values except 1px hairlines).
+Create Stack, Inline, Grid layout primitives (gap prop).
+Replace ad‑hoc margin chains with these primitives incrementally (starting from top nav + hub).
+Deliverables: New layout primitives + updated 2–3 core screens.
+
+Phase 3 – Primitive Overhaul
+Targets: Button, Card, Typography, Input, new Surface, IconButton, Badge.
+
+Consistent prop API (variant, size, tone, elevation, asChild optional).
+Token-driven internal padding & radius.
+Accessibility: min touch target, focus outlines.
+Remove inline class duplication; map variants -> style objects.
+Deliverables: Refactored primitives + story (if using Storybook later) or component showcase screen.
+
+Phase 4 – Radiance Backdrop Foundation
+Create RadianceProvider + RadianceBackdrop. Concept:
+
+Single absolute positioned layer below navigation surfaces.
+Implementation path:
+Option A: SVG radial + angular (conic) simulation using multiple rotated linear gradients & masked radial alpha.
+Option B: Single SVG with radial gradient + “ray wedges” (Paths) whose opacity & rotation animate.
+Use Reanimated shared values: progress, intensity, rotation.
+Theme mapping: light mode warm (orange→gold→soft amber), dark mode deep ember (amber core → desaturated maroon halo).
+API: <RadianceBackdrop variant=\"default\" /> (future variants: calm, success state, etc.)
+Performance: precompute gradient stops; cache via React.memo. Avoid per-frame setState.
+Deliverables: Component + perf profile on low-end device emulator (target <1ms JS per frame).
+
+Phase 5 – Page Transition Light Burst
+Hook into router focus events:
+On routeDidFocus: animate progress 0→1 (scale/opacity of halo) over md timing; subtle rotation (e.g. 12°).
+On routeWillBlur: animate reverse with shortened exit curve.
+Introduce usePageRadiance({ variant, dampen? }) for screens needing reduced brightness (forms).
+Add reduced motion respect (user accessibility setting → skip large scale change, only fade).
+Deliverables: Hook + integrated in two representative screens.
+
+Phase 6 – Surfaces & Glass Layer
+Implement GlassSurface (backdrop blur + translucent fill). Fallback for Android w/o blur: flat tinted surface.
+Define elevation tokens mapping → backdrop blur + shadow preset.
+Standardize all primary containers to Surface/GlassSurface.
+Deliverables: Converted hub + forum + blog detail screens.
+
+Phase 7 – Dark / Light Parity & Contrast Validation
+Run automated contrast check (WCAG AA) on text roles against new backgrounds.
+Adjust halo opacity/darken text shadow for readability.
+Snapshot tests for both themes.
+Deliverables: Contrast report + adjustments.
+
+Phase 8 – Performance & Memory Pass
+Ensure radiance animation offloads to native (Reanimated). No layout thrash.
+Lazy-mount heavy gradients only once at root; per-screen variations via animated props, not new mounts.
+Use shouldRasterizeIOS / renderToHardwareTextureAndroid selectively (profile first).
+Deliverables: Frame timing before/after table (<60fps drops eliminated during navigation).
+
+Phase 9 – Testing & Regression Safety
+Visual regression: add lightweight PNG capture (Detox or screenshot lib) for 5 key screens both themes.
+Unit: token mapping tests (expect semantic color sets).
+Accessibility snapshots (TalkBack/VoiceOver labels present).
+Lint rule: forbid raw gradient definitions outside radiance.ts.
+Deliverables: Test suite additions + CI gating checklist.
+
+Phase 10 – Documentation & Governance
+Update CODE_GUIDE.md: new tokens section, motion spec, radiance pattern.
+Add “Design Decisions” ADR: why single backdrop vs per-screen gradient.
+Create theming cookbook examples.
+Add maintenance script scanning for non-token colors.
+Deliverables: Docs + ADR + lint config.
+
+Phase 11 – Rollout & Cleanup
+Incremental screen migration order (high traffic first).
+Remove deprecated styles, run codemod to replace old imports.
+Final audit closure: mark resolved debt items.
+Deliverables: Migration log, removed legacy files.
+
+Animation Technical Notes
+Use Reanimated useSharedValue + withTiming/withSpring.
+Radiance shapes:
+Core: large radial gradient (scale 1.4 → 1.0 on enter for subtle “settle”).
+Rays: 8–12 path wedges with gradient stroke, animate strokeDashoffset or opacity cycling (period ~6s, staggered).
+Color interpolation via interpolateColor(progress, [0,1],[haloDim, haloFull]).
+Provide CPU fallback: static gradient PNG under memory threshold.
+Accessibility & Settings
+Provide toggle: “Reduce visual effects” → disables ray rotation & large scale pulses.
+Honor system reduce motion (avoid large transforms).
+Quality Gates per Phase
+Each phase ships with: no TypeScript errors, ≤ existing bundle size + minimal overhead (<+30KB JS for radiance), tests updated, docs updated.
+Success Criteria
+Navigation transition perceives animated light in <250ms without frame drops.
+Style duplication reduced ≥60% (lines of tailwind utility clusters).
+Zero contrast violations (AA normal text).
+Consistent 60fps during radiance animation on mid‑tier Android emulator.
+Immediate Next (Phase 0 Kickoff)
+Generate style usage report (colors, spacing).
+Enumerate all primitive variants.
+Draft token delta proposal (color & motion).
+Present token table for approval.
+Confirm if you want me to begin Phase 0 audit (I’ll script a quick scan for raw hex + spacing constants) or adjust plan first. Let me know.

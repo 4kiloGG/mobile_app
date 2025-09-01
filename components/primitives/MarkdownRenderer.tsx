@@ -1,5 +1,4 @@
 import React from 'react';
-// @ts-ignore - types may not exist until dependency installed
 import Markdown from 'react-native-markdown-display';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { highlightCode } from '@/utils/syntaxHighlight';
@@ -19,9 +18,9 @@ export default function MarkdownRenderer({ content }: Props) {
         paragraph: { marginTop: 4, marginBottom: 12 },
         bullet_list: { marginBottom: 12 },
         list_item: { marginBottom: 6 },
-        code_inline: { backgroundColor: mode === 'dark' ? '#22322D' : '#F1F1F1', paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4 },
-        code_block: { backgroundColor: mode === 'dark' ? '#1A2925' : '#F5F5F5', padding: 12, borderRadius: 10, fontFamily: 'monospace' },
-        fence: { backgroundColor: mode === 'dark' ? '#1A2925' : '#F5F5F5', padding: 12, borderRadius: 10 },
+  code_inline: { backgroundColor: mode === 'dark' ? colors.codeInlineBg : colors.codeInlineBg, paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4 },
+  code_block: { backgroundColor: mode === 'dark' ? colors.codeBlockBg : colors.codeBlockBg, padding: 12, borderRadius: 10, fontFamily: 'monospace' },
+  fence: { backgroundColor: mode === 'dark' ? colors.codeBlockBg : colors.codeBlockBg, padding: 12, borderRadius: 10 },
         link: { color: colors.primary },
         bullet_list_icon: { color: colors.primary },
       }}

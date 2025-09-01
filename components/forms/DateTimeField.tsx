@@ -5,6 +5,7 @@ import DateTimePicker, { AndroidNativeProps, IOSNativeProps, WindowsNativeProps,
 import { Typography } from '../primitives/Typography';
 import { toLocalISOString, isValidISODateTime } from '@/utils/datetime';
 import { useColor } from '@/hooks/useColor';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 
 interface Props {
   label?: string;
@@ -26,7 +27,9 @@ export const DateTimeField: React.FC<Props> = ({ label, value, onChange, minimum
   const outline = useColor('outline').color;
   const surface = useColor('surface').color;
   const text = useColor('text').color;
-  const danger = '#dc2626';
+  const { colors } = useThemeTokens();
+  const danger = colors.statusError;
+  const action = colors.actionPrimaryFg;
 
   const open = () => {
     if (disabled) return;
@@ -74,7 +77,7 @@ export const DateTimeField: React.FC<Props> = ({ label, value, onChange, minimum
         />
       </Pressable>
       <Pressable onPress={open} disabled={disabled} style={{ position:'absolute', right:8, top: label ? 26 : 12, padding:6 }}>
-        <Typography variant="bodySm" style={{ color: '#2563eb' }}>Pick</Typography>
+        <Typography variant="bodySm" style={{ color: action }}>Pick</Typography>
       </Pressable>
       {error && <Typography variant="bodySmMuted" style={{ color: danger, marginTop:4 }}>{error}</Typography>}
       {/* iOS unified picker */}
@@ -91,7 +94,7 @@ export const DateTimeField: React.FC<Props> = ({ label, value, onChange, minimum
                 display="spinner"
               />
               <Pressable style={{ alignSelf:'flex-end', paddingHorizontal:16, paddingVertical:8 }} onPress={close}>
-                <Typography style={{ color: '#2563eb' }}>Done</Typography>
+                <Typography style={{ color: action }}>Done</Typography>
               </Pressable>
             </View>
           </Pressable>

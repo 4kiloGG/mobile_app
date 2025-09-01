@@ -5,9 +5,15 @@ import { ForumPost } from '@/schemas/forum/post';
 import { fetchForumPosts } from '@/services/forum';
 import { ForumPostCard } from '@/components/composite/forum/ForumPostCard';
 import { Typography } from '@/components/primitives/Typography';
+import { TouchableOpacity } from 'react-native';
+import { useAuth } from '@/contexts/AuthContext';
+import { useRouter } from 'expo-router';
+import { listen, AppEvents } from '@/utils/appEvents';
 
 export default function ForumListScreen() {
   const { colors } = useThemeTokens();
+  const { isAuthenticated } = useAuth();
+  const router = useRouter();
   const [items, setItems] = useState<ForumPost[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -25,6 +31,10 @@ export default function ForumListScreen() {
   }, [cursor, loading]);
 
   useEffect(() => { load(true); }, []);
+  useEffect(() => {
+    const off = listen(AppEvents.FORUM_CHANGED, () => load(true));
+    return () => { off(); };
+  }, [load]);
 
   const onRefresh = useCallback(() => { setRefreshing(true); load(true).finally(()=>setRefreshing(false)); }, [load]);
 
@@ -34,12 +44,21 @@ export default function ForumListScreen() {
         data={items}
         keyExtractor={item => item.id}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 72 }}
-        renderItem={({ item }) => <ForumPostCard post={item} onPress={()=>{}} />}
+  renderItem={({ item }) => <ForumPostCard post={item} onPress={()=> router.push({ pathname: '/(main)/community/forum/[id]', params: { id: item.id } })} />}
         ItemSeparatorComponent={()=> <View style={{ height: 12 }} />}
         onEndReachedThreshold={0.6}
         onEndReached={() => { if (cursor) load(); }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        ListHeaderComponent={<Typography variant="headingLg" className="mb-4 px-1">Forum</Typography>}
+        ListHeaderComponent={
+          <View className="px-1 mb-4 flex-row items-center justify-between">
+            <Typography variant="headingLg">Forum</Typography>
+            {isAuthenticated && (
+              <TouchableOpacity onPress={()=> router.push('/(main)/community/forum/create')} className="px-3 py-1 rounded-md bg-primary">
+                <Typography className="text-white" variant="bodySm">New</Typography>
+              </TouchableOpacity>
+            )}
+          </View>
+        }
         ListEmptyComponent={!loading ? <Typography className="px-1 mt-10 text-center text-muted-foreground">No discussions yet.</Typography> : null}
       />
     </View>

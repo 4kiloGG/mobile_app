@@ -13,13 +13,13 @@ export default function CommunityScreen() {
       <Card className="mb-3">
         <Typography className="mb-2">Explore knowledge and discussions.</Typography>
         <View className="flex-row gap-3">
-          <Link href="/(main)/community/blog/index" asChild>
+          <Link href="/(main)/community/blog" asChild>
             <TouchableOpacity className="flex-1 bg-primary/10 rounded-lg p-3" activeOpacity={0.75}>
               <Typography className="font-semibold mb-1">Blog</Typography>
               <Typography variant="bodySmMuted" className="text-muted-foreground">Articles & insights</Typography>
             </TouchableOpacity>
           </Link>
-          <Link href="/(main)/community/forum/index" asChild>
+          <Link href="/(main)/community/forum" asChild>
             <TouchableOpacity className="flex-1 bg-primary/10 rounded-lg p-3" activeOpacity={0.75}>
               <Typography className="font-semibold mb-1">Forum</Typography>
               <Typography variant="bodySmMuted" className="text-muted-foreground">Discussions & help</Typography>

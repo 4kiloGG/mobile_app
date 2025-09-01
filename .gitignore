@@ -36,4 +36,8 @@ yarn-error.*
 
 
 # some unnecessary files in my codebase, I will remove them
-my-expo-app/
+patches/
+*.txt
+phase_0_audit.md
+changes.txt
+changes2

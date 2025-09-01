@@ -2,13 +2,17 @@ import React, { useEffect, useRef } from 'react';
 import { View, TouchableOpacity, StyleSheet, Animated, LayoutChangeEvent } from 'react-native';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Feather } from '@expo/vector-icons';
+import { useThemeTokens } from '@/contexts/ThemeContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Fancy pill-style floating tab bar with elevated center action button
 export default function MainTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+  const { isAdmin } = useAuth();
   const insets = useSafeAreaInsets();
-  const activeColor = '#064434';
-  const inactiveColor = '#6b7d74';
+  const { colors, mode } = useThemeTokens();
+  const activeColor = colors.brandEmphasis;
+  const inactiveColor = colors.textSubtle;
   const positions = useRef<number[]>([]);
   const translate = useRef(new Animated.Value(0)).current;
   const progress = useRef<Animated.Value[]>([]);
@@ -36,7 +40,7 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
 
   return (
     <View pointerEvents="box-none" style={[styles.wrapper, { paddingBottom: (insets.bottom || 8) }]}>      
-      <View style={styles.pill}>
+      <View style={[styles.pill, { backgroundColor: colors.surfaceTranslucent, borderColor: colors.borderSubtle, shadowColor: colors.shadowTint }]}>
         {/* Floating highlight circle */}
         {positions.current.length === state.routes.length && (
           <Animated.View
@@ -51,7 +55,7 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
             ]}
           />
         )}
-        {state.routes.map((route, index) => {
+  {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const label = options.tabBarLabel !== undefined
             ? options.tabBarLabel
@@ -83,7 +87,7 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
           };
 
           const btnStyle = [styles.tabButton];
-          const color = isFocused ? '#FFFFFF' : inactiveColor;
+          const color = isFocused ? colors.primaryContrast : inactiveColor;
           const p = progress.current[index];
           const scale = p.interpolate({ inputRange: [0, 1], outputRange: [1, 1.25] });
 
@@ -106,6 +110,18 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
             </TouchableOpacity>
           );
         })}
+        {isAdmin && (
+          <TouchableOpacity
+            key="__admin_tab__"
+            accessibilityRole="button"
+            accessibilityLabel="Admin"
+            onPress={() => navigation.navigate('(admin)' as never)}
+            style={styles.tabButton}
+            activeOpacity={0.85}
+          >
+            <Feather name="shield" size={22} color={inactiveColor} />
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
@@ -121,17 +137,14 @@ const styles = StyleSheet.create({
   },
   pill: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFFFA',
     borderRadius: 40,
     paddingHorizontal: 18,
     paddingVertical: 10,
-    shadowColor: '#02241c',
     shadowOpacity: 0.18,
     shadowOffset: { width: 0, height: 6 },
     shadowRadius: 18,
     elevation: 12,
     borderWidth: 1,
-    borderColor: '#d7e3df',
   },
   tabButton: {
     flex: 1,
@@ -143,12 +156,10 @@ const styles = StyleSheet.create({
   },
   floating: {
     position: 'absolute',
-    top: 4, // centers relative to pill height (64) with circle 56
+    top: 4,
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#03291F',
-    shadowColor: '#02241c',
     shadowOpacity: 0.28,
     shadowOffset: { width: 0, height: 6 },
     shadowRadius: 14,

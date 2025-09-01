@@ -45,12 +45,12 @@ const ACTIONS: ActionDef[] = [
 
 export function MarkdownToolbar({ onAction, previewing, disabled }: Props) {
   const { colors, mode } = useThemeTokens();
-  const barBg = mode === 'dark' ? '#1A2622' : colors.surface;
-  const inactiveBg = mode === 'dark' ? '#20322D' : colors.bg;
+  const barBg = mode === 'dark' ? colors.surfaceAlt : colors.surface;
+  const inactiveBg = mode === 'dark' ? colors.codeBlockBg : colors.bg;
   const activeBg = colors.primary;
-  const inactiveFg = mode === 'dark' ? '#D0D8D4' : colors.primary;
-  const activeFg = '#FFFFFF';
-  const border = mode === 'dark' ? '#2E453E' : colors.lemongrass + '55';
+  const inactiveFg = mode === 'dark' ? colors.textMuted : colors.primary;
+  const activeFg = colors.primaryContrast;
+  const border = mode === 'dark' ? colors.borderSubtle : colors.lemongrass + '55';
 
   return (
     <View style={{ borderWidth: 1, borderColor: border, backgroundColor: barBg, borderRadius: 14, paddingVertical: 6, paddingHorizontal: 6 }}>

@@ -233,7 +233,7 @@ export default function EventEditor({ initial, loading, submitLabel = 'Save', on
           disabled={submitting}
           style={{ paddingHorizontal:26, paddingVertical:14, borderRadius:16, backgroundColor: primaryColor, opacity: submitting ? 0.75 : 1 }}
         >
-          <Typography style={{ color: '#FFFFFF', fontWeight: '600' }}>{submitting ? 'Saving…' : submitLabel}</Typography>
+          <Typography style={{ color: colors.primaryContrast, fontWeight: '600' }}>{submitting ? 'Saving…' : submitLabel}</Typography>
         </Pressable>
       </View>
     </View>

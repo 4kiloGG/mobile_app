@@ -21,7 +21,7 @@ jobs:
 
       - name: Start Expo Tunnel (background)
         run: |
-          npx expo start --tunnel --non-interactive &
+          npx expo start --tunnel $CI=1 &
           sleep 60 # Give expo some time to start up
 
       - name: Get Expo Tunnel URL

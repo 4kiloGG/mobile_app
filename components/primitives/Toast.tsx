@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, ReactNode, useCallback } from 'react';
-import { Animated, StyleSheet, Dimensions } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 
 interface ToastMessage { id: number; text: string; type?: 'info' | 'error' | 'success'; }
 interface ToastContextType { show: (text: string, type?: ToastMessage['type']) => void; }
@@ -24,10 +25,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export function useToast() { const ctx = useContext(ToastContext); if (!ctx) throw new Error('useToast outside provider'); return ctx; }
 
 function Toast({ text, type }: { text: string; type?: ToastMessage['type'] }) {
-  const bg = type === 'error' ? '#dc2626' : type === 'success' ? '#16a34a' : '#334155';
+  const { colors } = useThemeTokens();
+  const bg = type === 'error' ? colors.statusError : type === 'success' ? colors.statusSuccess : colors.statusInfo;
   return (
     <Animated.View style={[styles.container, { backgroundColor: bg }]}> 
-      {/* Simple; could animate in/out */}
       <Animated.Text style={styles.text}>{text}</Animated.Text>
     </Animated.View>
   );

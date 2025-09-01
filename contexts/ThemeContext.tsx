@@ -6,9 +6,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 interface ThemeValue {
   mode: tokens.ThemeMode;
   colors: ReturnType<typeof tokens.getColors>;
-  spacing: typeof tokens.spacing;
-  radii: typeof tokens.radii;
-  shadows: typeof tokens.shadows;
+  spacing: typeof import('../theme/spacing').spacing;
+  radii: typeof import('../theme/radius').radii;
+  shadows: typeof import('../theme/shadows').shadows;
   typography: typeof tokens.typography;
   gradients: typeof tokens.gradients;
   setMode: (m: tokens.ThemeMode) => void;
@@ -21,6 +21,7 @@ export const ThemeProvider: React.FC<PropsWithChildren> = ({ children }) => {
   const system = Appearance.getColorScheme() === 'dark' ? 'dark' : 'light';
   const [mode, setMode] = useState<tokens.ThemeMode>(system);
   // Load persisted preference
+  
   useEffect(() => {
     (async () => {
       try {
@@ -50,9 +51,9 @@ export const ThemeProvider: React.FC<PropsWithChildren> = ({ children }) => {
   const value: ThemeValue = {
     mode,
     colors: tokens.getColors(mode),
-    spacing: tokens.spacing,
-    radii: tokens.radii,
-    shadows: tokens.shadows,
+  spacing: (tokens as any).spacing.spacing || (tokens as any).spacing,
+  radii: (tokens as any).radii.radii || (tokens as any).radii,
+  shadows: (tokens as any).shadows.shadows || (tokens as any).shadows,
     typography: tokens.typography,
     gradients: tokens.gradients,
     setMode: handleSet,

@@ -1,0 +1,15 @@
+import { z } from 'zod';
+
+export const studentSummarySchema = z.object({
+  id: z.string(),
+  full_name: z.string().nullable().optional(),
+  department: z.string().nullable().optional(),
+  academic_year: z.string().nullable().optional(),
+});
+export type StudentSummary = z.infer<typeof studentSummarySchema>;
+
+export const studentsListResponseSchema = z.object({
+  items: z.array(studentSummarySchema),
+  next_cursor: z.string().nullable().optional(),
+});
+export type StudentsListResponse = z.infer<typeof studentsListResponseSchema>;
