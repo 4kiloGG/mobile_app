@@ -1,126 +1,78 @@
-GitHub Copilot
+Updated alignment based on your decisions (1 yes rename to allocation, 2 apostles mutable annually, 3 skip target size, 4 no year eligibility enforcement now, 5 yes ability to create new families if needed):
 
-Below is a focused, phased refactor/visual evolution plan. Dense by design; each item = actionable.
+Phase 3 (Allocation Preview & Commit) Goal: Allocate ONLY new freshmen (year 1) + any late adds into existing families; optionally spawn new families if there are extra leader pairs (mother+father) not yet forming a family (since #5 yes). Key Inputs (AllocationPreviewRequest):
 
-Requirements (extracted)
-Professional‑grade visual system & code quality.
-Global “sun light” (radiant top‑left) background aesthetic.
-Animated radiating expansion on navigation (not abrupt).
-Theme awareness (light/dark) and future extensibility.
-Thorough phased roadmap before coding to avoid drift.
-Phase 0 – Audit & Baseline
-Inventory: list all primitives, color usages, ad‑hoc class clusters.
-Metrics: current bundle size, first paint (app load), avg JS frame time.
-Produce style debt matrix (duplicate colors, inconsistent spacing, magic numbers).
-Freeze: add ESLint rule discouraging raw hex / spacing numbers outside tokens.
-Deliverables: Audit doc, screenshot catalog, token usage map.
+freshmen_ids: string[] (required; only unassigned students, typically academic_year=1)
+mother_ids: string[] (sophomore+; used only for forming new families when they are not already a family parent)
+father_ids: string[]
+apostle_ids: string[] (mutable each year; stored/updated if provided)
+allow_new_families: boolean (default true) – if true, create a new family for each (mother,father) pair where at least one parent is not already a parent in an active family.
+seed?: string (optional deterministic ordering for distribution; if absent, generated) Hash: sha256 of (sorted freshmen_ids + sorted mother_ids + sorted father_ids + sorted apostle_ids + allow_new_families + seed + existing_family_count).
+Preview Algorithm (light)
 
-Phase 1 – Expanded Design Tokens
-Add/standardize:
+Load existing active families, include member count (current_size) and parent IDs.
+Identify parent pairs eligible to form new families:
+Pair mother_ids[i] with father_ids[i] by index (shorter list padded with None) OR simpler: min(len(mothers), len(fathers)) zipped.
+Filter out pairs where both mother and father already serve as parents of some existing family (prevents duplicate new families).
+If allow_new_families: create preview family shells for each remaining pair (code = next sequential FXX).
+Combine existing families + new shells (initial projected_size = current_size + leaders if shell).
+Sort freshmen list deterministically (seed RNG shuffle or just sorted then seeded shuffle).
+Distribute freshmen round-robin across families sorted by current projected_size (ties by code) updating projected_size each assignment (simple balancing; no target threshold needed per decision #3).
+Apostles: If apostle_ids provided, map them in order round-robin to ALL families (existing + new) or record separately (since families may have single apostle_id field). If existing families already have apostle_id you may skip reassignment unless changing annually; you said mutable annually so: include a flag replace_apostles=true meaning we overwrite; default true this year.
+Build response families_preview entries: code, existing_family_id (if existing), new_family: boolean, added_freshmen_ids[], projected_size_after, current_size_before, dept_mix_delta (optional later—can defer to Phase 4).
+Return: { seed, hash, families_preview, warnings: [] }.
+Commit Endpoint (/families/allocation/commit) Input: same lists + accepted_preview_hash + replace_apostles? boolean. Steps:
 
-Color scales: primary, accentA|B|C, neutrals gray[50–950], semantic overlays, gradient seeds (sunCore, sunHalo, glassTint).
-Elevation: layered shadows + “ambient + key” spec; define blur radii.
-Motion: timing (xs=120, sm=180, md=240, lg=360 ms), curves (standard, entrance, exit, spring presets), stagger scale.
-Radiance: radiance { coreColor, haloColor, rayColor, intensityRange }.
-Opacity, zIndex scale (z.bg, z.radiance, z.surface, z.overlay).
-Typography scale review (line heights, tracking).
-Border radius scale consolidation.
-Deliverables: theme/tokens.ts (single export), migration script replacing old imports.
+Recompute preview; compare hash; 400 if mismatch.
+For any new shells: insert families rows (with apostle assignment if applicable).
+Insert member rows for each allocated freshman (role=member, assignment_source='allocation').
+If replace_apostles: upsert apostles mapping (or update apostle_id field on each family).
+Persist leader candidate submissions (optional: skip here; separate endpoint already).
+Return summary (families_created, freshmen_assigned, run_id? If you keep historical runs rename table or add run_type='allocation').
+Data Model Adjustments (minimal now)
 
-Phase 2 – Layout & Spacing System
-Introduce spacing grid (4 or 8 base). Enforce via lint rule (disallow arbitrary pixel values except 1px hairlines).
-Create Stack, Inline, Grid layout primitives (gap prop).
-Replace ad‑hoc margin chains with these primitives incrementally (starting from top nav + hub).
-Deliverables: New layout primitives + updated 2–3 core screens.
+Keep existing shuffle tables for history; add column run_type enum('shuffle','allocation') default 'allocation' for new runs OR create new table family_allocation_runs (simpler: reuse existing with run_type).
+Add migration to add run_type and default 'shuffle' for existing rows.
+Mobile Adjustments (Phase 3 UI) Screens:
 
-Phase 3 – Primitive Overhaul
-Targets: Button, Card, Typography, Input, new Surface, IconButton, Badge.
+AllocationPreviewScreen (replaces ShufflePreview)
+Inputs: Freshmen search & multi-select (filter students academic_year=1 & unassigned only if we can cheaply detect; otherwise fetch families members and filter client-side first pass).
+Leader pair summary read-only (parents appear from current families; show new parent candidates if provided).
+Apostles selector (optional; toggle expand).
+Generate Preview button -> calls /allocation/preview.
+Table: Family Code | Current Size → Projected | New Freshmen Count | (optional) Parents.
+Warning banner if any freshmen already assigned (they’re excluded).
+Commit button (disabled until preview + hash).
+AssignNewStudent remains for mid-year single additions (not tied to allocation flow).
+Refined Phase Breakdown Phase 3 (Revised):
 
-Consistent prop API (variant, size, tone, elevation, asChild optional).
-Token-driven internal padding & radius.
-Accessibility: min touch target, focus outlines.
-Remove inline class duplication; map variants -> style objects.
-Deliverables: Refactored primitives + story (if using Storybook later) or component showcase screen.
+Backend: add preview_allocation + commit_allocation endpoints + run_type.
+Services: previewAllocation, commitAllocation.
+Mobile: new screen & service integration; adapt admin dashboard card label.
+Transitional: keep existing shuffle endpoints (unused) until cleanup.
+Phase 4:
 
-Phase 4 – Radiance Backdrop Foundation
-Create RadianceProvider + RadianceBackdrop. Concept:
+Families List + Family Detail: show newly added freshmen (since last allocation run). Possibly highlight with “New” tag (compare joined_at > last_run.executed_at).
+Phase 5:
 
-Single absolute positioned layer below navigation surfaces.
-Implementation path:
-Option A: SVG radial + angular (conic) simulation using multiple rotated linear gradients & masked radial alpha.
-Option B: Single SVG with radial gradient + “ray wedges” (Paths) whose opacity & rotation animate.
-Use Reanimated shared values: progress, intensity, rotation.
-Theme mapping: light mode warm (orange→gold→soft amber), dark mode deep ember (amber core → desaturated maroon halo).
-API: <RadianceBackdrop variant=\"default\" /> (future variants: calm, success state, etc.)
-Performance: precompute gradient stops; cache via React.memo. Avoid per-frame setState.
-Deliverables: Component + perf profile on low-end device emulator (target <1ms JS per frame).
+Lightweight cache & invalidation (families, myFamily, leaderCandidates, latestAllocationRun).
+Error & retry flows (allocation preview hash mismatch, partial insert error).
+Accessibility polish (announce counts).
+Phase 6:
 
-Phase 5 – Page Transition Light Burst
-Hook into router focus events:
-On routeDidFocus: animate progress 0→1 (scale/opacity of halo) over md timing; subtle rotation (e.g. 12°).
-On routeWillBlur: animate reverse with shortened exit curve.
-Introduce usePageRadiance({ variant, dampen? }) for screens needing reduced brightness (forms).
-Add reduced motion respect (user accessibility setting → skip large scale change, only fade).
-Deliverables: Hook + integrated in two representative screens.
+Tests: allocation distribution balancing (round-robin correctness), new family creation logic, apostle reassignment, commit hash mismatch flow.
+Performance: large freshmen batch (simulate 1k) distribution time (< threshold).
+Final cleanup: mark old shuffle code deprecated or remove if not needed.
+Assumptions (call out)
 
-Phase 6 – Surfaces & Glass Layer
-Implement GlassSurface (backdrop blur + translucent fill). Fallback for Android w/o blur: flat tinted surface.
-Define elevation tokens mapping → backdrop blur + shadow preset.
-Standardize all primary containers to Surface/GlassSurface.
-Deliverables: Converted hub + forum + blog detail screens.
+Freshman academic_year value = '1' (adjust if different).
+Existing families always have at most one mother and one father (if not, only first occurrence considered “parents” for balancing).
+Apostles stored via families.apostle_id linking to apostles table; replacing apostles means clearing old apostle rows (or archiving) then creating new ones; you already have table logic in commit_shuffle—can reuse part.
+New family code sequence continues numeric series.
+Next Steps (if you say proceed)
 
-Phase 7 – Dark / Light Parity & Contrast Validation
-Run automated contrast check (WCAG AA) on text roles against new backgrounds.
-Adjust halo opacity/darken text shadow for readability.
-Snapshot tests for both themes.
-Deliverables: Contrast report + adjustments.
-
-Phase 8 – Performance & Memory Pass
-Ensure radiance animation offloads to native (Reanimated). No layout thrash.
-Lazy-mount heavy gradients only once at root; per-screen variations via animated props, not new mounts.
-Use shouldRasterizeIOS / renderToHardwareTextureAndroid selectively (profile first).
-Deliverables: Frame timing before/after table (<60fps drops eliminated during navigation).
-
-Phase 9 – Testing & Regression Safety
-Visual regression: add lightweight PNG capture (Detox or screenshot lib) for 5 key screens both themes.
-Unit: token mapping tests (expect semantic color sets).
-Accessibility snapshots (TalkBack/VoiceOver labels present).
-Lint rule: forbid raw gradient definitions outside radiance.ts.
-Deliverables: Test suite additions + CI gating checklist.
-
-Phase 10 – Documentation & Governance
-Update CODE_GUIDE.md: new tokens section, motion spec, radiance pattern.
-Add “Design Decisions” ADR: why single backdrop vs per-screen gradient.
-Create theming cookbook examples.
-Add maintenance script scanning for non-token colors.
-Deliverables: Docs + ADR + lint config.
-
-Phase 11 – Rollout & Cleanup
-Incremental screen migration order (high traffic first).
-Remove deprecated styles, run codemod to replace old imports.
-Final audit closure: mark resolved debt items.
-Deliverables: Migration log, removed legacy files.
-
-Animation Technical Notes
-Use Reanimated useSharedValue + withTiming/withSpring.
-Radiance shapes:
-Core: large radial gradient (scale 1.4 → 1.0 on enter for subtle “settle”).
-Rays: 8–12 path wedges with gradient stroke, animate strokeDashoffset or opacity cycling (period ~6s, staggered).
-Color interpolation via interpolateColor(progress, [0,1],[haloDim, haloFull]).
-Provide CPU fallback: static gradient PNG under memory threshold.
-Accessibility & Settings
-Provide toggle: “Reduce visual effects” → disables ray rotation & large scale pulses.
-Honor system reduce motion (avoid large transforms).
-Quality Gates per Phase
-Each phase ships with: no TypeScript errors, ≤ existing bundle size + minimal overhead (<+30KB JS for radiance), tests updated, docs updated.
-Success Criteria
-Navigation transition perceives animated light in <250ms without frame drops.
-Style duplication reduced ≥60% (lines of tailwind utility clusters).
-Zero contrast violations (AA normal text).
-Consistent 60fps during radiance animation on mid‑tier Android emulator.
-Immediate Next (Phase 0 Kickoff)
-Generate style usage report (colors, spacing).
-Enumerate all primitive variants.
-Draft token delta proposal (color & motion).
-Present token table for approval.
-Confirm if you want me to begin Phase 0 audit (I’ll script a quick scan for raw hex + spacing constants) or adjust plan first. Let me know.
+Add run_type migration + endpoints.
+Implement services functions + schemas (AllocationPreviewRequest/Response).
+Scaffold mobile allocation preview screen (relabel admin card).
+Add basic tests for allocation distribution.
+Reply “proceed allocation” to start implementing, or specify tweaks (e.g., no apostle replacement, different parent pairing rule). Let me know.

@@ -38,3 +38,32 @@ export const myFamilyResponseSchema = z.object({
   family: familyWithMembersSchema.nullable(),
 });
 export type MyFamilyResponse = z.infer<typeof myFamilyResponseSchema>;
+
+// Allocation (Phase 3)
+export const allocationFamilyPreviewSchema = z.object({
+  code: z.string(),
+  existing_family_id: z.string().nullable(),
+  new_family: z.boolean(),
+  current_size_before: z.number(),
+  projected_size_after: z.number(),
+  added_freshmen_ids: z.array(z.string()),
+  mother_id: z.string().nullable().optional(),
+  father_id: z.string().nullable().optional(),
+  apostle_id: z.string().nullable().optional(),
+});
+export type AllocationFamilyPreview = z.infer<typeof allocationFamilyPreviewSchema>;
+
+export const allocationPreviewResponseSchema = z.object({
+  seed: z.string(),
+  hash: z.string(),
+  families_preview: z.array(allocationFamilyPreviewSchema),
+  warnings: z.array(z.string()).default([]),
+});
+export type AllocationPreviewResponse = z.infer<typeof allocationPreviewResponseSchema>;
+
+export const allocationCommitResponseSchema = z.object({
+  run_id: z.string().optional().nullable(),
+  families_created: z.number(),
+  freshmen_assigned: z.number(),
+});
+export type AllocationCommitResponse = z.infer<typeof allocationCommitResponseSchema>;

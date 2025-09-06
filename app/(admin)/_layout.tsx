@@ -11,7 +11,7 @@ export default function AdminLayout() {
 
   useEffect(() => {
     if (!isAdmin) {
-      try { router.replace('/'); } catch {}
+      try { router.replace('../'); } catch {}
     }
   }, [isAdmin, router]);
 

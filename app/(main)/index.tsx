@@ -54,7 +54,7 @@ export default function HomeDashboard() {
       <View className="mb-8 px-5">
         {loading && !hero && <Skeleton height={220} className="rounded-3xl" />}
         {hero && (
-          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/announcements/[id]', params: { id: hero.id } })} className="rounded-3xl overflow-hidden border border-lemongrass/30 shadow-xl shadow-forest/10">
+          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/announcements/[id]', params: { id: hero.id } } as any)} className="rounded-3xl overflow-hidden border border-lemongrass/30 shadow-xl shadow-forest/10">
             <ImageBackground source={{ uri: hero.image_url || hero.image_path || undefined }} style={{ width: '100%', aspectRatio: 16/10, justifyContent: 'flex-end' }} resizeMode="cover">
               <View style={{ backgroundColor: 'rgba(0,0,0,0.35)', padding: 18 }}>
                 <Typography variant="headingSm" className="text-white font-inter-semibold" numberOfLines={2}>{hero.title}</Typography>
@@ -68,7 +68,7 @@ export default function HomeDashboard() {
       {/* Announcements scroller */}
       <View className="mb-10">
         <View className="px-5">
-          <SectionHeader title="Latest Announcements" actionLabel="See all" onActionPress={() => router.push('/announcements')} />
+          <SectionHeader title="Latest Announcements" actionLabel="See all" onActionPress={() => router.push('/announcements' as any)} />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
           {loading && secondaryAnnouncements.length === 0 && !hero && [0,1,2].map(i => <Skeleton key={i} width={180} height={160} className="mr-4 rounded-2xl" />)}
@@ -81,7 +81,7 @@ export default function HomeDashboard() {
               image_alt={a.image_alt || undefined}
               tags={a.tags}
               gradient={a.image_url || a.image_path ? undefined : (idx % 2 === 0 ? 'cardGreen' : 'cardBlue')}
-              onPress={() => router.push({ pathname: '/announcements/[id]', params: { id: a.id } })}
+              onPress={() => router.push({ pathname: '/announcements/[id]', params: { id: a.id } } as any)}
             />
           ))}
         </ScrollView>
@@ -89,7 +89,7 @@ export default function HomeDashboard() {
       {/* Upcoming Events */}
       <View className="mb-10">
         <View className="px-5">
-          <SectionHeader title="Today's Events" actionLabel="View all" onActionPress={() => router.push('/events')} />
+          <SectionHeader title="Today's Events" actionLabel="View all" onActionPress={() => router.push('/events' as any)} />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 4 }}>
           {loading && events.length === 0 && [0,1,2].map(i => <Skeleton key={i} width={150} height={72} className="mr-4 rounded-full" />)}
@@ -100,7 +100,7 @@ export default function HomeDashboard() {
               title={ev.title}
               starts_at={ev.starts_at}
               accent={(['yellow','purple','green','blue'] as const)[idx % 4]}
-              onPress={() => router.push(`/events/${ev.id}` as any)}
+              onPress={() => router.push({ pathname: '/events/[id]', params: { id: ev.id } } as any)}
             />
           ))}
         </ScrollView>

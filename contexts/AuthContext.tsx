@@ -175,7 +175,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     await persistToken(null);
     setUser(null);
     setStatus('unauthenticated');
-    try { router.replace('/(auth)/login'); } catch {}
+  try { router.replace({ pathname: '/(auth)/login' } as any); } catch {}
   }, [persistToken, router]);
 
   // Centralized session loss handler (idempotent)
@@ -201,7 +201,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     if (status === 'unauthenticated' && lastStatusRef.current !== 'unauthenticated') {
       // If outside auth group, navigate
       if (pathname && !pathname.startsWith('/(auth)')) {
-        try { router.replace('/(auth)/login'); } catch {}
+  try { router.replace({ pathname: '/(auth)/login' } as any); } catch {}
       }
     }
     lastStatusRef.current = status;

@@ -13,17 +13,24 @@ export default function AdminDashboard() {
     <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal: spacing[5], paddingTop: spacing[10], paddingBottom: spacing[10] }}>
       <Typography variant="headingLg" style={{ marginBottom: spacing[4] }}>Admin Dashboard</Typography>
       <View style={{ gap: spacing[4] }}>
-        <Pressable onPress={() => router.push('/(admin)/candidate-selection')}>
+  <Pressable onPress={() => router.push({ pathname: '/(admin)/candidate-selection' } as any)}>
           <Card>
             <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Leader Candidates</Typography>
             <Typography variant="bodySmMuted">Select mothers, fathers, apostles.</Typography>
           </Card>
         </Pressable>
-        {/* Future: Shuffle Preview */}
-        <Card>
-          <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Shuffle Preview</Typography>
-          <Typography variant="bodySmMuted">Coming soon.</Typography>
-        </Card>
+        <Pressable onPress={() => router.push({ pathname: '/(admin)/allocation-preview' } as any)}>
+          <Card>
+            <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Allocation Preview</Typography>
+            <Typography variant="bodySmMuted">Preview annual freshman allocation.</Typography>
+          </Card>
+        </Pressable>
+        <Pressable onPress={() => router.push({ pathname: '/(admin)/auto-shuffle' } as any)}>
+          <Card>
+            <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Auto-Shuffle</Typography>
+            <Typography variant="bodySmMuted">Auto-assign all unassigned freshmen and new leaders to new families.</Typography>
+          </Card>
+        </Pressable>
         {/* Future: Assign New Student */}
         <Card>
           <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Assign New Student</Typography>
