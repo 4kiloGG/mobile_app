@@ -67,3 +67,47 @@ export const allocationCommitResponseSchema = z.object({
   freshmen_assigned: z.number(),
 });
 export type AllocationCommitResponse = z.infer<typeof allocationCommitResponseSchema>;
+
+// --- Backend API shapes (source of truth for services) ---
+export const apiFamilySchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string().nullable().optional(),
+  created_at: z.string().datetime().optional(),
+  active: z.boolean().optional(),
+  apostle_id: z.string().nullable().optional(),
+});
+export type ApiFamily = z.infer<typeof apiFamilySchema>;
+
+export const apiFamilyMemberSchema = z.object({
+  id: z.string(),
+  family_id: z.string(),
+  student_id: z.string(),
+  student_full_name: z.string().nullable().optional(),
+  role: z.enum(['member', 'father', 'mother']),
+  joined_at: z.string().datetime(),
+  left_at: z.string().datetime().nullable().optional(),
+  assignment_source: z.string(),
+});
+export type ApiFamilyMember = z.infer<typeof apiFamilyMemberSchema>;
+
+export const apiFamiliesListResponseSchema = z.object({
+  items: z.array(apiFamilySchema),
+});
+export type ApiFamiliesListResponse = z.infer<typeof apiFamiliesListResponseSchema>;
+
+export const apiFamilyResponseSchema = z.object({
+  family: apiFamilySchema,
+});
+export type ApiFamilyResponse = z.infer<typeof apiFamilyResponseSchema>;
+
+export const apiFamilyMembersResponseSchema = z.object({
+  items: z.array(apiFamilyMemberSchema),
+});
+export type ApiFamilyMembersResponse = z.infer<typeof apiFamilyMembersResponseSchema>;
+
+export const apiMyFamilyResponseSchema = z.object({
+  family: apiFamilySchema.nullable(),
+  members: z.array(apiFamilyMemberSchema).optional().default([]),
+});
+export type ApiMyFamilyResponse = z.infer<typeof apiMyFamilyResponseSchema>;

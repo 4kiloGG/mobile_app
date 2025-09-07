@@ -25,6 +25,12 @@ export default function AdminDashboard() {
             <Typography variant="bodySmMuted">Preview annual freshman allocation.</Typography>
           </Card>
         </Pressable>
+        <Pressable onPress={() => router.push({ pathname: '/(admin)/families' } as any)}>
+          <Card>
+            <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Families</Typography>
+            <Typography variant="bodySmMuted">Browse families and view members.</Typography>
+          </Card>
+        </Pressable>
         <Pressable onPress={() => router.push({ pathname: '/(admin)/auto-shuffle' } as any)}>
           <Card>
             <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Auto-Shuffle</Typography>
