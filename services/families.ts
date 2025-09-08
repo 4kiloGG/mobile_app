@@ -2,6 +2,14 @@ import { apiGet, apiPost } from './api/client';
 import { allocationPreviewResponseSchema, AllocationPreviewResponse, allocationCommitResponseSchema, AllocationCommitResponse } from '../schemas/family';
 import { apiMyFamilyResponseSchema, ApiMyFamilyResponse, apiFamiliesListResponseSchema, ApiFamiliesListResponse, apiFamilyResponseSchema, ApiFamilyResponse, apiFamilyMembersResponseSchema, ApiFamilyMembersResponse } from '../schemas/family';
 import { studentsListResponseSchema, StudentsListResponse } from '../schemas/student';
+import {
+  createLeaveRequestResponseSchema,
+  leaveRequestsListResponseSchema,
+  leaderApproveLeaveRequestRequestSchema,
+  leaderApproveLeaveRequestResponseSchema,
+  adminDecideLeaveRequestRequestSchema,
+  adminDecideLeaveRequestResponseSchema,
+} from '../schemas/leave';
 
 // Key builder helpers (lightweight; future caching layer can use these)
 const k = {
@@ -84,4 +92,35 @@ export async function autoShufflePreview(token: string, seed?: string) {
 
 export async function autoShuffleCommit(token: string, payload: { accepted_preview_hash: string; notes?: string; seed?: string }) {
   return apiPost('/families/auto-shuffle/commit', payload, token);
+}
+
+// Apostles list (for filters)
+export async function listApostles(token: string) {
+  return apiGet<{ items: { id: string; label: string; student_id?: string | null }[] }>('/families/apostles', token);
+}
+
+// Leave Requests
+export async function createLeaveRequest(token: string, payload: { description?: string }) {
+  const raw = await apiPost('/families/leave_requests', payload, token);
+  try { return createLeaveRequestResponseSchema.parse(raw); } catch { return raw; }
+}
+
+export async function listLeaveRequests(token: string) {
+  const raw = await apiGet('/families/leave_requests', token);
+  try { return leaveRequestsListResponseSchema.parse(raw); } catch { return raw; }
+}
+
+export async function cancelLeaveRequest(token: string, requestId: string) {
+  const raw = await apiPost(`/families/leave_requests/${encodeURIComponent(requestId)}/cancel`, {}, token);
+  try { return leaveRequestsListResponseSchema.parse(raw); } catch { return raw; }
+}
+
+export async function leaderDecideLeaveRequest(token: string, requestId: string, payload: { approve: boolean }) {
+  const raw = await apiPost(`/families/leave_requests/${encodeURIComponent(requestId)}/leader_decide`, leaderApproveLeaveRequestRequestSchema.parse(payload), token);
+  try { return leaderApproveLeaveRequestResponseSchema.parse(raw); } catch { return raw; }
+}
+
+export async function adminDecideLeaveRequest(token: string, requestId: string, payload: { father_approved?: boolean; mother_approved?: boolean; admin_approved?: boolean }) {
+  const raw = await apiPost(`/families/leave_requests/${encodeURIComponent(requestId)}/admin_decide`, adminDecideLeaveRequestRequestSchema.parse(payload), token);
+  try { return adminDecideLeaveRequestResponseSchema.parse(raw); } catch { return raw; }
 }

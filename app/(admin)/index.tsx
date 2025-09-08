@@ -19,6 +19,12 @@ export default function AdminDashboard() {
             <Typography variant="bodySmMuted">Select mothers, fathers, apostles.</Typography>
           </Card>
         </Pressable>
+        <Pressable onPress={() => router.push({ pathname: '/(admin)/students' } as any)}>
+          <Card>
+            <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Students</Typography>
+            <Typography variant="bodySmMuted">Search and filter students; export CSV.</Typography>
+          </Card>
+        </Pressable>
         <Pressable onPress={() => router.push({ pathname: '/(admin)/allocation-preview' } as any)}>
           <Card>
             <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Allocation Preview</Typography>
@@ -35,6 +41,12 @@ export default function AdminDashboard() {
           <Card>
             <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Auto-Shuffle</Typography>
             <Typography variant="bodySmMuted">Auto-assign all unassigned freshmen and new leaders to new families.</Typography>
+          </Card>
+        </Pressable>
+        <Pressable onPress={() => router.push({ pathname: '/(admin)/leave-requests' } as any)}>
+          <Card>
+            <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Leave Requests</Typography>
+            <Typography variant="bodySmMuted">Review and approve/cancel family leave requests.</Typography>
           </Card>
         </Pressable>
         {/* Future: Assign New Student */}

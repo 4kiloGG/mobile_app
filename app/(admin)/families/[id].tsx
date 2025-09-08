@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, FlatList } from 'react-native';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import TagChip from '@/components/primitives/TagChip';
+import Card from '@/components/primitives/Card';
 import { useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { getFamily, getFamilyMembers } from '@/services/families';
@@ -44,6 +45,13 @@ export default function FamilyDetailScreen() {
         data={members}
         keyExtractor={(item) => `${item.student_id}:${item.role}`}
         ListHeaderComponent={<Text style={{ fontWeight:'500', marginBottom:8, color: colors.textMuted }}>Members</Text>}
+        ListEmptyComponent={
+          <View style={{ flex:1, alignItems:'center', justifyContent:'center', paddingTop: 40 }}>
+            <Card padded style={{ width: '90%', borderColor: colors.borderSubtle, borderWidth: 1 }}>
+              <Text style={{ color: colors.textMuted, textAlign: 'center' }}>No members yet.</Text>
+            </Card>
+          </View>
+        }
         renderItem={({ item }) => (
           <View style={{ paddingVertical:8, borderBottomColor: colors.borderSubtle, borderBottomWidth: 1 }}>
             <View style={{ flexDirection:'row', alignItems:'center', marginBottom: 4 }}>
