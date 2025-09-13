@@ -13,7 +13,7 @@ export default function AdminDashboard() {
     <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal: spacing[5], paddingTop: spacing[10], paddingBottom: spacing[10] }}>
       <Typography variant="headingLg" style={{ marginBottom: spacing[4] }}>Admin Dashboard</Typography>
       <View style={{ gap: spacing[4] }}>
-  <Pressable onPress={() => router.push({ pathname: '/(admin)/candidate-selection' } as any)}>
+      <Pressable onPress={() => router.push({ pathname: '/(admin)/candidate-selection' } as any)}>
           <Card>
             <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Leader Candidates</Typography>
             <Typography variant="bodySmMuted">Select mothers, fathers, apostles.</Typography>
@@ -47,6 +47,12 @@ export default function AdminDashboard() {
           <Card>
             <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Leave Requests</Typography>
             <Typography variant="bodySmMuted">Review and approve/cancel family leave requests.</Typography>
+          </Card>
+        </Pressable>
+        <Pressable onPress={() => router.push({ pathname: '/(admin)/courses/admin-course-manager' } as any)}>
+          <Card>
+            <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Course Manager</Typography>
+            <Typography variant="bodySmMuted">Create courses, enroll students, upload & batch recordings.</Typography>
           </Card>
         </Pressable>
         {/* Future: Assign New Student */}
