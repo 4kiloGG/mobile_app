@@ -13,19 +13,19 @@ export default function AdminDashboard() {
     <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal: spacing[5], paddingTop: spacing[10], paddingBottom: spacing[10] }}>
       <Typography variant="headingLg" style={{ marginBottom: spacing[4] }}>Admin Dashboard</Typography>
       <View style={{ gap: spacing[4] }}>
-      <Pressable onPress={() => router.push({ pathname: '/(admin)/families/candidate-selection' } as any)}>
+      <Pressable onPress={() => router.push({ pathname: '/(admin)/candidate-selection' } as any)}>
           <Card>
             <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Leader Candidates</Typography>
             <Typography variant="bodySmMuted">Select mothers, fathers, apostles.</Typography>
           </Card>
         </Pressable>
-        <Pressable onPress={() => router.push({ pathname: '/(admin)/families/students' } as any)}>
+        <Pressable onPress={() => router.push({ pathname: '/(admin)/students' } as any)}>
           <Card>
             <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Students</Typography>
             <Typography variant="bodySmMuted">Search and filter students; export CSV.</Typography>
           </Card>
         </Pressable>
-        <Pressable onPress={() => router.push({ pathname: '/(admin)/families/allocation-preview' } as any)}>
+        <Pressable onPress={() => router.push({ pathname: '/(admin)/allocation-preview' } as any)}>
           <Card>
             <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Allocation Preview</Typography>
             <Typography variant="bodySmMuted">Preview annual freshman allocation.</Typography>
@@ -37,13 +37,13 @@ export default function AdminDashboard() {
             <Typography variant="bodySmMuted">Browse families and view members.</Typography>
           </Card>
         </Pressable>
-        <Pressable onPress={() => router.push({ pathname: '/(admin)/families/auto-shuffle' } as any)}>
+        <Pressable onPress={() => router.push({ pathname: '/(admin)/auto-shuffle' } as any)}>
           <Card>
             <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Auto-Shuffle</Typography>
             <Typography variant="bodySmMuted">Auto-assign all unassigned freshmen and new leaders to new families.</Typography>
           </Card>
         </Pressable>
-        <Pressable onPress={() => router.push({ pathname: '/(admin)/families/leave-requests' } as any)}>
+        <Pressable onPress={() => router.push({ pathname: '/(admin)/leave-requests' } as any)}>
           <Card>
             <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Leave Requests</Typography>
             <Typography variant="bodySmMuted">Review and approve/cancel family leave requests.</Typography>

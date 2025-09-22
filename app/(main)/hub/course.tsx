@@ -44,7 +44,7 @@ export default function CourseDetailScreen() {
         keyExtractor={(i) => i.id}
         ListEmptyComponent={<Text style={{ color: colors.textMuted }}>No recordings yet.</Text>}
         renderItem={({ item }) => (
-          <TouchableOpacity onPress={() => router.push({ pathname: '/(main)/hub/courses/recording', params: { id: item.id, courseId: id } })}>
+          <TouchableOpacity onPress={() => router.push({ pathname: '/(main)/hub/recording', params: { id: item.id, courseId: id } })}>
             <Card padded style={{ marginBottom:12, borderColor: colors.borderSubtle, borderWidth:1 }}>
               <Text style={{ color: colors.charcoal, fontWeight:'600', marginBottom:4 }}>{item.title}</Text>
               <Text style={{ color: colors.textMuted, fontSize:12 }}>{item.session_date || 'No date'} • {item.duration_sec ? Math.round(item.duration_sec / 60) + ' min' : 'Length unknown'}</Text>

@@ -2,13 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, FlatList, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
-import { listRecordingComments, createRecordingComment } from '@/services/recordingComments';
+import { apiGet, apiPost } from '@/services/api/client';
 
-async function fetchComments(recordingId: string, token?: string) {
-  return await listRecordingComments(recordingId, token);
+async function fetchComments(recordingId: string) {
+  const res = await apiGet(`/recording-comments?recording_id=${recordingId}`);
+  return res.items || [];
 }
-async function postComment(recordingId: string, body: string, parentId?: string, token?: string) {
-  return await createRecordingComment(recordingId, body, parentId, token);
+async function postComment(recordingId: string, body: string, parentId?: string) {
+  const payload = { recording_id: recordingId, body, parent_comment_id: parentId };
+  return await apiPost('/recording-comments', payload);
 }
 
 function CommentItem({ comment, onReply, highlightId }: { comment: any; onReply: (id: string) => void; highlightId?: string }) {
@@ -40,7 +42,6 @@ export default function RecordingCommentsSection({ recordingId }: { recordingId:
   const [commentBody, setCommentBody] = useState('');
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
-  const [localError, setLocalError] = useState<string | null>(null);
 
   // Recursive find for reply context (supports nested replies)
   function findCommentById(list: any[], id: string): any | null {
@@ -60,7 +61,7 @@ export default function RecordingCommentsSection({ recordingId }: { recordingId:
     (async () => {
       setLoading(true);
       try {
-  const data = await fetchComments(recordingId, token || undefined);
+        const data = await fetchComments(recordingId);
         if (mounted) setComments(data);
       } catch (e: any) {
         if (mounted) setError('Failed to load comments');
@@ -74,17 +75,15 @@ export default function RecordingCommentsSection({ recordingId }: { recordingId:
   async function handlePost() {
     const trimmed = commentBody.trim();
     if (!trimmed || posting) return;
-    setLocalError(null);
     setPosting(true);
     try {
-      await postComment(recordingId, trimmed, replyTo || undefined, token || undefined);
+      await postComment(recordingId, trimmed, replyTo || undefined);
       setCommentBody('');
       setReplyTo(null);
-  const data = await fetchComments(recordingId, token || undefined);
+      const data = await fetchComments(recordingId);
       setComments(data);
     } catch (e) {
-      const msg = (e as any)?.message || 'Failed to post comment';
-      setLocalError(msg);
+      // optionally show error toast
     } finally {
       setPosting(false);
     }
@@ -98,9 +97,6 @@ export default function RecordingCommentsSection({ recordingId }: { recordingId:
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{}}>
       {/* Comment form just below audio, above comments */}
       <View style={{ flexDirection: 'column', paddingVertical: 12, borderTopWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.bg }}>
-        {localError && (
-          <Text style={{ color: colors.accent || colors.primary, fontSize: 12, marginBottom: 4 }}>{localError}</Text>
-        )}
         {replyTo && repliedComment && (
           <View style={{ marginBottom: 4, padding: 8, backgroundColor: colors.surface, borderRadius: 8 }}>
             <Text style={{ color: colors.primary, fontWeight: '600' }}>Replying to: {repliedComment.author}</Text>
