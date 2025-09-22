@@ -42,7 +42,7 @@ export default function MyCoursesScreen() {
         keyExtractor={(i) => i.course_id}
         ListEmptyComponent={<Text style={{ color: colors.textMuted }}>No courses yet.</Text>}
         renderItem={({ item }) => (
-          <TouchableOpacity onPress={() => router.push({ pathname: '/(main)/hub/course', params: { id: item.course_id } })}>
+          <TouchableOpacity onPress={() => router.push({ pathname: '/(main)/hub/courses/course', params: { id: item.course_id } })}>
             <Card padded style={{ marginBottom:12, borderColor: colors.borderSubtle, borderWidth:1 }}>
               <Text style={{ color: colors.charcoal, fontWeight:'600', marginBottom:4 }}>{item.code} – {item.title}</Text>
               <Text style={{ color: colors.textMuted, fontSize:12 }}>{item.status === 'archived' ? 'Completed / Archived' : 'Active'}</Text>

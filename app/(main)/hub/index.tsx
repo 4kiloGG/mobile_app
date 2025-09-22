@@ -23,14 +23,14 @@ export default function HubScreen() {
       <Card className="mb-4">
         <Typography variant="body" className="font-inter-semibold text-base mb-1">My Family</Typography>
         <Typography variant="bodySmMuted" className="mb-2">See your family and members.</Typography>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/my-family' as any)}>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/family/my-family' as any)}>
           <Typography variant="body" className="text-primary">Open</Typography>
         </Pressable>
       </Card>
       <Card className="mb-4">
         <Typography variant="body" className="font-inter-semibold text-base mb-1">My Courses</Typography>
         <Typography variant="bodySmMuted" className="mb-2">Browse your enrolled courses and recordings.</Typography>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/my-courses' as any)}>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/courses/my-courses' as any)}>
           <Typography variant="body" className="text-primary">Open</Typography>
         </Pressable>
   </Card>
