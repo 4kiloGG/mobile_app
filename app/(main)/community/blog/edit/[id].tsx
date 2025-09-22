@@ -29,5 +29,5 @@ export default function BlogEditScreen() {
   if (loading) return <View style={{ flex:1, alignItems:'center', justifyContent:'center' }}><ActivityIndicator /></View>;
   if (!post) return <View style={{ flex:1, alignItems:'center', justifyContent:'center' }}><Typography>Not found.</Typography></View>;
 
-  return <BlogPostEditor mode="edit" initial={post || undefined} onSaved={(p)=> { emit(AppEvents.BLOG_CHANGED); router.replace({ pathname: '/(main)/community/blog/[slug]', params: { slug: p.slug } }); }} />;
+  return <BlogPostEditor mode="edit" initial={post || undefined} onSaved={(p)=> { emit(AppEvents.BLOG_CHANGED); router.replace({ pathname: '/(main)/community/blog', params: { slug: p.slug } }); }} />;
 }

@@ -24,7 +24,7 @@ export default function AnnouncementCreateScreen() {
     if (!token || !isAdmin) { Alert.alert('Admin required'); return; }
     const ann = await createAnnouncement(data, token);
     show('Announcement created', 'success');
-    router.replace(`/announcements/${ann.id}`);
+    router.replace(`/announcements`);
   }, [token, isAdmin]);
 
   if (status === 'initializing') return null;
