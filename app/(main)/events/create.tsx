@@ -25,10 +25,10 @@ export default function CreateEventScreen() {
   if (!isAuthenticated || !isAdmin) return null;
 
   async function onSubmit(data: any) {
-    if (!token) throw new Error('Not authenticated');
-    const created = await createEvent(data, token);
-    show('Event created', 'success');
-    router.replace(`/events/${created.id}` as any);
+  if (!token) throw new Error('Not authenticated');
+  await createEvent(data, token);
+  show('Event created', 'success');
+  router.replace('/events');
   }
 
   return (

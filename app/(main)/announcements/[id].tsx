@@ -89,10 +89,10 @@ export default function AnnouncementDetailScreen() {
 
   const handleEditSubmit = async (data: { title: string; body: string; tags: string[] }) => {
     if (!token) return;
-  const updated = await updateAnnouncement(annId, data, token);
-  setState(s => ({ ...s, item: updated, editing: false }));
-  announcementsEvents.emit('updated', updated);
-  show('Announcement updated', 'success');
+    await updateAnnouncement(annId, data, token);
+    announcementsEvents.emit('updated', { ...state.item, ...data });
+    show('Announcement updated', 'success');
+    router.replace('/announcements');
   };
 
   const handleDelete = async () => {

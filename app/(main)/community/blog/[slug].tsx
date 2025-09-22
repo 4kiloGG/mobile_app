@@ -45,7 +45,7 @@ export default function BlogDetailScreen() {
     Alert.alert('Delete Post', 'Are you sure? This will remove the post (soft delete).', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: async () => {
-  try { await deleteBlogPost(post.id, token); emit(AppEvents.BLOG_CHANGED); } catch (e) { console.warn(e); }
+        try { await deleteBlogPost(post.id, token); emit(AppEvents.BLOG_CHANGED); router.replace('/(main)/community/blog'); } catch (e) { console.warn(e); }
       } }
     ]);
   };
