@@ -43,10 +43,11 @@ export default function EventDetailScreen() {
 
   async function onUpdate(patch: any) {
     if (!token || !id) throw new Error('Not authenticated');
-    await updateEvent(id, patch, token);
-    emitEventUpdated({ ...eventData, ...patch });
-    show('Event updated', 'success');
-    router.replace('/events');
+  const updated = await updateEvent(id, patch, token);
+  setEventData(updated as any);
+  emitEventUpdated(updated as any);
+  show('Event updated', 'success');
+    setEditing(false);
   }
   async function onDelete() {
     if (!token || !id) return;
