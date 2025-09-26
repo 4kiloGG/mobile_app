@@ -1,9 +1,10 @@
-import React from 'react';
-import { View, ImageBackground, Pressable } from 'react-native';
+import React, { useRef } from 'react';
+import { View, ImageBackground, Pressable, Animated } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Typography } from '@/components/primitives/Typography';
 import TagChip from '@/components/primitives/TagChip';
-import clsx from 'clsx';
-import GradientCard from '@/components/primitives/GradientCard';
+import Skeleton from '@/components/primitives/Skeleton';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 
 interface Props {
   title: string;
@@ -13,43 +14,235 @@ interface Props {
   tags?: string[] | null;
   onPress?: () => void;
   gradient?: 'cardBlue' | 'cardGreen' | 'cardYellow' | 'cardPurple';
+  loading?: boolean;
 }
 
-export const AnnouncementMiniCard: React.FC<Props> = ({ title, image_url, image_path, image_alt, tags, onPress, gradient }) => {
+const gradientColors = {
+  cardBlue: ['#4facfe', '#00f2fe'] as const,
+  cardGreen: ['#43e97b', '#38f9d7'] as const,
+  cardYellow: ['#f6d365', '#fda085'] as const,
+  cardPurple: ['#a18cd1', '#fbc2eb'] as const,
+};
+
+export const AnnouncementMiniCard: React.FC<Props> = ({ 
+  title, 
+  image_url, 
+  image_path, 
+  image_alt, 
+  tags, 
+  onPress, 
+  gradient,
+  loading = false 
+}) => {
+  const { colors } = useThemeTokens();
+  const scaleAnim = useRef(new Animated.Value(1)).current;
   const uri = image_url || image_path || undefined;
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} className="w-48 mr-3" style={{ width: 180 }}>
-      <View className={clsx('rounded-2xl overflow-hidden bg-white/5 border border-gray-200/20 shadow-sm')}>
-        {uri ? (
-          <ImageBackground source={{ uri }} accessibilityLabel={image_alt || undefined} style={{ width: '100%', aspectRatio: 4/3, justifyContent: 'flex-end' }}>
-            <View style={{ backgroundColor: 'rgba(0,0,0,0.35)', padding: 8 }}>
-              <Typography variant="bodySm" className="text-white font-inter-semibold" numberOfLines={2}>{title}</Typography>
-            </View>
-          </ImageBackground>
-        ) : (
-          gradient ? (
-            <GradientCard gradient={gradient} padded={false} rounded>
-              <View style={{ width: '100%', aspectRatio: 4/3, justifyContent:'center', alignItems:'center' }}>
-                <Typography variant="bodySm" className="text-white font-inter-semibold" numberOfLines={2}>{title}</Typography>
-              </View>
-            </GradientCard>
-          ) : (
-            <View className="w-full aspect-[4/3] bg-surface/60 items-center justify-center">
-              <Typography variant="bodySmMuted">No Image</Typography>
-            </View>
-          )
-        )}
-        <View className="px-2 py-2">
-          {!uri && <Typography variant="bodySm" className="font-inter-semibold mb-1" numberOfLines={2}>{title}</Typography>}
-          {tags?.length ? (
-            <View className="flex-row flex-wrap -m-0.5">
-              {tags.slice(0,2).map(t => <TagChip key={t} label={t} className="m-0.5 px-2 py-0.5" />)}
-              {tags.length > 2 && <TagChip label={`+${tags.length-2}`} className="m-0.5 px-2 py-0.5" />}
-            </View>
-          ) : null}
-        </View>
+
+  const handlePressIn = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 0.96,
+      useNativeDriver: true,
+      friction: 4,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      useNativeDriver: true,
+      friction: 4,
+    }).start();
+  };
+
+  if (loading) {
+    return (
+      <View style={{ width: 200, marginRight: 16 }}>
+        <Skeleton width="100%" height={140} className="rounded-2xl mb-3" />
+        <Skeleton width="80%" height={16} className="rounded mb-2" />
+        <Skeleton width="60%" height={12} className="rounded" />
       </View>
-    </Pressable>
+    );
+  }
+
+  return (
+    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+      <Pressable 
+        accessibilityRole="button" 
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={{ width: 200 }}
+      >
+        <View style={{
+          borderRadius: 16,
+          overflow: 'hidden',
+          backgroundColor: colors.surfaceElevated,
+          shadowColor: colors.shadowTint,
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.1,
+          shadowRadius: 12,
+          elevation: 8,
+          borderWidth: 1,
+          borderColor: colors.borderSubtle,
+        }}>
+          {/* Image/Gradient Section */}
+          {uri ? (
+            <ImageBackground 
+              source={{ uri }} 
+              accessibilityLabel={image_alt || undefined} 
+              style={{ 
+                width: '100%', 
+                aspectRatio: 16/10, 
+                justifyContent: 'flex-end' 
+              }}
+              resizeMode="cover"
+            >
+              <LinearGradient
+                colors={['transparent', 'rgba(0,0,0,0.7)']}
+                style={{ padding: 12 }}
+              >
+                <Typography 
+                  variant="bodySm" 
+                  style={{ 
+                    color: 'white',
+                    fontFamily: 'Inter_600SemiBold',
+                    fontSize: 14,
+                  }} 
+                  numberOfLines={2}
+                >
+                  {title}
+                </Typography>
+              </LinearGradient>
+            </ImageBackground>
+          ) : gradient ? (
+            <LinearGradient
+              colors={gradientColors[gradient]}
+              style={{
+                width: '100%',
+                aspectRatio: 16/10,
+                justifyContent: 'center',
+                alignItems: 'center',
+                padding: 16,
+              }}
+            >
+              <Typography 
+                variant="bodySm" 
+                style={{ 
+                  color: 'white',
+                  fontFamily: 'Inter_600SemiBold',
+                  textAlign: 'center',
+                  fontSize: 14,
+                }} 
+                numberOfLines={3}
+              >
+                {title}
+              </Typography>
+            </LinearGradient>
+          ) : (
+            <View style={{
+              width: '100%',
+              aspectRatio: 16/10,
+              backgroundColor: colors.primary + '20',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 16,
+            }}>
+              <View style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                backgroundColor: colors.primary + '40',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: 8,
+              }}>
+                <Typography style={{ fontSize: 18 }}>📄</Typography>
+              </View>
+              <Typography 
+                variant="bodyXs" 
+                style={{ 
+                  color: colors.primary,
+                  textAlign: 'center',
+                  fontFamily: 'Inter_500Medium',
+                }}
+              >
+                No Image
+              </Typography>
+            </View>
+          )}
+
+          {/* Content Section */}
+          <View style={{ padding: 12 }}>
+            {!uri && (
+              <Typography 
+                variant="bodySm" 
+                style={{ 
+                  color: colors.charcoal,
+                  fontFamily: 'Inter_600SemiBold',
+                  marginBottom: 8,
+                  fontSize: 14,
+                }} 
+                numberOfLines={2}
+              >
+                {title}
+              </Typography>
+            )}
+            
+            {tags?.length ? (
+              <View style={{ 
+                flexDirection: 'row', 
+                flexWrap: 'wrap', 
+                gap: 4,
+              }}>
+                {tags.slice(0, 2).map(tag => (
+                  <View
+                    key={tag}
+                    style={{
+                      backgroundColor: colors.primary + '15',
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      borderRadius: 12,
+                    }}
+                  >
+                    <Typography 
+                      variant="bodyXs" 
+                      style={{ 
+                        color: colors.primary,
+                        fontSize: 11,
+                        fontFamily: 'Inter_500Medium',
+                      }}
+                    >
+                      {tag}
+                    </Typography>
+                  </View>
+                ))}
+                {tags.length > 2 && (
+                  <View
+                    style={{
+                      backgroundColor: colors.textMuted + '20',
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      borderRadius: 12,
+                    }}
+                  >
+                    <Typography 
+                      variant="bodyXs" 
+                      style={{ 
+                        color: colors.textMuted,
+                        fontSize: 11,
+                        fontFamily: 'Inter_500Medium',
+                      }}
+                    >
+                      +{tags.length - 2}
+                    </Typography>
+                  </View>
+                )}
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 };
 
