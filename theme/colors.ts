@@ -37,6 +37,25 @@ export const lightColors = {
   overlaySoft: 'rgba(0,0,0,0.35)',
   link: '#2e78b7',
   actionPrimaryFg: '#2563eb',
+  
+  // --- Enhanced interaction states ---
+  primaryHover: '#064434',
+  primaryPressed: '#041E17',
+  primaryDisabled: '#03291F80',
+  successHover: '#15803d',
+  successPressed: '#166534',
+  errorHover: '#b91c1c',
+  errorPressed: '#991b1b',
+  
+  // --- Focus and validation states ---
+  focusRing: '#CDCC80',
+  focusRingError: '#fca5a5',
+  focusRingSuccess: '#86efac',
+  
+  // --- Enhanced surfaces ---
+  surfaceHover: '#EAEEF2',
+  surfacePressed: '#E0E7ED',
+  surfaceElevated: '#FFFFFF',
 };
 
 export const darkColors = {
@@ -77,6 +96,25 @@ export const darkColors = {
   overlaySoft: 'rgba(0,0,0,0.45)',
   link: '#2f95dc',
   actionPrimaryFg: '#2563eb',
+  
+  // --- Enhanced interaction states ---
+  primaryHover: '#E0DD91',
+  primaryPressed: '#D4D082',
+  primaryDisabled: '#CDCC8080',
+  successHover: '#22c55e',
+  successPressed: '#16a34a',
+  errorHover: '#ef4444',
+  errorPressed: '#dc2626',
+  
+  // --- Focus and validation states ---
+  focusRing: '#CDCC80',
+  focusRingError: '#fca5a5',
+  focusRingSuccess: '#86efac',
+  
+  // --- Enhanced surfaces ---
+  surfaceHover: '#1F2B26',
+  surfacePressed: '#253229',
+  surfaceElevated: '#1A2622',
 };
 
 export type ThemeMode = 'light' | 'dark';

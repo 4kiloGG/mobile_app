@@ -1,87 +1,100 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, ActivityIndicator, FlatList, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
-import { apiGet, apiPost } from '@/services/api/client';
-
-async function fetchComments(recordingId: string) {
-  const res = await apiGet(`/recording-comments?recording_id=${recordingId}`);
-  return res.items || [];
-}
-async function postComment(recordingId: string, body: string, parentId?: string) {
-  const payload = { recording_id: recordingId, body, parent_comment_id: parentId };
-  return await apiPost('/recording-comments', payload);
-}
-
-function CommentItem({ comment, onReply, highlightId }: { comment: any; onReply: (id: string) => void; highlightId?: string }) {
-  const { colors } = useThemeTokens();
-  return (
-  <View style={{ marginBottom: 12, padding: 12, backgroundColor: comment.id === highlightId ? colors.surface : colors.surface, borderRadius: 8, borderWidth: comment.id === highlightId ? 1 : 0, borderColor: colors.primary, opacity: comment.id === highlightId ? 0.95 : 1 }}>
-      <Text style={{ fontWeight: '600', color: colors.charcoal }}>{comment.author}</Text>
-      <Text style={{ color: colors.charcoal }}>{comment.body}</Text>
-      <TouchableOpacity onPress={() => onReply(comment.id)} style={{ marginTop: 4 }}>
-        <Text style={{ color: colors.primary, fontSize: 12 }}>Reply</Text>
-      </TouchableOpacity>
-      {comment.replies && comment.replies.length > 0 && (
-        <View style={{ marginLeft: 16, marginTop: 8 }}>
-          {comment.replies.map((reply: any) => (
-            <CommentItem key={reply.id} comment={reply} onReply={onReply} highlightId={highlightId} />
-          ))}
-        </View>
-      )}
-    </View>
-  );
-}
+import { listRecordingComments, createRecordingComment } from '@/services/courses';
+const ROOT_LIMIT = 10;
+const REPLY_LIMIT = 4;
 
 export default function RecordingCommentsSection({ recordingId }: { recordingId: string }) {
   const { token } = useAuth();
   const { colors } = useThemeTokens();
-  const [comments, setComments] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [rootComments, setRootComments] = useState<any[]>([]);
+  const [rootCursor, setRootCursor] = useState<string | null>(null);
+  const [rootLoading, setRootLoading] = useState(true);
+  const [rootError, setRootError] = useState<string | null>(null);
+  const [rootHasMore, setRootHasMore] = useState(true);
+
+  const [replies, setReplies] = useState<Record<string, { items: any[]; cursor: string | null; loading: boolean; hasMore: boolean }>>({});
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+
   const [commentBody, setCommentBody] = useState('');
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
 
-  // Recursive find for reply context (supports nested replies)
-  function findCommentById(list: any[], id: string): any | null {
-    for (const c of list) {
-      if (c.id === id) return c;
-      if (c.replies && c.replies.length) {
-        const found = findCommentById(c.replies, id);
-        if (found) return found;
-      }
+  // Fetch root comments (paginated)
+  const fetchRootComments = useCallback(async (cursor: string | null = null) => {
+    if (!token) return;
+    setRootLoading(true);
+    try {
+      const data: any = await listRecordingComments(token, recordingId, cursor ?? undefined, ROOT_LIMIT, undefined);
+      const items = Array.isArray(data) ? data : (data?.items || []);
+      const next = Array.isArray(data) ? null : (data?.next_cursor || null);
+      setRootComments(prev => cursor ? [...prev, ...items] : items);
+      setRootCursor(next);
+      setRootHasMore(!!next);
+    } catch (e) {
+      setRootError('Failed to load comments');
+    } finally {
+      setRootLoading(false);
     }
-    return null;
-  }
-  const repliedComment = replyTo ? findCommentById(comments, replyTo) : null;
+  }, [token, recordingId]);
 
   useEffect(() => {
-    let mounted = true;
-    (async () => {
-      setLoading(true);
-      try {
-        const data = await fetchComments(recordingId);
-        if (mounted) setComments(data);
-      } catch (e: any) {
-        if (mounted) setError('Failed to load comments');
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    })();
-    return () => { mounted = false; };
-  }, [recordingId]);
+    setRootComments([]);
+    setRootCursor(null);
+    setRootHasMore(true);
+    fetchRootComments(null);
+  }, [fetchRootComments]);
 
+  // Fetch replies for a comment (paginated)
+  const fetchReplies = async (parentId: string, cursor: string | null = null) => {
+    if (!token) return;
+    setReplies(prev => ({
+      ...prev,
+      [parentId]: { ...(prev[parentId] || { items: [], cursor: null, loading: false, hasMore: true }), loading: true },
+    }));
+    try {
+      const data: any = await listRecordingComments(token, recordingId, cursor ?? undefined, REPLY_LIMIT, parentId);
+      const items = Array.isArray(data) ? data : (data?.items || []);
+      const next = Array.isArray(data) ? null : (data?.next_cursor || null);
+      setReplies(prev => ({
+        ...prev,
+        [parentId]: {
+          items: cursor ? [...(prev[parentId]?.items || []), ...items] : items,
+          cursor: next,
+          loading: false,
+          hasMore: !!next,
+        },
+      }));
+    } catch (e) {
+      setReplies(prev => ({ ...prev, [parentId]: { ...(prev[parentId] || {}), loading: false } }));
+    }
+  };
+
+  // Handle expanding/collapsing replies
+  const handleToggleReplies = (comment: any) => {
+    setExpanded(prev => ({ ...prev, [comment.id]: !prev[comment.id] }));
+    if (!expanded[comment.id] && (!replies[comment.id] || replies[comment.id].items.length === 0)) {
+      fetchReplies(comment.id);
+    }
+  };
+
+  // Posting a new comment or reply
   async function handlePost() {
     const trimmed = commentBody.trim();
-    if (!trimmed || posting) return;
+    if (!trimmed || posting || !token) return;
     setPosting(true);
     try {
-      await postComment(recordingId, trimmed, replyTo || undefined);
+      await createRecordingComment(token, recordingId, { body: trimmed, parent_id: replyTo || undefined });
       setCommentBody('');
       setReplyTo(null);
-      const data = await fetchComments(recordingId);
-      setComments(data);
+      // Refresh root or replies
+      if (replyTo) {
+        fetchReplies(replyTo);
+      } else {
+        fetchRootComments(null);
+      }
     } catch (e) {
       // optionally show error toast
     } finally {
@@ -89,9 +102,44 @@ export default function RecordingCommentsSection({ recordingId }: { recordingId:
     }
   }
 
-  function handleReply(id: string) {
-    setReplyTo(id);
+  // Render a single comment (root or reply)
+  function ThreadCommentItem({ comment, depth = 0 }: { comment: any; depth?: number }) {
+    return (
+      <View style={{ marginBottom: 12, marginLeft: depth * 16, padding: 12, backgroundColor: colors.surface, borderRadius: 8 }}>
+        <Text style={{ fontWeight: '600', color: colors.charcoal }}>{comment.author}</Text>
+        <Text style={{ color: colors.charcoal }}>{comment.body}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+          <TouchableOpacity onPress={() => setReplyTo(comment.id)}>
+            <Text style={{ color: colors.primary, fontSize: 12, marginRight: 12 }}>Reply</Text>
+          </TouchableOpacity>
+          {comment.reply_count > 0 && (
+            <TouchableOpacity onPress={() => handleToggleReplies(comment)}>
+              <Text style={{ color: colors.primary, fontSize: 12 }}>
+                {expanded[comment.id] ? 'Hide replies' : `View ${comment.reply_count} repl${comment.reply_count === 1 ? 'y' : 'ies'}`}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+        {/* Replies */}
+        {expanded[comment.id] && (
+          <View style={{ marginTop: 8 }}>
+            {replies[comment.id]?.items.map((reply: any) => (
+              <ThreadCommentItem key={reply.id} comment={reply} depth={depth + 1} />
+            ))}
+            {replies[comment.id]?.loading && <ActivityIndicator size="small" style={{ marginLeft: 16 }} />}
+            {replies[comment.id]?.hasMore && !replies[comment.id]?.loading && (
+              <TouchableOpacity onPress={() => fetchReplies(comment.id, replies[comment.id].cursor)} style={{ marginLeft: 16, marginTop: 4 }}>
+                <Text style={{ color: colors.primary, fontSize: 12 }}>See more replies</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+      </View>
+    );
   }
+
+  // Find replied comment for reply context
+  const repliedComment = replyTo ? rootComments.find(c => c.id === replyTo) || Object.values(replies).flatMap(r => r.items).find(c => c.id === replyTo) : null;
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{}}>
@@ -121,16 +169,23 @@ export default function RecordingCommentsSection({ recordingId }: { recordingId:
       </View>
       <Text style={{ fontSize: 18, fontWeight: '600', color: colors.charcoal, marginBottom: 8, marginTop: 12 }}>Comments</Text>
       <View style={{ maxHeight: 420 }}>
-        {loading ? (
+        {rootLoading && rootComments.length === 0 ? (
           <ActivityIndicator />
-        ) : error ? (
-          <Text style={{ color: colors.textMuted }}>{error}</Text>
+        ) : rootError ? (
+          <Text style={{ color: colors.textMuted }}>{rootError}</Text>
         ) : (
           <FlatList
-            data={comments}
+            data={rootComments}
             keyExtractor={(item) => item.id}
-            renderItem={({ item }) => <CommentItem comment={item} onReply={handleReply} highlightId={replyTo || undefined} />}
+            renderItem={({ item }) => <ThreadCommentItem comment={item} />}
             contentContainerStyle={{ paddingBottom: 16 }}
+            onEndReached={() => {
+              if (rootHasMore && !rootLoading) fetchRootComments(rootCursor);
+            }}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={rootLoading && rootComments.length > 0 ? <ActivityIndicator /> : (rootComments.length === 0 ? (
+              <Text style={{ color: colors.textMuted, textAlign: 'center', marginTop: 8 }}>No comments yet.</Text>
+            ) : null)}
           />
         )}
       </View>

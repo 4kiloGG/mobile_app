@@ -1,12 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, RefreshControl, Pressable, View } from 'react-native';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
+import { ScrollView, RefreshControl, Pressable, View, ActivityIndicator, Animated } from 'react-native';
+import AnimatedFloatingButton from '@/components/primitives/AnimatedFloatingButton';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Typography } from '@/components/primitives/Typography';
-import Card from '@/components/primitives/Card';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import EnhancedEventCard from '@/components/cards/EnhancedEventCard';
 import { listUpcomingEvents, EventSummary } from '@/services/events/events';
 import { eventsEvents } from '@/services/events/eventsLive';
-import { formatRelativeTime } from '@/utils/relative-time';
-import Skeleton from '@/components/primitives/Skeleton';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -54,57 +55,184 @@ export default function EventsScreen() {
   }, []);
 
   const { colors } = useThemeTokens();
+  
   return (
-    <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal:20, paddingTop:56, paddingBottom:92 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>      
-      <View style={{ flexDirection:'row', alignItems:'center', marginBottom:16 }}>
-        <Typography variant="headingLg" style={{ flex:1 }}>Events</Typography>
-        {isAdmin && (
-          <Pressable
-            accessibilityLabel="Create Event"
-            onPress={() => router.push('/events/create' as any)}
-            style={{ paddingHorizontal:14, paddingVertical:10, borderRadius:14, backgroundColor: colors.primary }}
-          >
-            <Typography style={{ color:'#fff', fontWeight:'600' }}>Create</Typography>
-          </Pressable>
-        )}
-      </View>
-      {loading && events.length === 0 && (
-        <Card className="mb-3 p-4">
-          <Skeleton height={20} className="mb-3" />
-          <Skeleton height={14} width={180} className="mb-2" />
-          <Skeleton height={14} width={140} />
-        </Card>
-      )}
-      {events.length === 0 && !loading && (
-        <Card className="mb-3"><Typography>No upcoming events.</Typography></Card>
-      )}
-      {events.map(ev => (
-        <Pressable key={ev.id} onPress={() => router.push(`/events/${ev.id}` as any)}>
-          <Card className="mb-3">
-            <Typography variant="body" className="font-inter-semibold text-base mb-1">{ev.title}</Typography>
-            {ev.starts_at && (
-              <Typography variant="bodySmMuted" className="mb-1">
-                {formatRelativeTime(ev.starts_at)} • {new Date(ev.starts_at).toLocaleString()}
+    <ScrollView 
+      style={{ flex: 1, backgroundColor: colors.bg }} 
+      contentContainerStyle={{ paddingBottom: 100 }}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
+    >
+      {/* Header */}
+      <LinearGradient
+        colors={[colors.primary + '20', colors.primary + '05']}
+        style={{
+          paddingHorizontal: 20,
+          paddingVertical: 24,
+          marginBottom: 24,
+        }}
+      >
+        <View style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+            <View style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              backgroundColor: colors.primary,
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginRight: 16,
+            }}>
+              <Typography style={{ fontSize: 20 }}>📅</Typography>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Typography
+                variant="headingLg"
+                style={{
+                  color: colors.charcoal,
+                  fontFamily: 'Inter_700Bold',
+                  fontSize: 28,
+                }}
+              >
+                Events
               </Typography>
-            )}
-            {ev.location && <Typography variant="bodySm" className="mb-1">📍 {ev.location}</Typography>}
-            {ev.description && <Typography variant="bodySm" numberOfLines={3}>{ev.description}</Typography>}
-          </Card>
-        </Pressable>
-      ))}
-      {nextCursor && !loading && (
-        <Pressable onPress={loadMore} className="py-3 items-center">
-          <Typography className="text-primary-600">{loadingMore ? 'Loading…' : 'Load more'}</Typography>
-        </Pressable>
+              <Typography
+                variant="bodyXs"
+                style={{
+                  color: colors.textMuted,
+                  fontFamily: 'Inter_500Medium',
+                  marginTop: 2,
+                }}
+              >
+                Discover upcoming activities
+              </Typography>
+            </View>
+          </View>
+          
+
+        </View>
+      </LinearGradient>
+
+      {/* Loading State */}
+      {loading && events.length === 0 && (
+        <View>
+          {[0, 1, 2, 3].map(i => (
+            <EnhancedEventCard
+              key={i}
+              title=""
+              starts_at=""
+              onPress={() => {}}
+              loading={true}
+            />
+          ))}
+        </View>
       )}
+
+      {/* Empty State */}
+      {events.length === 0 && !loading && (
+        <View style={{
+          backgroundColor: colors.surfaceElevated,
+          borderRadius: 20,
+          margin: 20,
+          padding: 32,
+          alignItems: 'center',
+          borderWidth: 2,
+          borderColor: colors.primary + '40',
+          borderStyle: 'dashed',
+        }}>
+          <View style={{
+            width: 80,
+            height: 80,
+            borderRadius: 40,
+            backgroundColor: colors.primary + '20',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: 16,
+          }}>
+            <Typography style={{ fontSize: 32 }}>📅</Typography>
+          </View>
+          <Typography
+            variant="headingSm"
+            style={{
+              color: colors.charcoal,
+              textAlign: 'center',
+              marginBottom: 8,
+              fontFamily: 'Inter_600SemiBold',
+            }}
+          >
+            No Upcoming Events
+          </Typography>
+          <Typography
+            variant="bodySmMuted"
+            style={{
+              color: colors.textMuted,
+              textAlign: 'center',
+              lineHeight: 20,
+            }}
+          >
+            Check back later for exciting events and activities!
+          </Typography>
+        </View>
+      )}
+
+      {/* Events List */}
+      {events.map(event => (
+        <EnhancedEventCard
+          key={event.id}
+          title={event.title}
+          starts_at={event.starts_at}
+          location={event.location || undefined}
+          description={event.description || undefined}
+          onPress={() => router.push(`/events/${event.id}` as any)}
+        />
+      ))}
+
+      {/* Load More */}
+      {nextCursor && !loading && (
+        <View style={{ paddingHorizontal: 20, marginTop: 8 }}>
+          <Pressable
+            onPress={loadMore}
+            style={{
+              backgroundColor: colors.surfaceElevated,
+              borderRadius: 12,
+              padding: 16,
+              alignItems: 'center',
+              borderWidth: 1,
+              borderColor: colors.primary + '40',
+              flexDirection: 'row',
+              justifyContent: 'center',
+            }}
+          >
+            {loadingMore ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <>
+                <Typography
+                  style={{
+                    color: colors.primary,
+                    fontFamily: 'Inter_600SemiBold',
+                    marginRight: 8,
+                  }}
+                >
+                  Load More Events
+                </Typography>
+                <Ionicons name="chevron-down" size={16} color={colors.primary} />
+              </>
+            )}
+          </Pressable>
+        </View>
+      )}
+
+      {/* Animated Floating Action Button for Admin */}
       {isAdmin && (
-        <Pressable
+        <AnimatedFloatingButton
           onPress={() => router.push('/events/create' as any)}
-          style={{ position:'absolute', right:24, bottom:24, backgroundColor: colors.primary, borderRadius:28, paddingHorizontal:20, paddingVertical:14, elevation:4 }}
-          accessibilityLabel="Create Event"
-        >
-          <Typography style={{ color:'#fff', fontWeight:'600' }}>＋ Event</Typography>
-        </Pressable>
+          icon="add"
+          colors={colors}
+        />
       )}
     </ScrollView>
   );

@@ -7,7 +7,7 @@ export interface MyCoursesResponse { items: MyCourseSummary[] }
 export interface CourseRecording { id: string; course_id: string; title: string; session_date?: string | null; audio_url: string; cover_image_url?: string | null; duration_sec?: number | null; created_at: string }
 export interface CourseRecordingsListResponse { items: CourseRecording[] }
 
-export interface RecordingComment { id: string; recording_id: string; student_id: string; body: string; sentiment: string; created_at: string }
+export interface RecordingComment { id: string; recording_id: string; student_id: string; body: string; sentiment: string; created_at: string; parent_id?: string | null; reply_count?: number }
 export interface RecordingCommentsListResponse { items: RecordingComment[]; next_cursor?: string | null }
 
 export async function getMyCourses(token: string) {
@@ -23,15 +23,25 @@ export async function createRecording(token: string, courseId: string, payload: 
   return apiPost(`/courses/${encodeURIComponent(courseId)}/recordings`, payload, token);
 }
 
-export async function listRecordingComments(token: string, recordingId: string, cursor?: string, limit = 50) {
+export async function listRecordingComments(token: string, recordingId: string, cursor?: string, limit = 50, parentId?: string): Promise<RecordingCommentsListResponse> {
   const q: string[] = [];
   if (cursor) q.push(`cursor=${encodeURIComponent(cursor)}`);
   if (limit) q.push(`limit=${limit}`);
+  if (typeof parentId === 'string') q.push(`parent_id=${encodeURIComponent(parentId)}`);
   const qs = q.length ? `?${q.join('&')}` : '';
-  return apiGet<RecordingCommentsListResponse>(`/courses/recordings/${encodeURIComponent(recordingId)}/comments${qs}`, token);
+  const data: any = await apiGet<any>(`/courses/recordings/${encodeURIComponent(recordingId)}/comments${qs}`, token);
+  if (Array.isArray(data)) {
+    return { items: data, next_cursor: null };
+  }
+  if (data && typeof data === 'object') {
+    const items = Array.isArray(data.items) ? data.items : (Array.isArray(data.comments) ? data.comments : []);
+    const next = data.next_cursor ?? data.cursor ?? null;
+    return { items, next_cursor: next };
+  }
+  return { items: [], next_cursor: null };
 }
 
-export async function createRecordingComment(token: string, recordingId: string, payload: { body: string; sentiment?: string }) {
+export async function createRecordingComment(token: string, recordingId: string, payload: { body: string; sentiment?: string; parent_id?: string }) {
   return apiPost(`/courses/recordings/${encodeURIComponent(recordingId)}/comments`, payload, token);
 }
 

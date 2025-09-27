@@ -71,33 +71,44 @@ export default function RootLayout() {
 
 
 
-import { useAuth } from '../contexts/AuthContext';
-import { ActivityIndicator, View, Animated, Easing, Text } from 'react-native';
-import { useThemeTokens } from '../contexts/ThemeContext';
-import FaceLoader from '../components/primitives/FaceLoader';
+import { useAuth } from '@/contexts/AuthContext';
+import { Animated, Easing } from 'react-native';
+import AppLoader from '@/components/primitives/AppLoader';
 
 function RootLayoutNav() {
   // Central guard handles all routing decisions including welcome screen exposure
   useAuthGate();
   const { loading } = useAuth();
-  const { colors } = useThemeTokens();
   const fade = React.useRef(new Animated.Value(0)).current;
+  
   React.useEffect(() => {
     if (loading) {
-      Animated.timing(fade, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      Animated.timing(fade, { 
+        toValue: 1, 
+        duration: 300, 
+        easing: Easing.out(Easing.cubic), 
+        useNativeDriver: true 
+      }).start();
     } else {
-      Animated.timing(fade, { toValue: 0, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start();
+      Animated.timing(fade, { 
+        toValue: 0, 
+        duration: 300, 
+        easing: Easing.in(Easing.cubic), 
+        useNativeDriver: true 
+      }).start();
     }
   }, [loading, fade]);
+  
   return (
     <ThemeProvider value={DefaultTheme}>
-      <Animated.View pointerEvents={loading ? 'auto' : 'none'} style={{ opacity: fade, position: 'absolute', top:0, left:0, right:0, bottom:0, zIndex: 50, alignItems:'center', justifyContent:'center', backgroundColor: colors.bg }}>
-        <FaceLoader />
-        <Text style={{ marginTop: 24, fontSize: 16, fontFamily: 'Inter_600SemiBold', color: colors.charcoal }}>
-          Getting things ready...
-        </Text>
-        <ActivityIndicator accessibilityLabel="Loading" style={{ marginTop: 16 }} size="small" color={colors.primary} />
-      </Animated.View>
+      {loading && (
+        <Animated.View 
+          pointerEvents="auto" 
+          style={{ opacity: fade }}
+        >
+          <AppLoader />
+        </Animated.View>
+      )}
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(onboarding)" />
