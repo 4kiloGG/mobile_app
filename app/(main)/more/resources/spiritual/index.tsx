@@ -1,26 +1,53 @@
-import React, { useEffect, useState } from 'react';
-import { View, ScrollView, Pressable } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, ScrollView, Pressable, TextInput, ActivityIndicator, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Typography } from '@/components/primitives/Typography';
 import Card from '@/components/primitives/Card';
-import { apiGet } from '@/services/api/client';
+import { listResources } from '@/services/resources';
+import Skeleton from '@/components/primitives/Skeleton';
 
 export default function SpiritualResourcesScreen() {
   const { colors } = useThemeTokens();
   const { isAdmin, token } = useAuth();
   const router = useRouter();
   const [items, setItems] = useState<any[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const load = useCallback(async (opts?: { reset?: boolean }) => {
+    if (loading) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await listResources({ type: 'spiritual_book', q: query || null, limit: 20, cursor: opts?.reset ? null : cursor }, token || undefined);
+      setCursor(res.next_cursor || null);
+      setItems(prev => opts?.reset ? res.items : [...prev, ...res.items]);
+    } catch (e: any) {
+      setError(e?.message || 'Failed to load');
+    } finally {
+      setLoading(false);
+    }
+  }, [cursor, query, token, loading]);
+
+  useEffect(() => { load({ reset: true }); }, [token]);
 
   useEffect(() => {
-    apiGet<{ items: any[] }>(`/resources?type=spiritual_book`, token || undefined)
-      .then((r) => setItems(r.items || []))
-      .catch(() => setItems([]));
-  }, [token]);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => { load({ reset: true }); }, 350);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  }, [query]);
+
+  const onRefresh = useCallback(() => { setRefreshing(true); load({ reset: true }).finally(() => setRefreshing(false)); }, [load]);
 
   return (
-    <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal:20, paddingTop:56, paddingBottom:72 }}>
+    <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal:20, paddingTop:56, paddingBottom:72 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
       <View className="flex-row items-center justify-between mb-6">
         <Typography variant="headingLg" className="font-inter-semibold">Religious Files</Typography>
         {isAdmin && (
@@ -30,21 +57,53 @@ export default function SpiritualResourcesScreen() {
         )}
       </View>
 
+      <TextInput
+        placeholder="Search by title"
+        placeholderTextColor={colors.forest || '#9CA3AF'}
+        value={query}
+        onChangeText={setQuery}
+        style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111', marginBottom:12 }}
+      />
+
+      {loading && items.length === 0 ? (
+        <View>
+          <Skeleton width="100%" height={70} className="rounded-2xl mb-3" />
+          <Skeleton width="100%" height={70} className="rounded-2xl mb-3" />
+          <Skeleton width="100%" height={70} className="rounded-2xl mb-3" />
+        </View>
+      ) : null}
+
+      {error && !loading ? (
+        <Typography className="text-red-500 mb-3">{error}</Typography>
+      ) : null}
+
+      {!loading && !error && items.length === 0 ? (
+        <Typography className="mt-10 text-center text-muted-foreground">No resources found.</Typography>
+      ) : null}
+
       {items.map((it) => (
         <Card key={it.id} className="mb-3" padded>
+          <Pressable onPress={() => router.push({pathname: '/(main)/more/resources/spiritual/[id]', params: { id: it.id } } as any)}>
           <View className="flex-row items-center justify-between">
             <View>
               <Typography className="font-inter-semibold">{it.title}</Typography>
               {it.author ? <Typography variant="bodySmMuted">{it.author} {it.year ? `• ${it.year}` : ''}</Typography> : null}
             </View>
             {isAdmin && (
-              <Pressable onPress={() => router.push(`./${it.id}/edit`)}>
+              <Pressable onPress={() => router.push({ pathname: '/(main)/more/resources/spiritual/[id]/edit', params: { id: it.id } })}>
                 <Typography className="text-blue-500">Edit</Typography>
               </Pressable>
             )}
           </View>
+          </Pressable>
         </Card>
       ))}
+
+      {cursor ? (
+        <Pressable onPress={() => load()} style={{ paddingVertical:12, alignItems:'center', borderRadius:8, borderWidth:1, borderColor: colors.forest || '#E5E7EB' }}>
+          {loading ? <ActivityIndicator color={colors.forest || '#111'} /> : <Typography>Load more</Typography>}
+        </Pressable>
+      ) : null}
     </ScrollView>
   );
 }

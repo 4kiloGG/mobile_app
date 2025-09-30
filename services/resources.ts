@@ -23,9 +23,14 @@ export interface ResourceListResponse {
   next_cursor?: string | null;
 }
 
-export function listResources(type?: ResourceType, token?: string) {
-  const q = type ? `?type=${encodeURIComponent(type)}` : '';
-  return apiGet<ResourceListResponse>(`/resources${q}`, token);
+export function listResources(params: { type?: ResourceType; q?: string | null; limit?: number; cursor?: string | null }, token?: string) {
+  const search = new URLSearchParams();
+  if (params?.type) search.set('type', params.type);
+  if (params?.q) search.set('q', params.q);
+  if (params?.limit) search.set('limit', String(params.limit));
+  if (params?.cursor) search.set('cursor', String(params.cursor));
+  const qs = search.toString();
+  return apiGet<ResourceListResponse>(`/resources${qs ? `?${qs}` : ''}`, token);
 }
 
 export function getResource(id: string, token?: string) {
@@ -43,10 +48,9 @@ export function updateResource(id: string, body: Partial<ResourceBase>, token?: 
 export async function uploadResourceAsset(resourceId: string, kind: 'pdf'|'doc'|'image', file: { uri: string; name?: string; type?: string }, token?: string) {
   // Use fetch with multipart form-data for file upload
   const form = new FormData();
-  form.append('kind', kind);
   // @ts-ignore RN FormData File
   form.append('file', { uri: file.uri, name: file.name || 'upload', type: file.type || 'application/octet-stream' });
-  const res = await fetch((process.env.EXPO_PUBLIC_API_BASE_URL || '') + `/resources/${resourceId}/assets`, {
+  const res = await fetch((process.env.EXPO_PUBLIC_API_BASE_URL || '') + `/resources/${resourceId}/assets?kind=${encodeURIComponent(kind)}`, {
     method: 'POST',
     headers: {
       'Accept': 'application/json',
