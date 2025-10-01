@@ -24,7 +24,7 @@ export default function AdminCoursesListScreen() {
     if (!token) return;
     try {
       setError(null);
-      const res: any = await apiGet('/courses/', token);
+          const res: any = await apiGet('/courses/', token);
       setItems(res.items || []);
     } catch (e: any) { setError(e?.message || 'Failed to load'); }
     finally { setLoading(false); }
@@ -53,7 +53,7 @@ export default function AdminCoursesListScreen() {
       ListHeaderComponent={<View style={{ marginBottom:12 }}><TextField placeholder='Search courses' value={search} onChangeText={setSearch} /></View>}
       ListEmptyComponent={<Text style={{ color: colors.textMuted }}>No courses found.</Text>}
       renderItem={({ item }) => (
-        <Pressable onPress={() => router.push({ pathname: '/(admin)/courses/manage', params: { courseId: item.id } })}>
+        <Pressable onPress={() => router.push({ pathname: '/(admin)/courses', params: { courseId: item.id } })}>
           <Card padded style={{ marginBottom:12, borderColor: colors.borderSubtle, borderWidth:1 }}>
             <Text style={{ fontWeight:'600', color: colors.charcoal }}>{item.code}</Text>
             <Text style={{ color: colors.textMuted }}>{item.title}</Text>

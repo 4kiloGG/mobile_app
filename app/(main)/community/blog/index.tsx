@@ -39,12 +39,12 @@ export default function BlogListScreen() {
   const onRefresh = useCallback(() => { setRefreshing(true); load(true).finally(()=>setRefreshing(false)); }, [load]);
 
   return (
-    <View style={{ flex:1, backgroundColor: colors.bg, paddingTop: 56 }}>
+    <View style={{ flex:1, backgroundColor: colors.bg }}>
       <FlatList
         data={items}
         keyExtractor={item => item.id}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 72 }}
-        renderItem={({ item }) => <BlogPostCard post={item} onPress={(p)=> router.push({ pathname: '/(main)/community/blog/[slug]', params: { slug: p.slug } })} />}
+        renderItem={({ item }) => <BlogPostCard post={item} onPress={(p)=> router.push({ pathname: '/(main)/community/blog/[slug]', params: { slug: p.id } })} />}
         ItemSeparatorComponent={()=> <View style={{ height: 12 }} />}
         onEndReachedThreshold={0.6}
         onEndReached={() => { if (cursor) load(); }}

@@ -1,25 +1,46 @@
 import React, { useState } from 'react';
-import { View, Pressable } from 'react-native';
+import { View, Pressable, Animated } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { registerStudent } from '../../services/registration';
-import { registrationSchema } from '../../schemas/registration';
+import { registerStudent } from '@/services/registration';
+import { registrationSchema } from '@/schemas/registration';
 import TextField from '../primitives/TextField';
 import Button from '../primitives/Button';
 import { Typography } from '../primitives/Typography';
-import SocialButton from '../primitives/SocialButton';
 import ModalNotice from '../primitives/ModalNotice';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 
-export default function RegistrationForm({ onSuccess }: { onSuccess?: () => void }) {
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
+interface RegistrationFormProps {
+  onSuccess?: () => void;
+  onSubmit?: (firstName: string, lastName: string, email: string, password: string) => Promise<void>;
+  loading?: boolean;
+  animationValue: Animated.Value;
+}
+
+export default function RegistrationForm({ 
+  onSuccess, 
+  onSubmit,
+  loading: externalLoading = false,
+  animationValue 
+}: RegistrationFormProps) {
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const [internalLoading, setInternalLoading] = useState(false);
   const [errors, setErrors] = useState<{ first_name?: string; last_name?: string; email?: string; password?: string }>({});
   const [showSuccess, setShowSuccess] = useState(false);
+  const { colors } = useThemeTokens();
   const router = useRouter();
 
+  const loading = externalLoading || internalLoading;
+
   const handleRegister = async () => {
+    // Split full name into first and last name
+    const nameParts = fullName.trim().split(' ');
+    const firstName = nameParts[0] || '';
+    const lastName = nameParts.slice(1).join(' ') || '';
+
     const parse = registrationSchema.safeParse({ first_name: firstName, last_name: lastName, email, password });
     if (!parse.success) {
       const fieldErrors: any = {};
@@ -32,49 +53,148 @@ export default function RegistrationForm({ onSuccess }: { onSuccess?: () => void
     } else {
       setErrors({});
     }
-    setLoading(true);
-    try {
-      await registerStudent(parse.data);
-      if (onSuccess) onSuccess();
-      setFirstName('');
-      setLastName('');
-      setEmail('');
-      setPassword('');
-      setShowSuccess(true);
-    } catch (e: any) {
-      setErrors(prev => ({ ...prev, email: e.message || 'Registration failed' }));
-    } finally {
-      setLoading(false);
+
+    if (onSubmit) {
+      await onSubmit(firstName, lastName, email, password);
+    } else {
+      setInternalLoading(true);
+      try {
+        await registerStudent(parse.data);
+        if (onSuccess) onSuccess();
+        setFullName('');
+        setEmail('');
+        setPassword('');
+        setShowSuccess(true);
+      } catch (e: any) {
+        setErrors(prev => ({ ...prev, email: e.message || 'Registration failed' }));
+      } finally {
+        setInternalLoading(false);
+      }
     }
   };
 
   return (
-  <View className="flex-1 -mt-8 rounded-t-3xl bg-white px-6 pt-8 pb-6 shadow-2xl border-t border-lemongrass/30">
-      <View className="items-center mb-6">
-        <View className="h-1.5 w-16 bg-lemongrass/60 rounded-full mb-4" />
-        <Typography variant="headingXL">Create account</Typography>
-        <Typography variant="bodySmMuted" className="mt-1">Join and start exploring</Typography>
+    <Animated.View
+      style={{
+        opacity: animationValue,
+        transform: [{
+          translateY: animationValue.interpolate({
+            inputRange: [0, 1],
+            outputRange: [40, 0],
+          })
+        }],
+      }}
+    >
+      {/* Full Name Field */}
+      <View style={{ marginBottom: 24 }}>
+        <TextField 
+          label="Full Name"
+          placeholder="Enter your full name"
+          value={fullName} 
+          onChangeText={setFullName} 
+          autoCapitalize="words"
+          error={errors.first_name || errors.last_name}
+          variant="auth"
+          size="lg"
+          leftIcon={
+            <Ionicons 
+              name="person-outline" 
+              size={20} 
+              color={colors.textMuted} 
+            />
+          }
+        />
       </View>
-      <View className="flex-row space-x-3 mb-6">
-        <SocialButton provider="google" />
-        <SocialButton provider="facebook" />
+      
+      {/* Email Input */}
+      <View style={{ marginBottom: 24 }}>
+        <TextField 
+          label="Email Address"
+          placeholder="Enter your email"
+          value={email} 
+          onChangeText={setEmail} 
+          autoCapitalize="none" 
+          keyboardType="email-address" 
+          error={errors.email}
+          variant="auth"
+          size="lg"
+          leftIcon={
+            <Ionicons 
+              name="mail-outline" 
+              size={20} 
+              color={colors.textMuted} 
+            />
+          }
+        />
       </View>
-  <TextField placeholder="First Name" value={firstName} onChangeText={setFirstName} autoCapitalize="words" error={errors.first_name} />
-  <TextField placeholder="Last Name" value={lastName} onChangeText={setLastName} autoCapitalize="words" error={errors.last_name} />
-  <TextField placeholder="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" error={errors.email} />
-  <TextField placeholder="Password" value={password} onChangeText={setPassword} secureTextEntry error={errors.password} />
-      <Button title="Register" onPress={handleRegister} loading={loading} className="w-full mb-3" />
-      <Pressable onPress={() => router.push('/(auth)/login')} className="py-2 items-center">
-        <Typography variant="bodySmMuted" className="text-[12px]">Already have an account? <Typography className="text-forest font-inter-semibold">Login</Typography></Typography>
-      </Pressable>
+      
+      {/* Password Input */}
+      <View style={{ marginBottom: 40 }}>
+        <TextField 
+          label="Password"
+          placeholder="Create a strong password"
+          value={password} 
+          onChangeText={setPassword} 
+          secureTextEntry={!isPasswordVisible}
+          error={errors.password}
+          variant="auth"
+          size="lg"
+          showPasswordStrength={true}
+          leftIcon={
+            <Ionicons 
+              name="lock-closed-outline" 
+              size={20} 
+              color={colors.textMuted} 
+            />
+          }
+          rightIcon={
+            <Pressable 
+              onPress={() => setIsPasswordVisible(!isPasswordVisible)}
+              style={{ 
+                padding: 8,
+                borderRadius: 6,
+                backgroundColor: colors.surfaceAlt,
+              }}
+            >
+              <Ionicons 
+                name={isPasswordVisible ? "eye-off-outline" : "eye-outline"} 
+                size={18} 
+                color={colors.textMuted} 
+              />
+            </Pressable>
+          }
+        />
+      </View>
+
+      {/* Create Account Button */}
+      <View style={{ marginBottom: 24 }}>
+        <Button 
+          title="Create Account" 
+          onPress={handleRegister} 
+          loading={loading}
+          size="lg"
+          style={{
+            shadowColor: colors.primary,
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.3,
+            shadowRadius: 12,
+            elevation: 8,
+          }}
+        />
+      </View>
+
+      {/* Success Modal */}
       <ModalNotice
         open={showSuccess}
         title="Confirm your email"
         message="We sent a confirmation link to your inbox. Verify your email, then log in."
         confirmLabel="Go to Login"
-        onConfirm={() => { setShowSuccess(false); router.replace('/(auth)/login'); }}
-        onClose={() => { setShowSuccess(false); }}
+        onConfirm={() => { 
+          setShowSuccess(false); 
+          router.replace('/(auth)/login'); 
+        }}
+        onClose={() => setShowSuccess(false)}
       />
-    </View>
+    </Animated.View>
   );
 }

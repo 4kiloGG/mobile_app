@@ -5,15 +5,17 @@ import { typography } from '../../theme';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 
 interface TypoProps extends TextProps {
-  variant?: 'headingXL' | 'headingLg' | 'headingSm' | 'body' | 'bodySm' | 'bodySmMuted' | 'bodyXs';
+  variant?: 'headingXL' | 'headingLg' | 'headingMd' | 'headingSm' | 'body' | 'bodyMd' | 'bodySm' | 'bodySmMuted' | 'bodyXs';
   className?: string;
 }
 
-const baseVariantMap: Record<NonNullable<TypoProps['variant']>, string> = {
+const baseVariantMap: Record<NonNullable<TypoProps['variant']> | 'headingMd' | 'bodyMd', string> = {
   headingXL: 'text-4xl font-display',
   headingLg: 'text-2xl font-display',
-  headingSm: 'text-xl font-display',
+  headingMd: 'text-xl font-display',
+  headingSm: 'text-lg font-display',
   body: 'text-base font-inter',
+  bodyMd: 'text-lg font-inter',
   bodySm: 'text-sm font-inter',
   bodySmMuted: 'text-sm font-inter',
   bodyXs: 'text-xs font-inter',
