@@ -1,14 +1,14 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, FlatList, RefreshControl, ActivityIndicator, Pressable, ImageBackground } from 'react-native';
+import { View, FlatList, RefreshControl, ActivityIndicator, Pressable } from 'react-native';
+import AnimatedFloatingButton from '@/components/primitives/AnimatedFloatingButton';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useRouter } from 'expo-router';
 import { Typography } from '@/components/primitives/Typography';
-import Card from '@/components/primitives/Card';
-import Skeleton from '@/components/primitives/Skeleton';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import EnhancedAnnouncementCard from '@/components/cards/EnhancedAnnouncementCard';
 import { listAnnouncements, AnnouncementSummary, announcementsEvents } from '@/services/announcements/announcements';
 import { useAuth } from '@/contexts/AuthContext';
-import { formatRelative } from '@/utils/relative-time';
-import AnnouncementCard from '@/components/cards/AnnouncementCard';
 
 interface State { items: AnnouncementSummary[]; loading: boolean; refreshing: boolean; error: string | null; nextCursor: string | null; loadingMore: boolean; }
 
@@ -44,69 +44,259 @@ export default function AnnouncementsScreen() {
 
   const renderItem = ({ item, index }: { item: AnnouncementSummary; index: number }) => {
     if (index === 0) {
-      // first item already shown as hero; skip duplicate
+      // First item shown as hero; skip duplicate
       return null;
     }
     return (
-      <Pressable onPress={() => router.push({ pathname: '/announcements/[id]', params: { id: item.id } })} accessibilityRole="button" accessibilityLabel={`View announcement ${item.title}`}>
-        <AnnouncementCard title={item.title} tags={item.tags} image_path={item.image_path || undefined} image_url={item.image_url || undefined} image_alt={item.image_alt || undefined} created_at={item.created_at} />
-      </Pressable>
+      <EnhancedAnnouncementCard
+        title={item.title}
+        created_at={item.created_at}
+        image_url={item.image_url || undefined}
+        image_path={item.image_path || undefined}
+        image_alt={item.image_alt || undefined}
+        tags={item.tags || undefined}
+        onPress={() => router.push({ pathname: '/announcements/[id]', params: { id: item.id } })}
+      />
     );
   };
 
-  const loadingSkeletons = state.loading && state.refreshing;
-
   return (
+    <>
     <FlatList
-      style={{ flex:1, backgroundColor: colors.bg }}
+      style={{ flex: 1, backgroundColor: colors.bg }}
       data={state.items}
       keyExtractor={(item) => item.id}
       renderItem={renderItem}
       refreshControl={<RefreshControl refreshing={state.refreshing} onRefresh={onRefresh} />}
-      ListHeaderComponent={<View>
-        <View className="px-5 pt-6 mb-4 flex-row justify-between items-center">
-          <Typography variant="headingLg">Announcements</Typography>
-          {user?.role === 'admin' && (
-            <Pressable accessibilityRole="button" onPress={() => router.push('/announcements/create')}>
-              <Typography className="text-primary-600">New</Typography>
+      ListHeaderComponent={
+        <View>
+          {/* Header */}
+          <LinearGradient
+            colors={[colors.primary + '20', colors.primary + '05']}
+            style={{
+              paddingHorizontal: 20,
+              paddingVertical: 24,
+              marginBottom: 20,
+            }}
+          >
+            <View style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                <View style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 24,
+                  backgroundColor: colors.primary,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 16,
+                }}>
+                  <Typography style={{ fontSize: 20 }}>📢</Typography>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Typography
+                    variant="headingLg"
+                    style={{
+                      color: colors.charcoal,
+                      fontFamily: 'Inter_700Bold',
+                      fontSize: 28,
+                    }}
+                  >
+                    Announcements
+                  </Typography>
+                  <Typography
+                    variant="bodyXs"
+                    style={{
+                      color: colors.textMuted,
+                      fontFamily: 'Inter_500Medium',
+                      marginTop: 2,
+                    }}
+                  >
+                    Stay updated with the latest news
+                  </Typography>
+                </View>
+              </View>
+              
+
+            </View>
+          </LinearGradient>
+
+          {/* Featured Announcement */}
+          {hero && (
+            <View style={{ marginBottom: 24, paddingHorizontal: 20 }}>
+              <EnhancedAnnouncementCard
+                title={hero.title}
+                created_at={hero.created_at}
+                image_url={hero.image_url || undefined}
+                image_path={hero.image_path || undefined}
+                image_alt={hero.image_alt || undefined}
+                tags={hero.tags || undefined}
+                featured={true}
+                onPress={() => router.push({ pathname: '/announcements/[id]', params: { id: hero.id } })}
+              />
+            </View>
+          )}
+
+          {/* Section Divider */}
+          {hero && state.items.length > 1 && (
+            <View style={{
+              paddingHorizontal: 20,
+              marginBottom: 16,
+            }}>
+              <View style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}>
+                <View style={{
+                  flex: 1,
+                  height: 1,
+                  backgroundColor: colors.borderSubtle,
+                }} />
+                <Typography
+                  variant="bodyXs"
+                  style={{
+                    color: colors.textMuted,
+                    marginHorizontal: 16,
+                    fontFamily: 'Inter_500Medium',
+                  }}
+                >
+                  More Announcements
+                </Typography>
+                <View style={{
+                  flex: 1,
+                  height: 1,
+                  backgroundColor: colors.borderSubtle,
+                }} />
+              </View>
+            </View>
+          )}
+        </View>
+      }
+      ListEmptyComponent={
+        state.loading && state.items.length === 0 ? (
+          <View>
+            {/* Loading skeletons */}
+            {[0, 1, 2].map(i => (
+              <EnhancedAnnouncementCard
+                key={i}
+                title=""
+                created_at=""
+                loading={true}
+                onPress={() => {}}
+              />
+            ))}
+          </View>
+        ) : (
+          <View style={{
+            backgroundColor: colors.surfaceElevated,
+            borderRadius: 20,
+            margin: 20,
+            padding: 32,
+            alignItems: 'center',
+            borderWidth: 2,
+            borderColor: colors.primary + '40',
+            borderStyle: 'dashed',
+          }}>
+            <View style={{
+              width: 80,
+              height: 80,
+              borderRadius: 40,
+              backgroundColor: colors.primary + '20',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 16,
+            }}>
+              <Typography style={{ fontSize: 32 }}>📢</Typography>
+            </View>
+            <Typography
+              variant="headingSm"
+              style={{
+                color: colors.charcoal,
+                textAlign: 'center',
+                marginBottom: 8,
+                fontFamily: 'Inter_600SemiBold',
+              }}
+            >
+              No Announcements Yet
+            </Typography>
+            <Typography
+              variant="bodySmMuted"
+              style={{
+                color: colors.textMuted,
+                textAlign: 'center',
+                lineHeight: 20,
+              }}
+            >
+              Stay tuned for important updates and news!
+            </Typography>
+          </View>
+        )
+      }
+      ListFooterComponent={
+        <View style={{ paddingVertical: 24, paddingHorizontal: 20 }}>
+          {state.error && !state.loading && (
+            <Pressable
+              onPress={() => fetchData()}
+              style={{
+                backgroundColor: colors.surfaceElevated,
+                borderRadius: 12,
+                padding: 16,
+                marginBottom: 16,
+                borderWidth: 1,
+                borderColor: '#ef4444',
+                alignItems: 'center',
+              }}
+            >
+              <Typography style={{ color: '#ef4444', fontFamily: 'Inter_500Medium' }}>
+                Error: {state.error} (tap to retry)
+              </Typography>
+            </Pressable>
+          )}
+          
+          {state.loadingMore && (
+            <View style={{ alignItems: 'center', paddingVertical: 16 }}>
+              <ActivityIndicator size="small" color={colors.primary} />
+            </View>
+          )}
+          
+          {!state.loadingMore && state.nextCursor && (
+            <Pressable
+              onPress={loadMore}
+              style={{
+                backgroundColor: colors.surfaceElevated,
+                borderRadius: 12,
+                padding: 16,
+                alignItems: 'center',
+                borderWidth: 1,
+                borderColor: colors.primary + '40',
+              }}
+            >
+              <Typography
+                style={{
+                  color: colors.primary,
+                  fontFamily: 'Inter_600SemiBold',
+                }}
+              >
+                Load More Announcements
+              </Typography>
             </Pressable>
           )}
         </View>
-        {hero && (
-          <Pressable onPress={() => router.push({ pathname: '/announcements/[id]', params: { id: hero.id } })}>
-            <View className="mb-6 mx-5 rounded-xl overflow-hidden" style={{ borderWidth:1, borderColor: mode === 'dark' ? colors.lemongrass + '40' : '#e5e7eb', backgroundColor: mode === 'dark' ? colors.surface : '#FFFFFF' }}>
-              {hero.image_url || hero.image_path ? (
-                <ImageBackground source={{ uri: hero.image_url || hero.image_path! }} resizeMode="cover" style={{ width: '100%', aspectRatio: 16/9, justifyContent: 'flex-end' }}>
-                  <View style={{ backgroundColor: 'rgba(0,0,0,0.35)', padding: 16 }}>
-                    <Typography variant="headingLg" className="text-white mb-2">{hero.title}</Typography>
-                    <Typography variant="bodySmMuted" className="text-white/80">{formatRelative(hero.created_at)}</Typography>
-                  </View>
-                </ImageBackground>
-              ) : (
-                <View className="aspect-video w-full items-center justify-center" style={{ backgroundColor: colors.surface }}>
-                  <Typography variant="bodySmMuted">No Image</Typography>
-                </View>
-              )}
-            </View>
-          </Pressable>
-        )}
-      </View>}
-      ListEmptyComponent={loadingSkeletons ? (
-        <View className="px-5">
-          {[0,1,2].map(i => (
-            <Card key={i} className="mb-3 p-4">
-              <Skeleton height={180} className="mb-3" />
-              <Skeleton height={18} className="mb-3" />
-              <Skeleton height={12} width={140} className="mb-2" />
-              <Skeleton height={12} width={100} />
-            </Card>
-          ))}
-        </View>
-      ) : (
-        <Card className="mx-5"><Typography>No announcements yet.</Typography></Card>
-      )}
-      ListFooterComponent={<View className="py-6 px-5">{state.error && !state.loading && (<Pressable onPress={() => fetchData()} className="mb-3"><Typography className="text-red-500">Error: {state.error} (tap to retry)</Typography></Pressable>)}{state.loadingMore && <ActivityIndicator />}{!state.loadingMore && state.nextCursor && (<Pressable onPress={loadMore} accessibilityRole="button" className="items-center py-2"><Typography className="text-primary-600">Load more</Typography></Pressable>)}</View>}
-      contentContainerStyle={{ paddingBottom: 96 }}
+      }
+      contentContainerStyle={{ paddingBottom: 100 }}
     />
+    
+    {/* Animated Floating Action Button for Admin */}
+    {user?.role === 'admin' && (
+      <AnimatedFloatingButton
+        onPress={() => router.push('/announcements/create')}
+        icon="add"
+        colors={colors}
+      />
+    )}
+    </>
   );
 }
