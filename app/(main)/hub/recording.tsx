@@ -208,7 +208,7 @@ export default function RecordingPlayerScreen() {
       )}
       {/* Collapsible, scrollable comment section for recording */}
       <View style={{ marginTop: 32, flex: 1 }}>
-        <RecordingCommentsSection recordingId={id as string} />
+        <RecordingCommentsSection recordingId={id} />
       </View>
     </View>
   );
