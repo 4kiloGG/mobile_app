@@ -1,27 +1,32 @@
 # Mobile Code Structure & Quality Guide
 
-Authoritative reference for building and maintaining the React Native (Expo) application.
+Authoritative reference for building and maintaining the React Native (Expo) application with modular, scalable architecture.
 
-## 1. Directory Layout (Top Level)
+## 1. Directory Layout & Purpose (Top Level)
 ```
-app/                  # Expo Router entrypoints (screens only)
+app/                  # Expo Router entrypoints (screens only - keep minimal!)
 	(auth)/             # Authentication flow group (login, registration, onboarding slides)
 	(main)/             # Post-auth screens (dashboard, tabs, etc.)
 	shared/             # Reusable layout wrappers (optional)
 components/
 	primitives/         # Low-level UI building blocks (Button, Input, Typography, Card, Icon)
 	forms/              # Form-specific components (RegistrationForm, LoginForm)
-	composite/          # Higher-level composed widgets (ProfileHeader, AnnouncementList)
+	composite/          # Higher-level composed widgets (ProfileHeader, CommentSystem, DetailPageHeader)
 contexts/             # React context providers (AuthContext, ThemeContext)
 services/             # API layer (http client, feature service modules)
 theme/                # Color tokens, typography, spacing, gradients, shadows
-utils/                # Pure utilities (date, formatting, validation helpers)
+utils/                # Pure utilities (date, formatting, validation helpers, gradients)
 schemas/              # TypeScript types & Zod schemas (form & API contracts)
+hooks/                # Custom React hooks for shared logic (useDetailPage, useAuthGate)
 tests/                # Jest + React Testing Library tests
 assets/               # Fonts, images, static resources
 ```
 
-Keep only route files in `app/` – all logic/UI abstractions belong under `components/` or feature folders.
+### Key Principles:
+- **Keep only route files in `app/`** – all logic/UI abstractions belong under `components/`, `hooks/`, or feature folders
+- **Composite components** handle complex UI patterns (CommentSystem, DetailPageHeader, etc.)
+- **Custom hooks** extract shared business logic (useDetailPage for common screen patterns)
+- **Utils folder** contains pure functions including UI utilities (gradients, icons)
 
 ## 2. Naming Conventions
 - React components: `PascalCase.tsx`.
@@ -29,15 +34,23 @@ Keep only route files in `app/` – all logic/UI abstractions belong under `comp
 - Folder names: lower-kebab (except route group parentheses).
 - Avoid duplicate screen copies (one canonical route file).
 
-## 3. Components Architecture
-| Layer        | Purpose | Rules |
-|--------------|---------|-------|
-| primitives   | Styling + minimal props | No business logic or network calls |
-| forms        | Form state, validation, submit handler | Uses services; no navigation side-effects beyond success callbacks |
-| composite    | Compose primitives + forms into sections | Accept data via props |
-| screens      | Fetch/prepare data, wire navigation, render composition | No complex styling duplication |
+## 3. Components Architecture & Modularity Strategy
 
-Prefer composition over inheritance. Keep components pure (no side-effects in render). Memoize only when measurable benefit.
+### Component Layers & Responsibilities
+| Layer        | Purpose | Rules | Examples |
+|--------------|---------|-------|----------|
+| primitives   | Styling + minimal props | No business logic or network calls | Button, Typography, Card, ReactionButton |
+| forms        | Form state, validation, submit handler | Uses services; no navigation side-effects beyond success callbacks | RegistrationForm, CommentInput |
+| composite    | Compose primitives + forms into sections | Accept data via props; encapsulate complex UI patterns | CommentSystem, DetailPageHeader, BlogPostContent |
+| screens      | Fetch/prepare data, wire navigation, render composition | Use custom hooks for shared logic; keep under 150 lines | BlogDetailScreen, ForumDetailScreen |
+
+### Modularity Rules (Anti-God Component Strategy)
+- **Screen files must be under 150 lines** - extract to composite components if larger
+- **Extract repeated patterns** into composite components (headers, content cards, loading states)
+- **Use custom hooks** for shared business logic (useDetailPage for common screen patterns)
+- **Create utility functions** for pure logic (gradient selection, icon mapping)
+- **Prefer composition over inheritance** - build complex components from smaller ones
+- **Keep components pure** (no side-effects in render) - business logic goes in hooks
 
 ## 4. Styling & Theming
 - Tailwind (NativeWind) utilities for speed; centralize brand colors in `theme/colors.ts` & `tailwind.config.js`.
