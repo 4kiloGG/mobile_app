@@ -108,7 +108,7 @@ export function UserApprovalCard({ user, onUserApproved, onUserRejected }: UserA
             Phone:
           </Typography>
           <Typography variant="bodySm" className="text-gray-900 flex-1">
-            {user.phone}
+            {user.phone || 'Not provided'}
           </Typography>
         </View>
         <View className="flex-row">
@@ -116,7 +116,7 @@ export function UserApprovalCard({ user, onUserApproved, onUserRejected }: UserA
             Dept:
           </Typography>
           <Typography variant="bodySm" className="text-gray-900 flex-1">
-            {user.department}
+            {user.department || 'Not specified'}
           </Typography>
         </View>
         <View className="flex-row">
@@ -124,7 +124,7 @@ export function UserApprovalCard({ user, onUserApproved, onUserRejected }: UserA
             Year:
           </Typography>
           <Typography variant="bodySm" className="text-gray-900 flex-1">
-            Year {user.academic_year}
+            {user.academic_year ? `Year ${user.academic_year}` : 'Not specified'}
           </Typography>
         </View>
         <View className="flex-row">
@@ -140,11 +140,10 @@ export function UserApprovalCard({ user, onUserApproved, onUserRejected }: UserA
       <View className="flex-row space-x-3">
         <Button
           title="Approve"
-          variant="primary"
+          variant="solid"
           onPress={handleApprove}
           loading={isApproving}
           disabled={isRejecting}
-          className="flex-1"
         />
         <Button
           title="Reject"
@@ -152,7 +151,6 @@ export function UserApprovalCard({ user, onUserApproved, onUserRejected }: UserA
           onPress={handleReject}
           loading={isRejecting}
           disabled={isApproving}
-          className="flex-1"
         />
       </View>
     </Card>

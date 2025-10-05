@@ -3,14 +3,14 @@ import { z } from 'zod';
 
 // Schemas for admin endpoints
 export const pendingUserSchema = z.object({
-  id: z.number(),
+  id: z.string(), // Backend returns UUID string, not number
   user_id: z.string(),
   first_name: z.string(),
   last_name: z.string(),
   email: z.string(),
-  phone: z.string(),
-  department: z.string(),
-  academic_year: z.string(),
+  phone: z.string().nullable(), // Backend can return null
+  department: z.string().nullable(), // Backend can return null
+  academic_year: z.string().nullable(), // Backend can return null
   created_at: z.string(),
 });
 

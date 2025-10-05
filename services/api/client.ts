@@ -23,18 +23,29 @@ async function parseJSON(res: Response) {
 
 function normalizeError(input: any, status?: number): ApiErrorShape {
   if (input && typeof input === 'object') {
-    const detail = (input as any).detail || (input as any).message || JSON.stringify(input);
-    return { code: 'API_ERROR', message: detail, status };
+    const envelopeErr = (input as any).error;
+    const code = envelopeErr?.code || (input as any).code || 'API_ERROR';
+  let rawMessage = envelopeErr?.message || (input as any).message || (input as any).detail || 'Unknown error';
+    const friendlyMap: Record<string,string> = {
+      '403': 'You do not have permission to perform this action.',
+      '401': 'Please sign in again.',
+      '429': 'Too many requests, slow down.',
+      'announcement not found': 'Announcement no longer exists.',
+      'rate_limited': 'Too many actions; try again shortly.'
+    };
+  const lower = typeof rawMessage === 'string' ? rawMessage.toLowerCase() : '';
+  const friendly = friendlyMap[code] || (lower ? friendlyMap[lower] : undefined);
+    return { code, message: friendly || rawMessage, status };
   }
   return { code: 'API_ERROR', message: String(input || 'Unknown error'), status };
 }
 
-let getAuth: (() => { token?: string | null; refreshToken?: string | null; onTokens?: (access: string, refresh?: string) => void } | null) | null = null;
+type AuthAccessor = () => { token?: string | null; refreshToken?: string | null; onTokens?: (access: string, refresh?: string) => void; onInvalid?: () => void } | null;
+let getAuth: AuthAccessor = () => null;
 
-export function _bindAuthAccess(fn: typeof getAuth) { getAuth = fn; }
+export function _bindAuthAccess(fn: AuthAccessor) { getAuth = fn; }
 
 async function attemptRefreshOnce(): Promise<string | null> {
-  if (!getAuth) return null;
   const auth = getAuth();
   if (!auth || !auth.refreshToken) return null;
   try {
@@ -64,11 +75,20 @@ export async function apiRequest<T = any>(path: string, options: RequestInit & {
   const res = await fetch(buildUrl(path), { ...rest, headers: h });
   const data = await parseJSON(res);
   if (!res.ok) {
-    if (res.status === 401 && !_retried) {
-      const newAccess = await attemptRefreshOnce();
-      if (newAccess) {
-        return apiRequest<T>(path, { ...options, token: newAccess, _retried: true });
+    if (res.status === 401) {
+      if (!_retried) {
+        const newAccess = await attemptRefreshOnce();
+        if (newAccess) {
+          return apiRequest<T>(path, { ...options, token: newAccess, _retried: true });
+        }
       }
+      // notify auth layer only once per failure path (safe optional chaining)
+      try {
+        const authCtx = getAuth();
+        if (authCtx && typeof authCtx.onInvalid === 'function') {
+          authCtx.onInvalid();
+        }
+      } catch {}
     }
     throw normalizeError(data, res.status);
   }

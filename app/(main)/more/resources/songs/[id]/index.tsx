@@ -1,0 +1,105 @@
+import React, { useEffect, useState } from 'react';
+import { ScrollView, View, Pressable, ActivityIndicator } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { useAuth } from '@/contexts/AuthContext';
+import { useThemeTokens } from '@/contexts/ThemeContext';
+import { Typography } from '@/components/primitives/Typography';
+import { getResource, getSignedDownloadUrl } from '@/services/resources';
+import * as WebBrowser from 'expo-web-browser';
+
+export default function SongDetailIndex() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { token } = useAuth();
+  const { colors } = useThemeTokens();
+  const [data, setData] = useState<any | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    setLoading(true);
+    getResource(String(id), token || undefined)
+      .then(setData)
+      .finally(() => setLoading(false));
+  }, [id, token]);
+
+  const openLink = async (url: string) => {
+    try { await WebBrowser.openBrowserAsync(url); } catch {}
+  };
+
+  const openAsset = async (asset: any) => {
+    try {
+      const { url } = await getSignedDownloadUrl(String(id), asset.id, token || undefined);
+      await WebBrowser.openBrowserAsync(url);
+    } catch {}
+  };
+
+  return (
+    <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal:20, paddingTop:56, paddingBottom:72 }}>
+      {loading ? <ActivityIndicator color={colors.forest || '#111'} /> : null}
+      {data ? (
+        <View style={{ gap: 12 }}>
+          <Typography variant="headingLg" className="font-inter-semibold">{data.title}</Typography>
+          {data.media_url ? (
+            <Pressable onPress={() => openLink(data.media_url)} style={{ paddingVertical:12, alignItems:'center', backgroundColor: '#2563eb', borderRadius:8 }}>
+              <Typography className="text-white">Open link</Typography>
+            </Pressable>
+          ) : null}
+          {data.lyrics_text ? (
+            <View style={{ backgroundColor: colors.surface || '#fff', borderRadius:12, padding:16, borderWidth:1, borderColor: colors.forest || '#E5E7EB' }}>
+              <Typography className="font-inter-semibold mb-2">Lyrics</Typography>
+              <Typography>{data.lyrics_text}</Typography>
+            </View>
+          ) : null}
+          {Array.isArray(data.assets) && data.assets.length > 0 ? (
+            <View style={{ marginTop: 8 }}>
+              <Typography className="mb-2 font-inter-semibold">Files</Typography>
+              {data.assets.map((a: any) => {
+                const k = String(a.kind || '').toLowerCase();
+                const icon = k === 'image' ? '🖼️' : '📄';
+                const tintBg = k === 'pdf' ? '#FEE2E2' : k === 'doc' ? '#E0E7FF' : '#ECFDF5';
+                const label = k === 'pdf' ? 'PDF document' : k === 'doc' ? 'Document' : 'Image';
+                return (
+                  <Pressable
+                    key={a.id}
+                    onPress={() => openAsset(a)}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: 14,
+                      borderRadius: 12,
+                      backgroundColor: colors.surface || '#fff',
+                      borderWidth: 1,
+                      borderColor: colors.forest || '#E5E7EB',
+                      marginBottom: 8,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <View
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: 18,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: tintBg,
+                        }}
+                      >
+                        <Typography>{icon}</Typography>
+                      </View>
+                      <View style={{ marginLeft: 12, maxWidth: '70%' }}>
+                        <Typography className="font-inter-semibold">{label}</Typography>
+                        <Typography variant="bodySmMuted">{a.mime || 'Tap to open'}</Typography>
+                      </View>
+                    </View>
+                    <Typography className="text-blue-600">Open →</Typography>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+}

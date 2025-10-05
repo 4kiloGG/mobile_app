@@ -120,7 +120,6 @@ export default function PendingUsersScreen() {
               title="Refresh"
               variant="outline"
               onPress={handleRefresh}
-              className="mt-2"
             />
           </View>
         ) : (

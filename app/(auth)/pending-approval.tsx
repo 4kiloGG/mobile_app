@@ -53,17 +53,18 @@ export default function PendingApprovalScreen() {
 
       {/* Actions */}
       <View className="pb-8">
-        <Button
-          title="Check Approval Status"
-          variant="outline"
-          onPress={handleRetryLogin}
-          className="mb-4"
-          disabled={isRetrying}
-        />
+        <View className="mb-4">
+          <Button
+            title="Check Approval Status"
+            variant="outline"
+            onPress={handleRetryLogin}
+            disabled={isRetrying}
+          />
+        </View>
 
         <Button
           title="Back to Login"
-          variant="primary"
+          variant="solid"
           onPress={() => router.replace('/(auth)/login')}
         />
       </View>

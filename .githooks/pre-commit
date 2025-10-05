@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Simple pre-commit gate for design token enforcement
+echo "Running token verification..."
+npx ts-node scripts/verify-tokens.ts || exit 1
+echo "Tokens OK"

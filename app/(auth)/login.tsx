@@ -1,51 +1,45 @@
-
-
-import React, { useState } from 'react';
-import { View, Pressable, Alert, Image } from 'react-native';
+import React, { useState, useRef } from 'react';
+import { Pressable, Alert, Animated, ScrollView, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
 import { useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
-import TextField from '../../components/primitives/TextField';
-import Button from '../../components/primitives/Button';
-import SocialButton from '../../components/primitives/SocialButton';
-import { Typography } from '../../components/primitives/Typography';
-import { useAuth } from '../../contexts/AuthContext';
-import ModalNotice from '../../components/primitives/ModalNotice';
-import { loginSchema } from '../../schemas/auth';
 import { PendingApprovalError } from '../../services/auth';
+import { Typography } from '@/components/primitives/Typography';
+import { useAuth } from '@/contexts/AuthContext';
+import ModalNotice from '@/components/primitives/ModalNotice';
+import { useThemeTokens } from '@/contexts/ThemeContext';
+import { useEntranceAnimations } from '@/hooks/useEntranceAnimations';
+import { AuthHero } from '@/components/composite/auth/AuthHero';
+import { AuthFormContainer } from '@/components/composite/auth/AuthFormContainer';
+import { SocialLoginButtons } from '@/components/composite/auth/SocialLoginButtons';
+import { AuthDivider } from '@/components/composite/auth/AuthDivider';
+import { LoginForm } from '@/components/forms/LoginForm';
+// import { LinearGradient } from 'expo-linear-gradient';
+// import TextField from '../../components/primitives/TextField';
+// import Button from '../../components/primitives/Button';
+// import SocialButton from '../../components/primitives/SocialButton';
+// import { loginSchema } from '../../schemas/auth';
 
 const illustration = require('../../assets/images/splash-icon.png');
-
 export default function LoginScreen() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
-  const { signIn } = useAuth();
   const [showConfirmNotice, setShowConfirmNotice] = useState(false);
+  const { signIn } = useAuth();
   const router = useRouter();
+  const { colors } = useThemeTokens();
+  
+  // Animation hook
+  const animations = useEntranceAnimations();
+  const backgroundParallax = useRef(new Animated.Value(0)).current;
 
-  const handleLogin = async () => {
-    // Client-side validation
-    const parsed = loginSchema.safeParse({ email, password });
-    if (!parsed.success) {
-      const fieldErrors: { email?: string; password?: string } = {};
-      parsed.error.issues.forEach(i => {
-        const k = i.path[0] as 'email' | 'password';
-        if (!fieldErrors[k]) fieldErrors[k] = i.message;
-      });
-      setErrors(fieldErrors);
-      return;
-    } else {
-      setErrors({});
-    }
+  // Handlers
+  const handleLogin = async (email: string, password: string) => {
     setLoading(true);
     try {
-  const res = await signIn(email, password);
-  if (!res.profile_complete) {
-    router.replace('/(onboarding)/complete-profile');
-  } else {
-    router.replace('/(main)');
-  }
+      const res = await signIn(email, password);
+      if (!res.profile_complete) {
+        router.replace('/(onboarding)/complete-profile');
+      } else {
+        router.replace('/(main)');
+      }
     } catch (e: any) {
       if (e instanceof PendingApprovalError) {
         // Redirect to pending approval screen
@@ -64,46 +58,114 @@ export default function LoginScreen() {
     }
   };
 
+  const handleForgotPassword = () => {
+    // TODO: Implement forgot password flow
+  };
+
+  const handleSocialLogin = (provider: 'google' | 'facebook') => {
+    // TODO: Implement social login
+  };
+
+  // Parallax effect for background
+  const handleScroll = Animated.event(
+    [{ nativeEvent: { contentOffset: { y: backgroundParallax } } }],
+    { useNativeDriver: false }
+  );
+
   return (
-    <View className="flex-1 bg-surface">
-      <LinearGradient
-        colors={['#03291F', '#03291F', '#064434']}
-        className="flex-[0.45] items-center justify-center pt-14 px-6"
-        start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+    <KeyboardAvoidingView 
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={{ flex: 1, backgroundColor: colors.surface }}
+    >
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ flexGrow: 1 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
       >
-        <View className="absolute inset-0 opacity-20">
-          <LinearGradient colors={['transparent', '#93913940', '#CDCC8033']} style={{ flex: 1 }} />
-        </View>
-        <Image source={illustration} resizeMode="contain" className="w-full h-full" style={{ maxHeight: 240 }} />
-      </LinearGradient>
-  <View className="flex-1 -mt-6 rounded-t-3xl bg-white px-6 pt-8 pb-8 shadow-2xl border-t border-lemongrass/30">
-        <View className="items-center mb-6">
-          <View className="h-1.5 w-16 bg-lemongrass/60 rounded-full mb-4" />
-          <Typography variant="headingXL">Welcome back</Typography>
-          <Typography variant="bodySmMuted" className="mt-1">Sign in to continue your journey</Typography>
-        </View>
-        <View className="flex-row space-x-3 mb-6">
-          <SocialButton provider="google" />
-          <SocialButton provider="facebook" />
-        </View>
-  <TextField placeholder="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" error={errors.email} />
-  <TextField placeholder="Password" value={password} onChangeText={setPassword} secureTextEntry error={errors.password} />
-        <Pressable className="items-end mb-5" onPress={() => {}}>
-          <Typography variant="bodySmMuted" className="text-forest text-xs">Forgot Password?</Typography>
-        </Pressable>
-        <Button title="Login" onPress={handleLogin} loading={loading} className="w-full mb-4" />
-        <Pressable onPress={() => router.push('/(auth)/registration')}>
-          <Typography variant="bodySmMuted" className="text-center">Don't have an account? <Typography className="text-forest font-inter-semibold">Register</Typography></Typography>
-        </Pressable>
-        <ModalNotice
-          open={showConfirmNotice}
-          title="Confirm your email"
-          message="Your email is not confirmed yet. Please verify via the link we sent to your inbox."
-          confirmLabel="Got it"
-          onConfirm={() => setShowConfirmNotice(false)}
-          onClose={() => setShowConfirmNotice(false)}
+        {/* Hero Section */}
+        <AuthHero
+          title="Welcome Back"
+          subtitle="Continue your learning journey"
+          illustration={illustration}
+          heroAnim={animations.heroAnim}
+          logoScale={animations.logoScale}
+          logoRotate={animations.logoRotate}
+          backgroundParallax={backgroundParallax}
         />
-      </View>
-    </View>
+
+        {/* Form Section */}
+        <AuthFormContainer
+          title="Sign In"
+          subtitle="Welcome back! Please sign in to your account"
+          fadeAnim={animations.fadeAnim}
+          slideAnim={animations.slideAnim}
+          formAnim={animations.formAnim}
+        >
+          {/* Social Login */}
+          <SocialLoginButtons
+            onGooglePress={() => handleSocialLogin('google')}
+            onFacebookPress={() => handleSocialLogin('facebook')}
+            animationValue={animations.socialButtonsAnim}
+          />
+
+          {/* Divider */}
+          <AuthDivider
+            text="or continue with email"
+            animationValue={animations.socialButtonsAnim}
+          />
+
+          {/* Login Form */}
+          <LoginForm
+            onSubmit={handleLogin}
+            onForgotPassword={handleForgotPassword}
+            loading={loading}
+            animationValue={animations.formFieldsAnim}
+          />
+
+          {/* Sign Up Link - 24px spacing after CTA */}
+          <Pressable 
+            onPress={() => router.push('/(auth)/registration')}
+            style={({ pressed }) => ({
+              alignItems: 'center',
+              paddingVertical: 8,
+              transform: [{ scale: pressed ? 0.98 : 1 }],
+            })}
+          >
+            <Typography 
+              variant="bodySmMuted" 
+              style={{ 
+                textAlign: 'center',
+                color: colors.textMuted,
+                lineHeight: 20,
+              }}
+            >
+              Don't have an account?{' '}
+              <Typography 
+                style={{ 
+                  color: colors.primary,
+                  fontFamily: 'Inter_700Bold',
+                }}
+              >
+                Create Account
+              </Typography>
+            </Typography>
+          </Pressable>
+        </AuthFormContainer>
+      </ScrollView>
+      
+      <ModalNotice
+        open={showConfirmNotice}
+        title="Confirm your email"
+        message="Your email is not confirmed yet. Please verify via the link we sent to your inbox."
+        confirmLabel="Got it"
+        onConfirm={() => setShowConfirmNotice(false)}
+        onClose={() => setShowConfirmNotice(false)}
+      />
+    </KeyboardAvoidingView>
   );
 }
