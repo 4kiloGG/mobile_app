@@ -60,16 +60,8 @@ export default function RegistrationForm({
       setEmail('');
       setPassword('');
       
-      // Show different success messages based on status
-      if (result.status === 'pending') {
-        setShowSuccess(true);
-        // After showing success, redirect to pending approval screen
-        setTimeout(() => {
-          router.replace('/(auth)/pending-approval');
-        }, 2000);
-      } else {
-        setShowSuccess(true);
-      }
+      // Always show email verification success message
+      setShowSuccess(true);
     } catch (e: any) {
       setErrors(prev => ({ ...prev, email: e.message || 'Registration failed' }));
     } finally {
@@ -190,8 +182,8 @@ export default function RegistrationForm({
       {/* Success Modal */}
       <ModalNotice
         open={showSuccess}
-        title="Confirm your email"
-        message="We sent a confirmation link to your inbox. Verify your email, then log in."
+        title="Registration Successful!"
+        message="We sent a confirmation link to your email. Please verify your email, then log in to complete your profile."
         confirmLabel="Go to Login"
         onConfirm={() => { 
           setShowSuccess(false); 

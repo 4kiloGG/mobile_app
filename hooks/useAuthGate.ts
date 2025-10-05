@@ -39,43 +39,39 @@ export function useAuthGate() {
     if (!user) {
       // If we have a token but user not hydrated yet, defer redirect to prevent flicker.
       if (!token && !isAuthRoute) target = '/(auth)/login';
-    } else if (user && !user.profileComplete) {
-      if (!isOnboardingRoute) target = '/(onboarding)/complete-profile';
-    } else if (user && user.profileComplete) {
-      if (isAuthRoute || isOnboardingRoute || pathname === '/' || current === '/(auth)' || current === '') {
-  target = '/(main)';
-      }
     }
 
-    // User with pending approval status
-    if (user && user.accountStatus === 'pending') {
-      if (primary !== 'pending-approval') {
-        router.replace('/(auth)/pending-approval');
+    // Handle user account status and profile completion
+    if (user) {
+      if (user.accountStatus === 'pending') {
+        // User is waiting for admin approval
+        if (primary !== 'pending-approval') {
+          router.replace('/(auth)/pending-approval');
+        }
+        return;
       }
-      return;
-    }
 
-    // User with rejected status - send back to login
-    if (user && user.accountStatus === 'rejected') {
-      if (!isAuthRoute) {
-        router.replace('/(auth)/login');
+      if (user.accountStatus === 'rejected') {
+        // User was rejected, send back to login
+        if (!isAuthRoute) {
+          router.replace('/(auth)/login');
+        }
+        return;
       }
-      return;
-    }
 
-    // User with active status but incomplete profile
-    if (user && user.accountStatus === 'active' && !user.profileComplete) {
-      if (!isOnboardingRoute) {
-        if (pathname !== '/complete-profile') router.replace('/(onboarding)/complete-profile');
-      }
-      return;
-    }
-
-    // User with active status and complete profile
-    if (user && user.accountStatus === 'active' && user.profileComplete) {
-      // If user navigates to login/registration or welcome index, push them to main
-      if (isAuthRoute || isOnboardingRoute || pathname === '/') {
-        if (pathname !== '/(main)') router.replace('/(main)');
+      if (user.accountStatus === 'active') {
+        if (!user.profileComplete) {
+          // User needs to complete profile
+          if (!isOnboardingRoute) {
+            router.replace('/(onboarding)/complete-profile');
+          }
+          return;
+        } else {
+          // User is fully set up, redirect away from auth screens
+          if (isAuthRoute || isOnboardingRoute || pathname === '/') {
+            router.replace('/(main)');
+          }
+        }
       }
     }
   }, [user, loading, segments, pathname, router]);

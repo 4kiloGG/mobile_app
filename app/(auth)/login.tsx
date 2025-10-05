@@ -1,7 +1,12 @@
 import React, { useState, useRef } from 'react';
 import { Pressable, Alert, Animated, ScrollView, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
 import { useRouter } from 'expo-router';
-import { PendingApprovalError } from '../../services/auth';
+import { 
+  PendingApprovalError, 
+  EmailNotVerifiedError, 
+  AccountRejectedError, 
+  AccountDisabledError 
+} from '../../services/auth';
 import { Typography } from '@/components/primitives/Typography';
 import { useAuth } from '@/contexts/AuthContext';
 import ModalNotice from '@/components/primitives/ModalNotice';
@@ -22,6 +27,7 @@ const illustration = require('../../assets/images/splash-icon.png');
 export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [showConfirmNotice, setShowConfirmNotice] = useState(false);
+  const [showEmailVerificationNotice, setShowEmailVerificationNotice] = useState(false);
   const { signIn } = useAuth();
   const router = useRouter();
   const { colors } = useThemeTokens();
@@ -41,12 +47,29 @@ export default function LoginScreen() {
         router.replace('/(main)');
       }
     } catch (e: any) {
+      if (e instanceof EmailNotVerifiedError) {
+        // Show email verification notice
+        setShowEmailVerificationNotice(true);
+        return;
+      }
+      
       if (e instanceof PendingApprovalError) {
         // Redirect to pending approval screen
         router.replace('/(auth)/pending-approval');
         return;
       }
       
+      if (e instanceof AccountRejectedError) {
+        Alert.alert('Account Rejected', e.message || 'Your account registration was rejected. Please contact support.');
+        return;
+      }
+      
+      if (e instanceof AccountDisabledError) {
+        Alert.alert('Account Disabled', e.message || 'Your account is disabled. Please contact support.');
+        return;
+      }
+      
+      // Handle other errors (invalid credentials, etc.)
       const msg = e.message || '';
       if (/confirm/i.test(msg) || /not.*confirm/i.test(msg) || /email.*verify/i.test(msg)) {
         setShowConfirmNotice(true);
@@ -165,6 +188,15 @@ export default function LoginScreen() {
         confirmLabel="Got it"
         onConfirm={() => setShowConfirmNotice(false)}
         onClose={() => setShowConfirmNotice(false)}
+      />
+      
+      <ModalNotice
+        open={showEmailVerificationNotice}
+        title="Email Not Verified"
+        message="Please check your inbox and click the verification link to activate your account, then try logging in again."
+        confirmLabel="Got it"
+        onConfirm={() => setShowEmailVerificationNotice(false)}
+        onClose={() => setShowEmailVerificationNotice(false)}
       />
     </KeyboardAvoidingView>
   );

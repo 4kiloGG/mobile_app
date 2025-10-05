@@ -190,11 +190,11 @@ export default function CompleteProfileScreen() {
       
       <ModalNotice
         open={showDone}
-        title="All set!"
-        message="Your profile is complete. Let's get started."
+        title="Profile Complete!"
+        message="Your profile is now complete and pending admin approval. You'll receive access once approved."
         confirmLabel="Continue"
-        onConfirm={() => { setShowDone(false); router.replace('/(main)'); }}
-        onClose={() => { setShowDone(false); router.replace('/(main)'); }}
+        onConfirm={() => { setShowDone(false); router.replace('/(auth)/login'); }}
+        onClose={() => { setShowDone(false); router.replace('/(auth)/login'); }}
       />
     </View>
   );

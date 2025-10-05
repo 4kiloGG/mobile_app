@@ -1,10 +1,31 @@
 import { apiPost, ApiErrorShape } from './api/client';
 import { LoginInput, loginResponseSchema, LoginResponse } from '../schemas/auth';
 
+export class EmailNotVerifiedError extends Error {
+  constructor(message: string = 'Email not verified. Please check your inbox.') {
+    super(message);
+    this.name = 'EmailNotVerifiedError';
+  }
+}
+
 export class PendingApprovalError extends Error {
   constructor(message: string = 'Account is pending approval. Please wait for admin approval.') {
     super(message);
     this.name = 'PendingApprovalError';
+  }
+}
+
+export class AccountRejectedError extends Error {
+  constructor(message: string = 'Account registration was rejected. Contact support.') {
+    super(message);
+    this.name = 'AccountRejectedError';
+  }
+}
+
+export class AccountDisabledError extends Error {
+  constructor(message: string = 'Account is disabled. Contact support.') {
+    super(message);
+    this.name = 'AccountDisabledError';
   }
 }
 
@@ -17,10 +38,27 @@ export async function login(data: LoginInput): Promise<LoginResponse> {
     }
     return parsed.data;
   } catch (error: any) {
-    // Check if this is a pending approval error (401 with specific message)
-    if (error?.status === 401 && error?.message?.includes('pending approval')) {
-      throw new PendingApprovalError(error.message);
+    // Handle 403 Forbidden errors with specific messages
+    if (error?.status === 403) {
+      const message = error?.message || '';
+      
+      if (message.includes('Email not verified')) {
+        throw new EmailNotVerifiedError(error.message);
+      }
+      
+      if (message.includes('pending approval')) {
+        throw new PendingApprovalError(error.message);
+      }
+      
+      if (message.includes('rejected')) {
+        throw new AccountRejectedError(error.message);
+      }
+      
+      if (message.includes('disabled')) {
+        throw new AccountDisabledError(error.message);
+      }
     }
+    
     throw error;
   }
 }
