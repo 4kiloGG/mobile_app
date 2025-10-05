@@ -88,15 +88,15 @@ export function UserApprovalCard({ user, onUserApproved, onUserRejected }: UserA
     <Card className="mb-4 p-4">
       <View className="flex-row justify-between items-start mb-3">
         <View className="flex-1">
-          <Typography variant="heading-md" className="text-gray-900 mb-1">
+          <Typography variant="headingLg" className="text-gray-900 mb-1">
             {user.first_name} {user.last_name}
           </Typography>
-          <Typography variant="body-sm" className="text-gray-600">
+          <Typography variant="bodySm" className="text-gray-600">
             {user.email}
           </Typography>
         </View>
         <View className="bg-yellow-100 px-2 py-1 rounded-full">
-          <Typography variant="body-xs" className="text-yellow-800 font-medium">
+          <Typography variant="bodySm" className="text-yellow-800 font-medium">
             Pending
           </Typography>
         </View>
@@ -104,34 +104,34 @@ export function UserApprovalCard({ user, onUserApproved, onUserRejected }: UserA
 
       <View className="space-y-2 mb-4">
         <View className="flex-row">
-          <Typography variant="body-sm" className="text-gray-500 w-20">
+          <Typography variant="bodySm" className="text-gray-500 w-20">
             Phone:
           </Typography>
-          <Typography variant="body-sm" className="text-gray-900 flex-1">
+          <Typography variant="bodySm" className="text-gray-900 flex-1">
             {user.phone}
           </Typography>
         </View>
         <View className="flex-row">
-          <Typography variant="body-sm" className="text-gray-500 w-20">
+          <Typography variant="bodySm" className="text-gray-500 w-20">
             Dept:
           </Typography>
-          <Typography variant="body-sm" className="text-gray-900 flex-1">
+          <Typography variant="bodySm" className="text-gray-900 flex-1">
             {user.department}
           </Typography>
         </View>
         <View className="flex-row">
-          <Typography variant="body-sm" className="text-gray-500 w-20">
+          <Typography variant="bodySm" className="text-gray-500 w-20">
             Year:
           </Typography>
-          <Typography variant="body-sm" className="text-gray-900 flex-1">
+          <Typography variant="bodySm" className="text-gray-900 flex-1">
             Year {user.academic_year}
           </Typography>
         </View>
         <View className="flex-row">
-          <Typography variant="body-sm" className="text-gray-500 w-20">
+          <Typography variant="bodySm" className="text-gray-500 w-20">
             Applied:
           </Typography>
-          <Typography variant="body-sm" className="text-gray-900 flex-1">
+          <Typography variant="bodySm" className="text-gray-900 flex-1">
             {formatDate(user.created_at)}
           </Typography>
         </View>
@@ -139,23 +139,21 @@ export function UserApprovalCard({ user, onUserApproved, onUserRejected }: UserA
 
       <View className="flex-row space-x-3">
         <Button
+          title="Approve"
           variant="primary"
           onPress={handleApprove}
           loading={isApproving}
           disabled={isRejecting}
           className="flex-1"
-        >
-          Approve
-        </Button>
+        />
         <Button
-          variant="secondary"
+          title="Reject"
+          variant="outline"
           onPress={handleReject}
           loading={isRejecting}
           disabled={isApproving}
           className="flex-1"
-        >
-          Reject
-        </Button>
+        />
       </View>
     </Card>
   );
