@@ -1,45 +1,122 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { View, Text, Animated } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import TextField from '../primitives/TextField';
 import Button from '../primitives/Button';
-import { Typography } from '../primitives/Typography';
 import Select from '../primitives/Select';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 import { academicYearEnum, departmentEnum, profileUpdateSchema, ProfileUpdateInput } from '../../schemas/profile';
 
 interface Props {
   onSubmit: (data: ProfileUpdateInput) => Promise<void> | void;
   loading?: boolean;
+  animationValue: Animated.Value;
 }
 
-const yearOptions = academicYearEnum.options.map(v => ({ label: v.charAt(0).toUpperCase() + v.slice(1), value: v }));
-const deptOptions = departmentEnum.options.map(v => ({ label: v.charAt(0).toUpperCase() + v.slice(1), value: v }));
+const academicYearOptions = academicYearEnum.options.map(year => ({
+  label: year.charAt(0).toUpperCase() + year.slice(1).replace(/_/g, ' '),
+  value: year
+}));
 
-export default function CompleteProfileForm({ onSubmit, loading }: Props) {
+const departmentOptions = departmentEnum.options.map(dept => ({
+  label: dept.charAt(0).toUpperCase() + dept.slice(1).replace(/_/g, ' '),
+  value: dept
+}));
+
+export default function CompleteProfileForm({ onSubmit, loading, animationValue }: Props) {
   const [phone, setPhone] = useState('');
   const [academicYear, setAcademicYear] = useState<string | null>(null);
   const [department, setDepartment] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ phone?: string; academic_year?: string; department?: string }>({});
+  const { colors } = useThemeTokens();
 
-  const handleSave = async () => {
-    const parsed = profileUpdateSchema.safeParse({ phone: phone || undefined, academic_year: academicYear || undefined, department: department || undefined });
+  const handleSubmit = async () => {
+    const parsed = profileUpdateSchema.safeParse({ 
+      phone: phone || undefined, 
+      academic_year: academicYear || undefined, 
+      department: department || undefined 
+    });
+    
     if (!parsed.success) {
       const fieldErrors: any = {};
-      parsed.error.issues.forEach(i => { const k = i.path[0]; if (!fieldErrors[k]) fieldErrors[k] = i.message; });
+      parsed.error.issues.forEach(issue => {
+        const field = issue.path[0];
+        if (!fieldErrors[field]) {
+          fieldErrors[field] = issue.message;
+        }
+      });
       setErrors(fieldErrors);
       return;
     }
+    
     setErrors({});
     await onSubmit(parsed.data);
   };
 
   return (
-    <View className="mt-2">
-      <Typography variant="headingLg" className="mb-2 text-center">Complete your profile</Typography>
-      <Typography variant="bodySmMuted" className="mb-6 text-center">Add a few details so we can personalize your experience.</Typography>
-      <TextField placeholder="Phone (e.g. +1 555 123 4567)" value={phone} onChangeText={setPhone} autoCapitalize="none" keyboardType="phone-pad" error={errors.phone} />
-      <Select label="Academic Year" value={academicYear} options={yearOptions} onChange={setAcademicYear} error={errors.academic_year} />
-      <Select label="Department" value={department} options={deptOptions} onChange={setDepartment} error={errors.department} />
-      <Button title="Save" onPress={handleSave} loading={loading} className="w-full mt-2" />
-    </View>
+    <Animated.View 
+      className="space-y-6"
+      style={{
+        opacity: animationValue?.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0, 1],
+        }),
+        transform: [{
+          translateY: animationValue?.interpolate({
+            inputRange: [0, 1],
+            outputRange: [40, 0],
+          }) || 0
+        }]
+      }}
+    >
+      <View className="space-y-5">
+        <TextField
+          variant="floating"
+          label="Phone Number"
+          value={phone}
+          onChangeText={setPhone}
+          placeholder="Enter your phone number"
+          keyboardType="phone-pad"
+          leftIcon={<Ionicons name="call-outline" size={20} color={colors.textMuted} />}
+          error={errors.phone}
+        />
+        
+        <View className="space-y-3">
+          <View className="flex-row items-center space-x-2">
+            <Ionicons name="school-outline" size={20} color={colors.textMuted} />
+            <Text className="text-sm text-on-background font-semibold">Academic Year</Text>
+          </View>
+          <Select 
+            value={academicYear} 
+            options={academicYearOptions} 
+            onChange={setAcademicYear} 
+            error={errors.academic_year}
+            placeholder="Select your academic year"
+          />
+        </View>
+        
+        <View className="space-y-3">
+          <View className="flex-row items-center space-x-2">
+            <Ionicons name="library-outline" size={20} color={colors.textMuted} />
+            <Text className="text-sm text-on-background font-semibold">Department</Text>
+          </View>
+          <Select 
+            value={department} 
+            options={departmentOptions} 
+            onChange={setDepartment} 
+            error={errors.department}
+            placeholder="Select your department"
+          />
+        </View>
+      </View>
+      
+      <Button 
+        title="Complete Profile"
+        variant="gradient"
+        onPress={handleSubmit}
+        loading={loading}
+        style={{ marginTop: 32 }}
+      />
+    </Animated.View>
   );
 }

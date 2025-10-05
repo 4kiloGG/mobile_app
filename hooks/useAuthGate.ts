@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRouter, useSegments, usePathname } from 'expo-router';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -7,10 +7,12 @@ import { useAuth } from '../contexts/AuthContext';
  * Web note: direct URL access may mount route tree before AuthContext hydrated; we wait for loading false to decide redirect.
  */
 export function useAuthGate() {
-  const { user, loading } = useAuth();
+  const { user, loading, token } = useAuth() as any; // token included in context
   const segments = useSegments();
   const pathname = usePathname();
   const router = useRouter();
+
+  const lastRedirect = useRef<string | null>(null);
 
   useEffect(() => {
     if (loading) return; // wait hydration
@@ -28,27 +30,29 @@ export function useAuthGate() {
     const isOnboardingRoute = onboardingRoutes.has(primary);
     const isMainRoute = !isAuthRoute && !isOnboardingRoute; // heuristic
 
+    // Normalize path (treat /index as parent route for comparison)
+    const normalize = (p: string) => p.replace(/\/index$/, '');
+    const current = normalize(pathname);
+
+  // Typed target limited to known route literal strings to satisfy expo-router Href types
+  let target: '/(auth)/login' | '/(onboarding)/complete-profile' | '/(main)' | null = null;
+
     if (!user) {
-      // Unauthenticated: always send to login unless already on auth route
-      if (!isAuthRoute) {
-        router.replace('/(auth)/login');
+      // If we have a token but user not hydrated yet, defer redirect to prevent flicker.
+      if (!token && !isAuthRoute) target = '/(auth)/login';
+    } else if (user && !user.profileComplete) {
+      if (!isOnboardingRoute) target = '/(onboarding)/complete-profile';
+    } else if (user && user.profileComplete) {
+      if (isAuthRoute || isOnboardingRoute || pathname === '/' || current === '/(auth)' || current === '') {
+  target = '/(main)';
       }
-      return;
     }
 
-    // User present but incomplete profile
-    if (user && !user.profileComplete) {
-      if (!isOnboardingRoute) {
-        if (pathname !== '/complete-profile') router.replace('/(onboarding)/complete-profile');
-      }
-      return;
-    }
-
-    // User with complete profile
-    if (user && user.profileComplete) {
-      // If user navigates to login/registration or welcome index, push them to main
-      if (isAuthRoute || isOnboardingRoute || pathname === '/') {
-        if (pathname !== '/(main)') router.replace('/(main)');
+    if (target) {
+      const normTarget = normalize(target);
+      if (normTarget !== current && lastRedirect.current !== normTarget) {
+        lastRedirect.current = normTarget;
+  router.replace({ pathname: target });
       }
     }
   }, [user, loading, segments, pathname, router]);
