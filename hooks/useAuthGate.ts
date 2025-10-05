@@ -20,8 +20,7 @@ export function useAuthGate() {
     const primary = visible[0] || 'index';
 
     // Define route sets (first segment based)
-  // Auth-only routes (login & registration). Root index is now public welcome.
-  const authRoutes = new Set(['login', 'registration']);
+    const authRoutes = new Set(['login', 'registration', 'pending-approval']);
     const onboardingRoutes = new Set(['complete-profile']);
 
     const isAuthRoute = authRoutes.has(primary);
@@ -36,16 +35,32 @@ export function useAuthGate() {
       return;
     }
 
-    // User present but incomplete profile
-    if (user && !user.profileComplete) {
+    // User with pending approval status
+    if (user && user.accountStatus === 'pending') {
+      if (primary !== 'pending-approval') {
+        router.replace('/(auth)/pending-approval');
+      }
+      return;
+    }
+
+    // User with rejected status - send back to login
+    if (user && user.accountStatus === 'rejected') {
+      if (!isAuthRoute) {
+        router.replace('/(auth)/login');
+      }
+      return;
+    }
+
+    // User with active status but incomplete profile
+    if (user && user.accountStatus === 'active' && !user.profileComplete) {
       if (!isOnboardingRoute) {
         if (pathname !== '/complete-profile') router.replace('/(onboarding)/complete-profile');
       }
       return;
     }
 
-    // User with complete profile
-    if (user && user.profileComplete) {
+    // User with active status and complete profile
+    if (user && user.accountStatus === 'active' && user.profileComplete) {
       // If user navigates to login/registration or welcome index, push them to main
       if (isAuthRoute || isOnboardingRoute || pathname === '/') {
         if (pathname !== '/(main)') router.replace('/(main)');

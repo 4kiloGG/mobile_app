@@ -11,6 +11,7 @@ import { Typography } from '../../components/primitives/Typography';
 import { useAuth } from '../../contexts/AuthContext';
 import ModalNotice from '../../components/primitives/ModalNotice';
 import { loginSchema } from '../../schemas/auth';
+import { PendingApprovalError } from '../../services/auth';
 
 const illustration = require('../../assets/images/splash-icon.png');
 
@@ -46,6 +47,12 @@ export default function LoginScreen() {
     router.replace('/(main)');
   }
     } catch (e: any) {
+      if (e instanceof PendingApprovalError) {
+        // Redirect to pending approval screen
+        router.replace('/(auth)/pending-approval');
+        return;
+      }
+      
       const msg = e.message || '';
       if (/confirm/i.test(msg) || /not.*confirm/i.test(msg) || /email.*verify/i.test(msg)) {
         setShowConfirmNotice(true);

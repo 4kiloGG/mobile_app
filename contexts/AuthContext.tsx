@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 import { login } from '../services/auth';
 import { getMyProfile } from '../services/profile';
 import { _bindAuthAccess } from '../services/api/client';
-import { LoginResponse } from '../schemas/auth';
+import { LoginResponse, AccountStatus } from '../schemas/auth';
 
 
 export interface User {
@@ -14,6 +14,7 @@ export interface User {
   role?: string;
   profileComplete: boolean;
   refreshToken?: string;
+  accountStatus: AccountStatus;
 }
 
 interface AuthContextType {
@@ -94,7 +95,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       setProfileLoading(true);
       try {
         const res = await getMyProfile(token);
-        setUser(prev => prev ? prev : { id: res.profile.user_id, token, role: (res.profile.role || undefined), profileComplete: !!res.profile_complete, refreshToken: undefined });
+        setUser(prev => prev ? prev : { id: res.profile.user_id, token, role: (res.profile.role || undefined), profileComplete: !!res.profile_complete, refreshToken: undefined, accountStatus: 'active' });
       } catch (e) {
         // Ignore; likely 404 until completed registration path
       } finally { setProfileLoading(false); }
@@ -121,7 +122,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     const accessToken = res.access_token;
     if (!accessToken) throw new Error('No token in response');
     await persistToken(accessToken, res.refresh_token);
-  setUser({ id: res.user_id, token: accessToken, role: (res.role || undefined), profileComplete: !!res.profile_complete, refreshToken: res.refresh_token });
+  setUser({ id: res.user_id, token: accessToken, role: (res.role || undefined), profileComplete: !!res.profile_complete, refreshToken: res.refresh_token, accountStatus: res.account_status || 'active' });
     // Fire-and-forget profile fetch to sync any latest fields
     getMyProfile(accessToken).then(p => {
       setUser(prev => prev ? { ...prev, role: (p.profile.role || prev.role), profileComplete: p.profile_complete } : prev);

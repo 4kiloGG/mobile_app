@@ -34,13 +34,23 @@ export default function RegistrationForm({ onSuccess }: { onSuccess?: () => void
     }
     setLoading(true);
     try {
-      await registerStudent(parse.data);
+      const result = await registerStudent(parse.data);
       if (onSuccess) onSuccess();
       setFirstName('');
       setLastName('');
       setEmail('');
       setPassword('');
-      setShowSuccess(true);
+      
+      // Show different success messages based on status
+      if (result.status === 'pending') {
+        setShowSuccess(true);
+        // After showing success, redirect to pending approval screen
+        setTimeout(() => {
+          router.replace('/(auth)/pending-approval');
+        }, 2000);
+      } else {
+        setShowSuccess(true);
+      }
     } catch (e: any) {
       setErrors(prev => ({ ...prev, email: e.message || 'Registration failed' }));
     } finally {
@@ -69,10 +79,10 @@ export default function RegistrationForm({ onSuccess }: { onSuccess?: () => void
       </Pressable>
       <ModalNotice
         open={showSuccess}
-        title="Confirm your email"
-        message="We sent a confirmation link to your inbox. Verify your email, then log in."
-        confirmLabel="Go to Login"
-        onConfirm={() => { setShowSuccess(false); router.replace('/(auth)/login'); }}
+        title="Registration Successful!"
+        message="Your account has been created and is pending admin approval. You will be redirected to wait for approval."
+        confirmLabel="Continue"
+        onConfirm={() => { setShowSuccess(false); router.replace('/(auth)/pending-approval'); }}
         onClose={() => { setShowSuccess(false); }}
       />
     </View>
