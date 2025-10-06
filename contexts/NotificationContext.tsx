@@ -25,6 +25,9 @@ interface NotificationContextType {
   startPolling: () => void;
   stopPolling: () => void;
   isPolling: boolean;
+  
+  // Push notification integration
+  setBadgeCount: (count: number) => Promise<void>;
 }
 
 const NotificationContext = createContext<NotificationContextType | null>(null);
@@ -275,6 +278,27 @@ export function NotificationProvider({ children, enablePolling = true }: Notific
     console.log('Reset notification polling state');
   }, []);
 
+  /**
+   * Set badge count (integrates with Expo Push notifications)
+   */
+  const setBadgeCount = useCallback(async (count: number): Promise<void> => {
+    try {
+      // Try to access expo notifications through a dynamic import to avoid dependency issues
+      const { expoPushService } = await import('@/services/expo-push');
+      await expoPushService.setBadgeCount(count);
+    } catch (error) {
+      // Silently fail if expo push service is not available
+      console.warn('Failed to set badge count:', error);
+    }
+  }, []);
+
+  /**
+   * Update badge count when unread count changes
+   */
+  useEffect(() => {
+    setBadgeCount(unreadCount);
+  }, [unreadCount, setBadgeCount]);
+
   const contextValue: NotificationContextType = {
     // State
     notifications,
@@ -292,6 +316,9 @@ export function NotificationProvider({ children, enablePolling = true }: Notific
     startPolling,
     stopPolling,
     isPolling,
+    
+    // Push notification integration
+    setBadgeCount,
   };
 
   return (

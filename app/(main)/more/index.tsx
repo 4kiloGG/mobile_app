@@ -45,6 +45,22 @@ export default function MoreScreen() {
         </Pressable>
       </Card>
 
+      <Card className="mb-4" padded>
+        <Pressable
+          onPress={() => router.push('/(main)/more/push-test')}
+          accessibilityRole="button"
+          android_ripple={{ color: colors.forest ?? '#00000010' }}
+        >
+          <View className="flex-row items-center justify-between">
+            <View>
+              <Typography className="font-inter-semibold">Push Notification Test</Typography>
+              <Typography variant="bodySmMuted">Test Expo push notifications system</Typography>
+            </View>
+            <Typography variant="bodySmMuted">{'›'}</Typography>
+          </View>
+        </Pressable>
+      </Card>
+
       <Card padded>
         <Typography variant="bodySmMuted">More settings & features coming soon.</Typography>
       </Card>

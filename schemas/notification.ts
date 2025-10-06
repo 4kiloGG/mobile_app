@@ -82,3 +82,56 @@ export const getPriorityColor = (priority: NotificationPriority): string => {
     default: return '#6B7280';
   }
 };
+
+// ===== EXPO PUSH NOTIFICATION SCHEMAS =====
+
+// Device registration request schema
+export const DeviceRegistrationRequestSchema = z.object({
+  user_id: z.string().uuid(),
+  device_token: z.string().startsWith('ExponentPushToken['),
+  platform: z.enum(['ios', 'android']),
+  device_info: z.object({
+    model: z.string(),
+    os_version: z.string(),
+    app_version: z.string(),
+  }),
+});
+
+// Device registration response schema
+export const DeviceRegistrationResponseSchema = z.object({
+  message: z.string(),
+  token_id: z.string(),
+});
+
+// Unregister device request schema
+export const UnregisterDeviceRequestSchema = z.object({
+  device_token: z.string().startsWith('ExponentPushToken['),
+});
+
+// Test push notification request schema
+export const TestPushRequestSchema = z.object({
+  user_id: z.string().uuid(),
+  title: z.string(),
+  body: z.string(),
+  data: z.object({
+    type: z.string(),
+    action: z.string().optional(),
+    action_url: z.string().optional(),
+  }).optional(),
+});
+
+// Push notification data schema (received from Expo)
+export const ExpoPushNotificationDataSchema = z.object({
+  type: NotificationType.optional().default('system'),
+  priority: NotificationPriority.optional().default('medium'),
+  action_url: z.string().optional(),
+  notification_id: z.string().optional(), // For marking as read
+  user_id: z.string().optional(),
+});
+
+// Export Expo Push types
+export type DeviceRegistrationRequest = z.infer<typeof DeviceRegistrationRequestSchema>;
+export type DeviceRegistrationResponse = z.infer<typeof DeviceRegistrationResponseSchema>;
+export type UnregisterDeviceRequest = z.infer<typeof UnregisterDeviceRequestSchema>;
+export type TestPushRequest = z.infer<typeof TestPushRequestSchema>;
+export type ExpoPushNotificationData = z.infer<typeof ExpoPushNotificationDataSchema>;

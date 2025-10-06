@@ -9,6 +9,7 @@ import 'react-native-reanimated';
 import { AuthContext, AuthProvider } from '../contexts/AuthContext';
 import { ThemeProvider as AppThemeProvider } from '../contexts/ThemeContext';
 import { NotificationProvider } from '../contexts/NotificationContext';
+import { ExpoNotificationProvider } from '../contexts/ExpoNotificationContext';
 import { ToastProvider } from '../components/primitives/Toast';
 import { useAuthGate } from '../hooks/useAuthGate';
 import "../global.css";
@@ -63,9 +64,11 @@ export default function RootLayout() {
     <AuthProvider>
       <AppThemeProvider>
         <NotificationProvider>
-          <ToastProvider>
-            <RootLayoutNav />
-          </ToastProvider>
+          <ExpoNotificationProvider>
+            <ToastProvider>
+              <RootLayoutNav />
+            </ToastProvider>
+          </ExpoNotificationProvider>
         </NotificationProvider>
       </AppThemeProvider>
     </AuthProvider>
