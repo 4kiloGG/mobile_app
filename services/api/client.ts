@@ -106,5 +106,18 @@ export function apiPost<T = any>(path: string, body?: any, token?: string) {
 export function apiDelete<T = any>(path: string, token?: string) {
   return apiRequest<T>(path, { method: 'DELETE', token });
 }
+export class APIError extends Error implements ApiErrorShape {
+  code: string;
+  status?: number;
+  meta?: any;
 
+  constructor(message: string, status?: number, meta?: any) {
+    super(message);
+    this.name = 'APIError';
+    this.code = 'API_ERROR';
+    this.status = status;
+    this.meta = meta;
+    Object.setPrototypeOf(this, APIError.prototype);
+  }
+}
 export { normalizeError };

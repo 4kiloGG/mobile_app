@@ -7,6 +7,7 @@ import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { NotificationBadge } from '@/components/primitives/NotificationBadge';
 
 // Enhanced Duolingo-style animated tab bar with floating highlight
 export default function MainTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
@@ -121,7 +122,8 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
           if (!icon) {
             const lower = label?.toString().toLowerCase();
             if (/home/.test(lower)) icon = 'home';
-            else if (/announce/.test(lower)) icon = 'notifications';
+            else if (/announce/.test(lower)) icon = 'megaphone';
+            else if (/notification/.test(lower)) icon = 'notifications';
             else if (/event/.test(lower)) icon = 'calendar';
             else if (/community/.test(lower)) icon = 'people';
             else if (/hub|profile/.test(lower)) icon = 'person';
@@ -171,6 +173,14 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
               >
                 <Animated.View style={{ transform: [{ scale: iconScale }] }}>
                   <Ionicons name={icon} size={24} color={color} />
+                  {/* Notification badge for notifications tab */}
+                  {route.name === 'notifications' && (
+                    <NotificationBadge 
+                      size="small" 
+                      position="top-right"
+                      style={{ position: 'absolute', top: -4, right: -4 }}
+                    />
+                  )}
                 </Animated.View>
                 
                 {/* Active indicator dot */}
