@@ -60,3 +60,20 @@ export async function removeForumCommentReaction(commentId: string, token: strin
 export async function getForumCommentReactions(commentId: string, token: string): Promise<ReactionSummary> {
   return apiGet<ReactionSummary>(`/forum/comments/${commentId}/reactions`, token);
 }
+
+// Blog Comment Reactions
+export async function setBlogCommentReaction(commentId: string, reaction: string, token: string): Promise<ReactionSummary> {
+  return apiRequest<ReactionSummary>(`/blog/comments/${commentId}/reactions`, {
+    method: 'PUT',
+    body: JSON.stringify({ reaction }),
+    token,
+  });
+}
+
+export async function removeBlogCommentReaction(commentId: string, token: string): Promise<ReactionSummary> {
+  return apiDelete<ReactionSummary>(`/blog/comments/${commentId}/reactions`, token);
+}
+
+export async function getBlogCommentReactions(commentId: string, token: string): Promise<ReactionSummary> {
+  return apiGet<ReactionSummary>(`/blog/comments/${commentId}/reactions`, token);
+}

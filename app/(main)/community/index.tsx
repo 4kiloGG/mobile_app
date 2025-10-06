@@ -130,7 +130,8 @@ export default function CommunityScreen() {
             onPress={() => router.push(`/community/blog/${item.slug}`)}
           />
         )}
-        contentContainerStyle={{ padding: 20 }}
+        contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
+        ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         showsVerticalScrollIndicator={false}
         refreshing={blogRefreshing}
         onRefresh={onBlogRefresh}
@@ -179,12 +180,12 @@ export default function CommunityScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
-      <ProfessionalHeader
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      {/* <ProfessionalHeader
         title="Community"
         subtitle="Connect, share, and learn together"
         icon="people"
-      />
+      /> */}
       
       <TabNavigation
         tabs={tabs}
@@ -192,7 +193,7 @@ export default function CommunityScreen() {
         onTabChange={(tabId) => setActiveTab(tabId as TabType)}
       />
 
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
         {activeTab === 'blog' ? renderBlogContent() : renderForumContent()}
       </View>
 

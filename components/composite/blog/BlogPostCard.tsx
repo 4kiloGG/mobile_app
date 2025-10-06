@@ -3,6 +3,7 @@ import { View, Image, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography } from '@/components/primitives/Typography';
+import { TopReactions } from '@/components/primitives/ReactionButton';
 import { BlogPost } from '@/schemas/blog/post';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
@@ -202,7 +203,6 @@ export function BlogPostCard({ post, onPress }: Props) {
               ))}
             </View>
           )}
-          
           {/* Footer */}
           <View style={{
             flexDirection: 'row',
@@ -212,22 +212,36 @@ export function BlogPostCard({ post, onPress }: Props) {
             <View style={{
               flexDirection: 'row',
               alignItems: 'center',
+              gap: 12,
             }}>
-              <Ionicons 
-                name="time-outline" 
-                size={14} 
-                color={colors.textMuted} 
-              />
-              <Typography
-                variant="bodyXs"
-                style={{
-                  color: colors.textMuted,
-                  fontFamily: 'Inter_500Medium',
-                  marginLeft: 6,
-                }}
-              >
-                {formatRelativeTime(post.created_at)}
-              </Typography>
+              <View style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}>
+                <Ionicons 
+                  name="time-outline" 
+                  size={14} 
+                  color={colors.textMuted} 
+                />
+                <Typography
+                  variant="bodyXs"
+                  style={{
+                    color: colors.textMuted,
+                    fontFamily: 'Inter_500Medium',
+                    marginLeft: 6,
+                  }}
+                >
+                  {formatRelativeTime(post.created_at)}
+                </Typography>
+              </View>
+              
+              {/* TODO: Show top reactions when reactions data is available from API
+              {post.reactions && post.reactions.total_reactions > 0 && (
+                <TopReactions 
+                  summary={post.reactions} 
+                  size="sm" 
+                />
+              )} */}
             </View>
             
             <View style={{

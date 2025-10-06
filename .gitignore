@@ -39,6 +39,4 @@ yarn-error.*
 # some unnecessary files in my codebase, I will remove them
 patches/
 *.txt
-phase_0_audit.md
-changes.txt
-changes2
+.vscode/

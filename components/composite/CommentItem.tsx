@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Pressable, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography } from '@/components/primitives/Typography';
-import { ReactionButton } from '@/components/primitives/ReactionButton';
+import { ReactionButton, TopReactions } from '@/components/primitives/ReactionButton';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatRelativeTime } from '@/utils/relative-time';
@@ -37,10 +37,13 @@ interface CommentItemProps {
   onEdit?: (commentId: string) => void;
   onDelete?: (commentId: string) => void;
   onLoadReplies?: (commentId: string) => void;
+  onCollapseReplies?: (commentId: string) => void;
   canModerate?: boolean;
   level?: number; // For nested comments (blog only)
   replies?: (BlogCommentData | ForumCommentData)[];
   loadingReplies?: boolean;
+  hasMoreReplies?: boolean;
+  isExpanded?: boolean;
 }
 
 export function CommentItem({ 
@@ -50,10 +53,13 @@ export function CommentItem({
   onEdit, 
   onDelete,
   onLoadReplies,
+  onCollapseReplies,
   canModerate = false,
   level = 0,
   replies = [],
-  loadingReplies = false
+  loadingReplies = false,
+  hasMoreReplies = false,
+  isExpanded = false
 }: CommentItemProps) {
   const { colors } = useThemeTokens();
   const { user, isAuthenticated } = useAuth();
@@ -290,10 +296,16 @@ export function CommentItem({
               </Pressable>
             )}
 
-            {/* Show replies button if there are replies */}
-            {comment.reply_count > 0 && level < 2 && onLoadReplies && (
+            {/* Show replies button if there are replies and level allows */}
+            {comment.reply_count > 0 && level < 3 && (onLoadReplies || onCollapseReplies) && (
               <Pressable
-                onPress={() => onLoadReplies(comment.id)}
+                onPress={() => {
+                  if (isExpanded && !hasMoreReplies && onCollapseReplies) {
+                    onCollapseReplies(comment.id);
+                  } else if (onLoadReplies) {
+                    onLoadReplies(comment.id);
+                  }
+                }}
                 disabled={loadingReplies}
                 style={{
                   flexDirection: 'row',
@@ -304,7 +316,13 @@ export function CommentItem({
                 }}
               >
                 <Ionicons 
-                  name={loadingReplies ? "time-outline" : "chevron-down-outline"} 
+                  name={
+                    loadingReplies 
+                      ? "time-outline" 
+                      : isExpanded && !hasMoreReplies 
+                      ? "chevron-up-outline"
+                      : "chevron-down-outline"
+                  } 
                   size={14} 
                   color={colors.primary} 
                 />
@@ -316,7 +334,14 @@ export function CommentItem({
                     fontFamily: 'Inter_500Medium',
                   }}
                 >
-                  {loadingReplies ? 'Loading...' : `View ${comment.reply_count} ${comment.reply_count === 1 ? 'reply' : 'replies'}`}
+                  {loadingReplies 
+                    ? 'Loading...' 
+                    : isExpanded && !hasMoreReplies 
+                    ? 'Collapse replies'
+                    : hasMoreReplies && isExpanded
+                    ? `Load more replies`
+                    : `View ${comment.reply_count} ${comment.reply_count === 1 ? 'reply' : 'replies'}`
+                  }
                 </Typography>
               </Pressable>
             )}
@@ -325,20 +350,23 @@ export function CommentItem({
       )}
 
       {/* Nested replies */}
-      {replies.length > 0 && (
+      {replies.length > 0 && isExpanded && (
         <View style={{ marginTop: 16 }}>
-          {replies.map((reply) => (
+          {replies.map((reply, index) => (
             <CommentItem
-              key={reply.id}
+              key={`${reply.id}-${level}-${index}`} // Unique key based on id, level, and index
               comment={reply}
               type={type}
               onReply={onReply}
               onEdit={onEdit}
               onDelete={onDelete}
               onLoadReplies={onLoadReplies}
+              onCollapseReplies={onCollapseReplies}
               canModerate={canModerate}
               level={level + 1}
-              loadingReplies={loadingReplies}
+              loadingReplies={false} // Each reply manages its own loading
+              hasMoreReplies={false} // Individual replies don't have sub-replies in this context
+              isExpanded={false} // Individual replies start collapsed
             />
           ))}
         </View>

@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Pressable, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography } from '@/components/primitives/Typography';
-import { ReactionButton } from '@/components/primitives/ReactionButton';
+import { ReactionButton, TopReactions } from '@/components/primitives/ReactionButton';
 import MarkdownRenderer from '@/components/primitives/MarkdownRenderer';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { formatRelativeTime } from '@/utils/relative-time';
