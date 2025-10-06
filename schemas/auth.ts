@@ -7,6 +7,10 @@ export const loginSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
+// Account status enum for approval flow
+export const accountStatusSchema = z.enum(['active', 'pending', 'rejected']);
+export type AccountStatus = z.infer<typeof accountStatusSchema>;
+
 export const loginResponseSchema = z.object({
   access_token: z.string(),
   refresh_token: z.string().optional().default(''),
@@ -14,6 +18,16 @@ export const loginResponseSchema = z.object({
   user_id: z.string(),
   role: z.string().optional(),
   profile_complete: z.boolean().optional().default(false),
+  account_status: accountStatusSchema.optional().default('active'),
 });
 
 export type LoginResponse = z.infer<typeof loginResponseSchema>;
+
+// Registration response schema for pending approval
+export const registrationResponseSchema = z.object({
+  id: z.string(),
+  status: z.enum(['pending', 'active']),
+  message: z.string(),
+});
+
+export type RegistrationResponse = z.infer<typeof registrationResponseSchema>;

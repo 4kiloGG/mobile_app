@@ -22,8 +22,7 @@ export function useAuthGate() {
     const primary = visible[0] || 'index';
 
     // Define route sets (first segment based)
-  // Auth-only routes (login & registration). Root index is now public welcome.
-  const authRoutes = new Set(['login', 'registration']);
+    const authRoutes = new Set(['login', 'registration', 'pending-approval']);
     const onboardingRoutes = new Set(['complete-profile']);
 
     const isAuthRoute = authRoutes.has(primary);
@@ -40,19 +39,39 @@ export function useAuthGate() {
     if (!user) {
       // If we have a token but user not hydrated yet, defer redirect to prevent flicker.
       if (!token && !isAuthRoute) target = '/(auth)/login';
-    } else if (user && !user.profileComplete) {
-      if (!isOnboardingRoute) target = '/(onboarding)/complete-profile';
-    } else if (user && user.profileComplete) {
-      if (isAuthRoute || isOnboardingRoute || pathname === '/' || current === '/(auth)' || current === '') {
-  target = '/(main)';
-      }
     }
 
-    if (target) {
-      const normTarget = normalize(target);
-      if (normTarget !== current && lastRedirect.current !== normTarget) {
-        lastRedirect.current = normTarget;
-  router.replace({ pathname: target });
+    // Handle user account status and profile completion
+    if (user) {
+      if (user.accountStatus === 'pending') {
+        // User is waiting for admin approval
+        if (primary !== 'pending-approval') {
+          router.replace('/(auth)/pending-approval');
+        }
+        return;
+      }
+
+      if (user.accountStatus === 'rejected') {
+        // User was rejected, send back to login
+        if (!isAuthRoute) {
+          router.replace('/(auth)/login');
+        }
+        return;
+      }
+
+      if (user.accountStatus === 'active') {
+        if (!user.profileComplete) {
+          // User needs to complete profile
+          if (!isOnboardingRoute) {
+            router.replace('/(onboarding)/complete-profile');
+          }
+          return;
+        } else {
+          // User is fully set up, redirect away from auth screens
+          if (isAuthRoute || isOnboardingRoute || pathname === '/') {
+            router.replace('/(main)');
+          }
+        }
       }
     }
   }, [user, loading, segments, pathname, router]);

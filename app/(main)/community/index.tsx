@@ -179,12 +179,12 @@ export default function CommunityScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
-      <ProfessionalHeader
+    <>
+      {/* <ProfessionalHeader
         title="Community"
         subtitle="Connect, share, and learn together"
         icon="people"
-      />
+      /> */}
       
       <TabNavigation
         tabs={tabs}
@@ -203,6 +203,6 @@ export default function CommunityScreen() {
           position={{ right: 20, bottom: 100 }}
         />
       )}
-    </SafeAreaView>
+    </>
   );
 }
