@@ -192,10 +192,14 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
         })}
         {isAdmin && (
           <TouchableOpacity
-            key="__admin_tab__"
+            key="admin_tab"
             accessibilityRole="button"
             accessibilityLabel="Admin"
-            onPress={() => router.push('/(main)/admin/pending-users')}
+            onPress={() => {
+              console.log('Admin tab clicked, navigating to /(admin)');
+              // Use href to force a full navigation reset
+              router.push('/(admin)' as any);
+            }}
             style={styles.tabButton}
             activeOpacity={0.7}
           >

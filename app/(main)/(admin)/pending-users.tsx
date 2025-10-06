@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, ScrollView, RefreshControl, Alert } from 'react-native';
 import { Stack } from 'expo-router';
-import { Typography } from '../../../components/primitives/Typography';
-import { Button } from '../../../components/primitives/Button';
-import { UserApprovalCard } from '../../../components/composite/UserApprovalCard';
-import { getPendingUsers, PendingUser } from '../../../services/admin';
-import { useAuth } from '../../../contexts/AuthContext';
+import { Typography } from '@/components/primitives/Typography';
+import { Button } from '@/components/primitives/Button';
+import { UserApprovalCard } from '@/components/composite/UserApprovalCard';
+import { getPendingUsers, PendingUser } from '@/services/admin';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function PendingUsersScreen() {
   const [pendingUsers, setPendingUsers] = useState<PendingUser[]>([]);

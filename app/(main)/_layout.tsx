@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import MainTabBar from '../../components/navigation/MainTabBar';
+import MainTabBar from '@/components/navigation/MainTabBar';
 
 // NOTE: Admin tab will be conditionally injected via custom TabBar (state-based) rather than static route here.
 export default function MainTabsLayout() {
