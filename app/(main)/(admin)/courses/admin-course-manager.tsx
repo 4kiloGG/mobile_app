@@ -8,6 +8,8 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { createCourse, uploadCourseMedia, listEnrollments, enrollStudents, getCourseRecordings, createRecording } from '@/services/courses';
+import QRCodeGenerator from '@/components/QRCodeGenerator';
+import ManualAttendanceForm from '@/components/ManualAttendanceForm';
 
 // Revamped admin course manager: list courses -> add (+) opens modal (create + enroll). Recording creation moved to per-course manage screen.
 export default function AdminCourseManagerScreen() {
@@ -47,6 +49,10 @@ export default function AdminCourseManagerScreen() {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [creatingRec, setCreatingRec] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
+  // QR Code state
+  const [showQRGenerator, setShowQRGenerator] = useState(false);
+  // Manual Attendance state
+  const [showManualAttendance, setShowManualAttendance] = useState(false);
 
   if (!isAdmin) return <View style={{ flex:1, alignItems:'center', justifyContent:'center', backgroundColor: colors.bg }}><Text style={{ color: colors.textMuted }}>Admin only</Text></View>;
 
@@ -241,6 +247,8 @@ export default function AdminCourseManagerScreen() {
                 <Button title='Edit Course' variant='outline' onPress={() => setShowEditCourse(true)} />
                 <Button title='Manage Enrollments' variant='outline' onPress={() => { setShowEnrollments(true); refreshEnrollments(); }} />
                 <Button title='Recordings' variant='outline' onPress={() => { setShowRecordings(true); refreshRecordings(); }} />
+                <Button title='Generate QR' variant='outline' onPress={() => setShowQRGenerator(true)} />
+                <Button title='Manual Attendance' variant='outline' onPress={() => setShowManualAttendance(true)} />
               </View>
               <View style={{ flexDirection:'row', gap:16, marginTop:14 }}>
                 <Text style={{ color: colors.textMuted, fontSize:12 }}>Enrollments: {enrollments.length}</Text>
@@ -353,6 +361,27 @@ export default function AdminCourseManagerScreen() {
           )}
         </ScrollView>
       </Modal>
+
+      {/* QR Code Generator Modal */}
+      {courseId && token && (
+        <QRCodeGenerator
+          visible={showQRGenerator}
+          onClose={() => setShowQRGenerator(false)}
+          targetType="course"
+          targetId={courseId}
+          targetTitle={title}
+          token={token}
+        />
+      )}
+
+      {/* Manual Attendance Form */}
+      {token && (
+        <ManualAttendanceForm
+          visible={showManualAttendance}
+          onClose={() => setShowManualAttendance(false)}
+          token={token}
+        />
+      )}
     </View>
   );
 }
