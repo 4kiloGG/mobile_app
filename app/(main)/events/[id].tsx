@@ -15,6 +15,8 @@ import { updateEvent, deleteEvent } from '@/services/events/eventsAdmin';
 import { emitEventUpdated, emitEventDeleted } from '@/services/events/eventsLive';
 import { listUpcomingEvents, EventSummary } from '@/services/events/events';
 import { formatRelativeTime } from '@/utils/relative-time';
+import QRCodeGenerator from '@/components/QRCodeGenerator';
+import ManualAttendanceForm from '@/components/ManualAttendanceForm';
 
 const gradientColors = [
   ['#667eea', '#764ba2'] as const,
@@ -38,6 +40,8 @@ export default function EventDetailScreen() {
   const [deleting, setDeleting] = useState(false);
   const [eventData, setEventData] = useState<EventSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showQRGenerator, setShowQRGenerator] = useState(false);
+  const [showManualAttendance, setShowManualAttendance] = useState(false);
   
   const isAdmin = user?.role === 'admin';
   
@@ -453,6 +457,34 @@ export default function EventDetailScreen() {
             {isAdmin && (
               <>
                 <Pressable
+                  onPress={() => setShowQRGenerator(true)}
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 20,
+                    backgroundColor: 'rgba(34,197,94,0.8)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="qr-code-outline" size={20} color="white" />
+                </Pressable>
+                
+                <Pressable
+                  onPress={() => setShowManualAttendance(true)}
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 20,
+                    backgroundColor: 'rgba(59,130,246,0.8)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="people-outline" size={20} color="white" />
+                </Pressable>
+                
+                <Pressable
                   onPress={() => router.push(`/events/edit/${id}` as any)}
                   style={{
                     width: 40,
@@ -748,6 +780,27 @@ export default function EventDetailScreen() {
 
         </Animated.View>
       </ScrollView>
+      
+      {/* QR Code Generator Modal */}
+      {eventData && token && (
+        <QRCodeGenerator
+          visible={showQRGenerator}
+          onClose={() => setShowQRGenerator(false)}
+          targetType="event"
+          targetId={eventData.id}
+          targetTitle={eventData.title}
+          token={token}
+        />
+      )}
+
+      {/* Manual Attendance Form */}
+      {token && (
+        <ManualAttendanceForm
+          visible={showManualAttendance}
+          onClose={() => setShowManualAttendance(false)}
+          token={token}
+        />
+      )}
     </View>
   );
 }
