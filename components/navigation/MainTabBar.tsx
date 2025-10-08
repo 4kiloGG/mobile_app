@@ -6,10 +6,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 
 // Enhanced Duolingo-style animated tab bar with floating highlight
 export default function MainTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const { isAdmin } = useAuth();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, mode } = useThemeTokens();
   const activeColor = colors.surface;
@@ -193,7 +195,7 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
             key="__admin_tab__"
             accessibilityRole="button"
             accessibilityLabel="Admin"
-            onPress={() => navigation.navigate('(admin)' as never)}
+            onPress={() => router.push('/(main)/admin/pending-users')}
             style={styles.tabButton}
             activeOpacity={0.7}
           >

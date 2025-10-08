@@ -6,7 +6,6 @@ import { registerStudent } from '@/services/registration';
 import { registrationSchema } from '@/schemas/registration';
 import TextField from '../primitives/TextField';
 import Button from '../primitives/Button';
-import { Typography } from '../primitives/Typography';
 import ModalNotice from '../primitives/ModalNotice';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 
@@ -53,23 +52,20 @@ export default function RegistrationForm({
     } else {
       setErrors({});
     }
-
-    if (onSubmit) {
-      await onSubmit(firstName, lastName, email, password);
-    } else {
-      setInternalLoading(true);
-      try {
-        await registerStudent(parse.data);
-        if (onSuccess) onSuccess();
-        setFullName('');
-        setEmail('');
-        setPassword('');
-        setShowSuccess(true);
-      } catch (e: any) {
-        setErrors(prev => ({ ...prev, email: e.message || 'Registration failed' }));
-      } finally {
-        setInternalLoading(false);
-      }
+    setInternalLoading(true);
+    try {
+      const result = await registerStudent(parse.data);
+      if (onSuccess) onSuccess();
+      setFullName('');
+      setEmail('');
+      setPassword('');
+      
+      // Always show email verification success message
+      setShowSuccess(true);
+    } catch (e: any) {
+      setErrors(prev => ({ ...prev, email: e.message || 'Registration failed' }));
+    } finally {
+      setInternalLoading(false);
     }
   };
 
@@ -186,8 +182,8 @@ export default function RegistrationForm({
       {/* Success Modal */}
       <ModalNotice
         open={showSuccess}
-        title="Confirm your email"
-        message="We sent a confirmation link to your inbox. Verify your email, then log in."
+        title="Registration Successful!"
+        message="We sent a confirmation link to your email. Please verify your email, then log in to complete your profile."
         confirmLabel="Go to Login"
         onConfirm={() => { 
           setShowSuccess(false); 

@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 import { login } from '../services/auth';
 import { getMyProfile } from '../services/profile';
 import { _bindAuthAccess } from '../services/api/client';
-import { LoginResponse } from '../schemas/auth';
+import { LoginResponse, AccountStatus } from '../schemas/auth';
 
 
 export interface User {
@@ -14,6 +14,7 @@ export interface User {
   role?: string;
   profileComplete: boolean;
   refreshToken?: string;
+  accountStatus: AccountStatus;
 }
 
 type AuthStatus = 'initializing' | 'authenticated' | 'unauthenticated';
@@ -120,7 +121,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
           setStatus('unauthenticated');
           return;
         }
-        setUser({ id: res.profile.user_id, token, role: (res.profile.role || undefined), profileComplete: !!res.profile_complete, refreshToken: undefined });
+        setUser({ id: res.profile.user_id, token, role: (res.profile.role || undefined), profileComplete: !!res.profile_complete, refreshToken: undefined, accountStatus: 'active' });
         setStatus('authenticated');
       } catch (e: any) {
         if (e?.status === 401) { // invalid token
@@ -141,7 +142,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     _bindAuthAccess(() => {
       return {
         token,
-        refreshToken: user?.refreshToken || (typeof window !== 'undefined' ? window.localStorage.getItem('refreshToken') : null),
+        refreshToken: user?.refreshToken || (typeof window !== 'undefined' && 'localStorage' in window ? window.localStorage.getItem('refreshToken') : null),
         onTokens: async (newAccess, newRefresh) => {
           await persistToken(newAccess, newRefresh);
           setUser(prev => prev ? { ...prev, token: newAccess, refreshToken: newRefresh || prev.refreshToken } : prev);
@@ -162,7 +163,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       throw new Error('Invalid authentication response');
     }
     await persistToken(accessToken, res.refresh_token);
-    setUser({ id: res.user_id, token: accessToken, role: (res.role || undefined), profileComplete: !!res.profile_complete, refreshToken: res.refresh_token });
+    setUser({ id: res.user_id, token: accessToken, role: (res.role || undefined), profileComplete: !!res.profile_complete, refreshToken: res.refresh_token, accountStatus: res.account_status || 'active' });
     setStatus('authenticated');
     // Fire-and-forget profile fetch to sync any latest fields
     getMyProfile(accessToken).then(p => {
