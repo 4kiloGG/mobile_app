@@ -23,8 +23,7 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.gibigubae.mobile_app",
-      "useNextNotificationsApi": false
+      "package": "com.gibigubae.mobile_app"
     },
     "web": {
       "bundler": "metro",
