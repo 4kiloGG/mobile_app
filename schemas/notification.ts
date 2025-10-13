@@ -85,16 +85,14 @@ export const getPriorityColor = (priority: NotificationPriority): string => {
 
 // ===== EXPO PUSH NOTIFICATION SCHEMAS =====
 
-// Device registration request schema
+// Expo token patterns evolve across SDK versions; accept the common shapes
+const ExpoTokenSchema = z.string().min(10);
+
+// Device registration request schema aligned with backend expectations
 export const DeviceRegistrationRequestSchema = z.object({
-  user_id: z.string().uuid(),
-  device_token: z.string().startsWith('ExponentPushToken['),
-  platform: z.enum(['ios', 'android']),
-  device_info: z.object({
-    model: z.string(),
-    os_version: z.string(),
-    app_version: z.string(),
-  }),
+  token: ExpoTokenSchema,
+  platform: z.enum(['ios', 'android', 'web']).default('android'),
+  device_name: z.string().min(2).max(100).optional(),
 });
 
 // Device registration response schema
@@ -105,7 +103,7 @@ export const DeviceRegistrationResponseSchema = z.object({
 
 // Unregister device request schema
 export const UnregisterDeviceRequestSchema = z.object({
-  device_token: z.string().startsWith('ExponentPushToken['),
+  token: ExpoTokenSchema,
 });
 
 // Test push notification request schema

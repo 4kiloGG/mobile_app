@@ -13,7 +13,7 @@ import { useThemeTokens } from '@/contexts/ThemeContext';
 import EventEditor from '@/components/composite/EventEditor';
 import { updateEvent, deleteEvent } from '@/services/events/eventsAdmin';
 import { emitEventUpdated, emitEventDeleted } from '@/services/events/eventsLive';
-import { listUpcomingEvents, EventSummary } from '@/services/events/events';
+import { getEvent, EventSummary } from '@/services/events/events';
 import { formatRelativeTime } from '@/utils/relative-time';
 import QRCodeGenerator from '@/components/QRCodeGenerator';
 import ManualAttendanceForm from '@/components/ManualAttendanceForm';
@@ -54,12 +54,10 @@ export default function EventDetailScreen() {
     setLoading(true);
     setError(null);
     try {
-      // For now reuse upcoming list and find the event (API lacks dedicated get endpoint)
-      const resp = await listUpcomingEvents({ days: 90, limit: 100 });
-      const found = resp.items.find(e => e.id === id) || null;
-      setEventData(found);
-      
-      if (found) {
+      const fetched = await getEvent(String(id));
+      setEventData(fetched);
+
+      if (fetched) {
         // Animate content in
         Animated.parallel([
           Animated.timing(fadeAnim, {
@@ -76,7 +74,9 @@ export default function EventDetailScreen() {
       }
     } catch (e: any) {
       console.warn('Failed to load event', e);
-      setError(e?.message || 'Failed to load event');
+      const message = e?.message || 'Failed to load event';
+      setError(message);
+      setEventData(null);
     } finally {
       setLoading(false);
     }
@@ -89,10 +89,10 @@ export default function EventDetailScreen() {
       if (router.canGoBack()) {
         router.back();
       } else {
-        router.replace('/events');
+        router.replace({ pathname: '/(main)/events' } as any);
       }
     } catch {
-      router.replace('/events');
+      router.replace({ pathname: '/(main)/events' } as any);
     }
   };
 
@@ -135,10 +135,10 @@ export default function EventDetailScreen() {
           onPress: async () => {
             setDeleting(true);
             try { 
-              await deleteEvent(id, token); 
-              emitEventDeleted(id); 
+              await deleteEvent(id, token);
+              emitEventDeleted(id);
               show('Event deleted', 'success');
-              router.replace('/events'); 
+              router.replace({ pathname: '/(main)/events' } as any);
             } catch (e) { 
               console.warn('Delete failed', e);
               show('Delete failed', 'error');
@@ -485,7 +485,7 @@ export default function EventDetailScreen() {
                 </Pressable>
                 
                 <Pressable
-                  onPress={() => router.push(`/events/edit/${id}` as any)}
+                  onPress={() => router.push({ pathname: '/(main)/events/edit/[id]', params: { id: String(id) } } as any)}
                   style={{
                     width: 40,
                     height: 40,

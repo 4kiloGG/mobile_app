@@ -1,15 +1,13 @@
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
-import { apiRequest } from '@/services/api/client';
+import { apiRequest, ApiErrorShape } from '@/services/api/client';
 import { 
   DeviceRegistrationRequest, 
   DeviceRegistrationResponse,
   UnregisterDeviceRequest,
-  TestPushRequest,
   DeviceRegistrationRequestSchema,
-  UnregisterDeviceRequestSchema,
-  TestPushRequestSchema
+  UnregisterDeviceRequestSchema
 } from '@/schemas/notification';
 
 // Configure notification handling behavior
@@ -106,7 +104,7 @@ class ExpoPushService {
   /**
    * Register device token with backend
    */
-  async registerDevice(userId: string): Promise<DeviceRegistrationResponse> {
+  async registerDevice(_userId: string): Promise<DeviceRegistrationResponse> {
     try {
       const token = getAuthToken?.();
       if (!token) {
@@ -118,24 +116,18 @@ class ExpoPushService {
         throw new ExpoPushError('Could not obtain push token', 400);
       }
 
-      // Get device information
-      const deviceInfo = {
-        model: Device.modelName || 'Unknown',
-        os_version: Device.osVersion || 'Unknown',
-        app_version: '1.0.0', // TODO: Get from app.json or config
-      };
+      const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
+      const deviceName = Device.deviceName || Device.modelName || 'Unknown Device';
 
       const requestData: DeviceRegistrationRequest = {
-        user_id: userId,
-        device_token: pushToken,
-        platform: Platform.OS as 'ios' | 'android',
-        device_info: deviceInfo,
+        token: pushToken,
+        platform,
+        device_name: deviceName,
       };
 
-      // Validate request data
       const validatedData = DeviceRegistrationRequestSchema.parse(requestData);
 
-      const response = await apiRequest<DeviceRegistrationResponse>(`${this.baseUrl}/register`, {
+      const response = await apiRequest<DeviceRegistrationResponse>(`${this.baseUrl}/register-device`, {
         method: 'POST',
         token,
         body: JSON.stringify(validatedData),
@@ -147,7 +139,8 @@ class ExpoPushService {
       return response;
     } catch (error) {
       console.error('Failed to register device token:', error);
-      if (error instanceof Error && error.message.includes('401')) {
+      const status = (error as ApiErrorShape)?.status;
+      if (status === 401) {
         throw new ExpoPushError('Authentication failed', 401);
       }
       throw new ExpoPushError('Failed to register device token', 500);
@@ -170,18 +163,18 @@ class ExpoPushService {
       }
 
       const requestData: UnregisterDeviceRequest = {
-        device_token: this.currentToken,
+        token: this.currentToken,
       };
 
       const validatedData = UnregisterDeviceRequestSchema.parse(requestData);
 
-      await apiRequest(`${this.baseUrl}/unregister`, {
+      await apiRequest(`${this.baseUrl}/unregister-device?token=${encodeURIComponent(validatedData.token)}`, {
         method: 'DELETE',
         token,
-        body: JSON.stringify(validatedData),
       });
 
       this.isRegistered = false;
+      this.currentToken = null;
       console.log('Device token unregistered successfully');
     } catch (error) {
       console.error('Failed to unregister device token:', error);
@@ -192,26 +185,16 @@ class ExpoPushService {
   /**
    * Test push notification (admin only)
    */
-  async testPushNotification(userId: string, title: string, body: string, data?: any): Promise<void> {
+  async testPushNotification(_userId: string, _title: string, _body: string, _data?: any): Promise<void> {
     try {
       const token = getAuthToken?.();
       if (!token) {
         throw new ExpoPushError('No authentication token available', 401);
       }
 
-      const requestData: TestPushRequest = {
-        user_id: userId,
-        title,
-        body,
-        data: data || { type: 'test', action: 'none' },
-      };
-
-      const validatedData = TestPushRequestSchema.parse(requestData);
-
       await apiRequest(`${this.baseUrl}/test`, {
         method: 'POST',
         token,
-        body: JSON.stringify(validatedData),
       });
 
       console.log('Test push notification sent successfully');

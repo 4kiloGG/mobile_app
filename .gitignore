@@ -40,3 +40,4 @@ yarn-error.*
 patches/
 *.txt
 .vscode/
+google-services.json
