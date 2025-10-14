@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import CompleteProfileForm from '@/components/forms/CompleteProfileForm';
 import { useAuth } from '@/contexts/AuthContext';
 import { updateMyProfile } from '@/services/profile';
-import { ProfileUpdateInput } from '@/schemas/profile';
+import { CompleteProfileInput } from '@/schemas/profile';
 import ModalNotice from '@/components/primitives/ModalNotice';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 
@@ -47,7 +47,7 @@ export default function CompleteProfileScreen() {
     }).start();
   }, []);
 
-  const handleSubmit = async (data: ProfileUpdateInput) => {
+  const handleSubmit = async (data: CompleteProfileInput) => {
     if (!token) return Alert.alert('Not authenticated');
     setSaving(true);
     try {
