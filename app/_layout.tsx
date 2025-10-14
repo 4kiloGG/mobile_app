@@ -8,6 +8,8 @@ import { useEffect } from 'react';
 import 'react-native-reanimated';
 import { AuthContext, AuthProvider } from '../contexts/AuthContext';
 import { ThemeProvider as AppThemeProvider } from '../contexts/ThemeContext';
+import { NotificationProvider } from '../contexts/NotificationContext';
+import { ExpoNotificationProvider } from '../contexts/ExpoNotificationContext';
 import { ToastProvider } from '../components/primitives/Toast';
 import { useAuthGate } from '../hooks/useAuthGate';
 import "../global.css";
@@ -61,9 +63,13 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <AppThemeProvider>
-        <ToastProvider>
-          <RootLayoutNav />
-        </ToastProvider>
+        <NotificationProvider>
+          <ExpoNotificationProvider>
+            <ToastProvider>
+              <RootLayoutNav />
+            </ToastProvider>
+          </ExpoNotificationProvider>
+        </NotificationProvider>
       </AppThemeProvider>
     </AuthProvider>
   );
@@ -113,6 +119,7 @@ function RootLayoutNav() {
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(onboarding)" />
         <Stack.Screen name="(main)" />
+        <Stack.Screen name="(admin)" />
       </Stack>
     </ThemeProvider>
   );

@@ -3,6 +3,7 @@ import { View, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography } from '@/components/primitives/Typography';
+import { TopReactions } from '@/components/primitives/ReactionButton';
 import { ForumPost } from '@/schemas/forum/post';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { formatRelativeTime } from '@/utils/relative-time';
@@ -190,23 +191,37 @@ export function ForumPostCard({ post, onPress }: Props) {
             <View style={{
               flexDirection: 'row',
               alignItems: 'center',
+              gap: 12,
             }}>
-              <Ionicons 
-                name="time-outline" 
-                size={12} 
-                color={colors.textMuted} 
-              />
-              <Typography
-                variant="bodyXs"
-                style={{
-                  color: colors.textMuted,
-                  fontFamily: 'Inter_500Medium',
-                  marginLeft: 4,
-                  fontSize: 11,
-                }}
-              >
-                {formatRelativeTime(post.created_at)}
-              </Typography>
+              <View style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}>
+                <Ionicons 
+                  name="time-outline" 
+                  size={12} 
+                  color={colors.textMuted} 
+                />
+                <Typography
+                  variant="bodyXs"
+                  style={{
+                    color: colors.textMuted,
+                    fontFamily: 'Inter_500Medium',
+                    marginLeft: 4,
+                    fontSize: 11,
+                  }}
+                >
+                  {formatRelativeTime(post.created_at)}
+                </Typography>
+              </View>
+              
+              {/* TODO: Show top reactions when reactions data is available from API
+              {post.reactions && post.reactions.total_reactions > 0 && (
+                <TopReactions 
+                  summary={post.reactions} 
+                  size="sm" 
+                />
+              )} */}
             </View>
             
             <View style={{

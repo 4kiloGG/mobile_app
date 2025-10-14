@@ -21,7 +21,7 @@ type TabType = 'blog' | 'forum';
 
 export default function CommunityScreen() {
   const { colors } = useThemeTokens();
-  const { isAdmin, isAuthenticated } = useAuth();
+  const { isAdmin, isAuthenticated, token } = useAuth();
   const router = useRouter();
   
   const [activeTab, setActiveTab] = useState<TabType>('blog');
@@ -37,17 +37,20 @@ export default function CommunityScreen() {
     if (blogLoading) return;
     setBlogLoading(true);
     try {
-      const res = await fetchBlogPosts({ 
-        limit: 20, 
-        includeDrafts: isAdmin 
-      });
+      const res = await fetchBlogPosts(
+        {
+          limit: 20,
+          includeDrafts: isAdmin,
+        },
+        token ?? undefined
+      );
       setBlogPosts(res.items);
     } catch (e) { 
       console.warn('Failed to load blog posts:', e); 
     } finally { 
       setBlogLoading(false); 
     }
-  }, [blogLoading, isAdmin]);
+  }, [blogLoading, isAdmin, token]);
 
   const loadForumPosts = useCallback(async (reset = false) => {
     if (forumLoading) return;
@@ -130,7 +133,8 @@ export default function CommunityScreen() {
             onPress={() => router.push(`/community/blog/${item.slug}`)}
           />
         )}
-        contentContainerStyle={{ padding: 20 }}
+        contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
+        ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         showsVerticalScrollIndicator={false}
         refreshing={blogRefreshing}
         onRefresh={onBlogRefresh}
@@ -192,7 +196,7 @@ export default function CommunityScreen() {
         onTabChange={(tabId) => setActiveTab(tabId as TabType)}
       />
 
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
         {activeTab === 'blog' ? renderBlogContent() : renderForumContent()}
       </View>
 

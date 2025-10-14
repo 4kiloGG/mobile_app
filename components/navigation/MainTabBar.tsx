@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { View, TouchableOpacity, StyleSheet, Animated, LayoutChangeEvent } from 'react-native';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,44 +7,77 @@ import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { NotificationBadge } from '@/components/primitives/NotificationBadge';
 
 // Enhanced Duolingo-style animated tab bar with floating highlight
 export default function MainTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const { isAdmin } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors, mode } = useThemeTokens();
+  const { colors } = useThemeTokens();
   const activeColor = colors.surface;
   const inactiveColor = colors.textSubtle;
-  const positions = useRef<number[]>([]);
+  const positions = useRef<Record<string, number>>({});
   const translate = useRef(new Animated.Value(0)).current;
-  const progress = useRef<Animated.Value[]>([]);
+  const progress = useRef<Record<string, Animated.Value>>({});
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
-  // Ensure progress array matches route count
-  if (progress.current.length !== state.routes.length) {
-    progress.current = state.routes.map((_, i) => progress.current[i] || new Animated.Value(state.index === i ? 1 : 0));
-  }
+  const filteredRoutes = useMemo(
+    () => state.routes.filter((route) => !route.name.startsWith('(admin)')),
+    [state.routes]
+  );
+
+  const focusedRoute = state.routes[state.index];
+  const activeRouteKey = focusedRoute?.key;
+  const activeIndex = filteredRoutes.findIndex((route) => route.key === activeRouteKey);
+
+  // Maintain progress map keyed by route
+  const filteredKeys = filteredRoutes.map((route) => route.key);
+  Object.keys(progress.current).forEach((key) => {
+    if (!filteredKeys.includes(key)) {
+      delete progress.current[key];
+    }
+  });
+  filteredRoutes.forEach((route) => {
+    if (!progress.current[route.key]) {
+      progress.current[route.key] = new Animated.Value(route.key === activeRouteKey ? 1 : 0);
+    }
+  });
+
+  // Maintain positions only for visible routes
+  Object.keys(positions.current).forEach((key) => {
+    if (!filteredKeys.includes(key)) {
+      delete positions.current[key];
+    }
+  });
+
+  const progressValues = filteredRoutes.map((route) => progress.current[route.key]);
 
   // Animate on index change with enhanced spring physics
   useEffect(() => {
-    const target = positions.current[state.index] || 0;
-    Animated.spring(translate, { 
-      toValue: target, 
-      useNativeDriver: true, 
-      friction: 4, 
+    if (activeIndex === -1) {
+      return;
+    }
+
+    const activeKey = filteredRoutes[activeIndex]?.key;
+    const target = activeKey ? positions.current[activeKey] ?? 0 : 0;
+    Animated.spring(translate, {
+      toValue: target,
+      useNativeDriver: true,
+      friction: 4,
       tension: 120,
       velocity: 2,
     }).start();
-    
+
     // Animate scale/offset progress values with staggered timing
-    progress.current.forEach((val, i) => {
-      Animated.spring(val, { 
-        toValue: state.index === i ? 1 : 0, 
-        useNativeDriver: true, 
-        friction: 5, 
+    filteredRoutes.forEach((route, index) => {
+      const val = progress.current[route.key];
+      Animated.spring(val, {
+        toValue: route.key === activeRouteKey ? 1 : 0,
+        useNativeDriver: true,
+        friction: 5,
         tension: 150,
-        delay: Math.abs(state.index - i) * 50, // Stagger based on distance from active
+        delay: Math.abs(activeIndex - index) * 50,
       }).start();
     });
 
@@ -61,12 +94,14 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
         useNativeDriver: true,
       }),
     ]).start();
-  }, [state.index, translate]);
+  }, [activeIndex, activeRouteKey, filteredRoutes, translate]);
 
-  const onLayoutTab = (e: LayoutChangeEvent, idx: number) => {
+  const onLayoutTab = (routeKey: string, e: LayoutChangeEvent) => {
     const { x, width } = e.nativeEvent.layout;
-    positions.current[idx] = x + width / 2; // center
-  if (idx === state.index) translate.setValue(positions.current[idx]);
+    positions.current[routeKey] = x + width / 2; // center
+    if (routeKey === activeRouteKey) {
+      translate.setValue(positions.current[routeKey]);
+    }
   };
 
   return (
@@ -83,7 +118,7 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
         ]}
       >
         {/* Enhanced floating highlight with gradient */}
-        {positions.current.length === state.routes.length && (
+        {activeIndex !== -1 && filteredRoutes.length > 0 && (
           <Animated.View
             pointerEvents="none"
             style={[
@@ -108,7 +143,7 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
             />
           </Animated.View>
         )}
-        {state.routes.map((route, index) => {
+        {filteredRoutes.map((route, index) => {
           const { options } = descriptors[route.key];
           const label = options.tabBarLabel !== undefined
             ? options.tabBarLabel
@@ -121,7 +156,8 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
           if (!icon) {
             const lower = label?.toString().toLowerCase();
             if (/home/.test(lower)) icon = 'home';
-            else if (/announce/.test(lower)) icon = 'notifications';
+            else if (/announce/.test(lower)) icon = 'megaphone';
+            else if (/notification/.test(lower)) icon = 'notifications';
             else if (/event/.test(lower)) icon = 'calendar';
             else if (/community/.test(lower)) icon = 'people';
             else if (/hub|profile/.test(lower)) icon = 'person';
@@ -142,7 +178,7 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
 
           const btnStyle = [styles.tabButton];
           const color = isFocused ? activeColor : inactiveColor;
-          const p = progress.current[index];
+          const p = progressValues[index];
           const scale = p.interpolate({ inputRange: [0, 1], outputRange: [1, 1.15] });
           const iconScale = p.interpolate({ inputRange: [0, 1], outputRange: [1, 1.2] });
           const bounce = p.interpolate({ inputRange: [0, 1], outputRange: [0, -2] });
@@ -157,7 +193,7 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
               onLongPress={onLongPress}
               style={btnStyle}
               activeOpacity={0.7}
-              onLayout={(e) => onLayoutTab(e, index)}
+              onLayout={(e) => onLayoutTab(route.key, e)}
             >
               <Animated.View 
                 style={{ 
@@ -171,6 +207,14 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
               >
                 <Animated.View style={{ transform: [{ scale: iconScale }] }}>
                   <Ionicons name={icon} size={24} color={color} />
+                  {/* Notification badge for notifications tab */}
+                  {route.name === 'notifications' && (
+                    <NotificationBadge 
+                      size="small" 
+                      position="top-right"
+                      style={{ position: 'absolute', top: -4, right: -4 }}
+                    />
+                  )}
                 </Animated.View>
                 
                 {/* Active indicator dot */}
@@ -192,10 +236,14 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
         })}
         {isAdmin && (
           <TouchableOpacity
-            key="__admin_tab__"
+            key="admin_tab"
             accessibilityRole="button"
             accessibilityLabel="Admin"
-            onPress={() => router.push('/(main)/admin/pending-users')}
+            onPress={() => {
+              console.log('Admin tab clicked, navigating to /(admin)');
+              // Use href to force a full navigation reset
+              router.push('/(admin)' as any);
+            }}
             style={styles.tabButton}
             activeOpacity={0.7}
           >

@@ -12,7 +12,7 @@ import { useRouter } from 'expo-router';
 
 export default function BlogListScreen() {
   const { colors } = useThemeTokens();
-  const { isAdmin } = useAuth();
+  const { isAdmin, token } = useAuth();
   const [items, setItems] = useState<BlogPost[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -23,12 +23,15 @@ export default function BlogListScreen() {
     if (loading) return;
     setLoading(true);
     try {
-  const res = await fetchBlogPosts({ limit: 20, cursor: reset ? null : cursor, includeDrafts: isAdmin });
+      const res = await fetchBlogPosts(
+        { limit: 20, cursor: reset ? null : cursor, includeDrafts: isAdmin },
+        token ?? undefined
+      );
       setCursor(res.next_cursor || null);
       setItems(prev => reset ? res.items : [...prev, ...res.items]);
     } catch (e) { console.warn(e); }
     finally { setLoading(false); }
-  }, [cursor, loading, isAdmin]);
+  }, [cursor, loading, isAdmin, token]);
 
   useEffect(() => { load(true); }, []);
   useEffect(() => {
