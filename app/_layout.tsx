@@ -2,11 +2,12 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import React from 'react';
 import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 import { AuthContext, AuthProvider } from '../contexts/AuthContext';
+import { NotificationPreferencesProvider } from '@/contexts/NotificationPreferencesContext';
 import { ThemeProvider as AppThemeProvider } from '../contexts/ThemeContext';
 import { NotificationProvider } from '../contexts/NotificationContext';
 import { ExpoNotificationProvider } from '../contexts/ExpoNotificationContext';
@@ -63,13 +64,15 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <AppThemeProvider>
-        <NotificationProvider>
-          <ExpoNotificationProvider>
-            <ToastProvider>
-              <RootLayoutNav />
-            </ToastProvider>
-          </ExpoNotificationProvider>
-        </NotificationProvider>
+        <NotificationPreferencesProvider>
+          <NotificationProvider>
+            <ExpoNotificationProvider>
+              <ToastProvider>
+                <RootLayoutNav />
+              </ToastProvider>
+            </ExpoNotificationProvider>
+          </NotificationProvider>
+        </NotificationPreferencesProvider>
       </AppThemeProvider>
     </AuthProvider>
   );
@@ -84,11 +87,29 @@ import AppLoader from '@/components/primitives/AppLoader';
 function RootLayoutNav() {
   // Central guard handles all routing decisions including welcome screen exposure
   useAuthGate();
-  const { loading } = useAuth();
+  const { loading, status, isAuthenticated } = useAuth();
+  const pathname = usePathname();
   const fade = React.useRef(new Animated.Value(0)).current;
+
+  const shouldGate = React.useMemo(() => {
+    if (loading) return true;
+    if (!pathname) return true;
+    const onAuthStack = pathname.startsWith('/(auth)');
+    const onMainStack = pathname.startsWith('/(main)');
+    const onRoot = pathname === '/' || pathname === '';
+    if (status === 'authenticated') {
+      if (onAuthStack || onRoot) return true;
+      // Prevent flicker when redirecting away from auth before router updates
+      if (!isAuthenticated) return true;
+    }
+    if (status === 'unauthenticated' && onMainStack) {
+      return true;
+    }
+    return false;
+  }, [loading, pathname, status, isAuthenticated]);
   
   React.useEffect(() => {
-    if (loading) {
+    if (shouldGate) {
       Animated.timing(fade, { 
         toValue: 1, 
         duration: 300, 
@@ -103,11 +124,11 @@ function RootLayoutNav() {
         useNativeDriver: true 
       }).start();
     }
-  }, [loading, fade]);
+  }, [shouldGate, fade]);
   
   return (
     <ThemeProvider value={DefaultTheme}>
-      {loading && (
+      {shouldGate && (
         <Animated.View 
           pointerEvents="auto" 
           style={{ opacity: fade }}

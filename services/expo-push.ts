@@ -8,7 +8,7 @@ import {
   UnregisterDeviceRequest,
   DeviceRegistrationRequestSchema,
   UnregisterDeviceRequestSchema
-} from '@/schemas/notification';
+} from '@/schemas/notifications/notification';
 
 // Configure notification handling behavior
 Notifications.setNotificationHandler({

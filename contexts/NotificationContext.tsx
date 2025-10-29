@@ -6,7 +6,7 @@ import {
   Notification,
   NotificationPollResponse,
   UnreadCountResponse,
-} from '@/schemas/notification';
+} from '@/schemas/notifications/notification';
 
 interface NotificationContextType {
   // State
@@ -93,12 +93,13 @@ export function NotificationProvider({ children, enablePolling = true }: Notific
       setUnreadCount(response.unread_count);
       
       // Update polling interval based on server suggestion
-      currentIntervalMs.current = response.suggested_interval_ms;
-      
-      // Store last poll time for next incremental update (as Unix timestamp)
-      const currentTimestamp = Math.floor(Date.now() / 1000).toString();
-      lastPollTimeRef.current = currentTimestamp;
-      notificationService.setLastPollTime(currentTimestamp);
+      currentIntervalMs.current = response.suggested_interval ?? 15000;
+          
+          // Store last poll time for next incremental update (as Unix timestamp)
+      const serverTimestamp = Math.floor(response.server_time ?? Date.now());
+      const timestampString = serverTimestamp.toString();
+      lastPollTimeRef.current = timestampString;
+      notificationService.setLastPollTime(timestampString);
 
     } catch (err) {
       console.error('Failed to poll notifications:', err);

@@ -4,7 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { expoPushService, setAuthTokenProvider } from '@/services/expo-push';
 import { useAuth } from '@/contexts/AuthContext';
-import { ExpoPushNotificationData, ExpoPushNotificationDataSchema } from '@/schemas/notification';
+import { ExpoPushNotificationData, ExpoPushNotificationDataSchema } from '@/schemas/notifications/notification';
 
 interface ExpoNotificationContextType {
   // Push notification state
@@ -178,10 +178,10 @@ export function ExpoNotificationProvider({ children }: ExpoNotificationProviderP
           case 'course':
             router.push('/(main)/hub');
             break;
-          case 'event':
-            router.push('/(main)/events');
+          case 'security':
+            router.push('/(main)/more/settings'); // should be /(main)/more/security
             break;
-          case 'comment':
+          case 'social':
             router.push('/(main)/community');
             break;
           default:

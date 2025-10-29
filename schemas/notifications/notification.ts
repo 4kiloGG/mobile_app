@@ -1,16 +1,16 @@
 import { z } from 'zod';
 
-// Notification priority levels
-export const NotificationPriority = z.enum(['low', 'medium', 'high', 'urgent']);
+// Notification priority levels (mirrors backend enum)
+export const NotificationPriority = z.enum(['low', 'medium', 'high']);
 
-// Notification types
+// Notification types (mirrors backend enum)
 export const NotificationType = z.enum([
-  'account',        // Account approval/rejection
-  'announcement',   // New announcements
-  'course',         // Course updates
-  'comment',        // Blog/forum comments
-  'event',          // Event updates
-  'system'          // System notifications
+  'account',
+  'announcement',
+  'course',
+  'security',
+  'system',
+  'social',
 ]);
 
 // Core notification schema based on backend API - flexible for development
@@ -24,25 +24,29 @@ export const NotificationSchema = z.object({
   action_url: z.string().nullable().optional(), // Deep link URL
   created_at: z.string(), // Be flexible with datetime format for now
   updated_at: z.string().optional(),
+  metadata: z.record(z.string(), z.any()).optional(),
 });
 
 // Polling response schema - flexible for backend compatibility
 export const NotificationPollResponseSchema = z.object({
   notifications: z.array(NotificationSchema),
   unread_count: z.number().int().min(0),
-  suggested_interval_ms: z.number().int().min(5000).max(60000).optional().default(15000), // Default 15s
+  server_time: z.number().int(),
+  suggested_interval: z.number().int().min(1000).max(600000).optional().default(15000),
   has_more: z.boolean().optional().default(false),
 });
 
 // Unread count response schema
 export const UnreadCountResponseSchema = z.object({
-  count: z.number().int().min(0),
+  unread_count: z.number().int().min(0),
+  server_time: z.number().int().optional(),
 });
 
 // Mark as read response schema
 export const MarkAsReadResponseSchema = z.object({
-  success: z.boolean(),
-  marked_count: z.number().int().min(0).optional(), // For mark all read
+  message: z.string().optional(),
+  marked_count: z.number().int().min(0).optional(),
+  success: z.boolean().optional(),
 });
 
 // Request parameters for polling
@@ -66,9 +70,9 @@ export const getNotificationIcon = (type: NotificationType): string => {
     case 'account': return '🎉';
     case 'announcement': return '📢';
     case 'course': return '📚';
-    case 'comment': return '💬';
-    case 'event': return '📅';
+    case 'social': return '💬';
     case 'system': return '⚙️';
+    case 'security': return '🔒';
     default: return '🔔';
   }
 };
@@ -78,7 +82,6 @@ export const getPriorityColor = (priority: NotificationPriority): string => {
     case 'low': return '#6B7280'; // gray-500
     case 'medium': return '#3B82F6'; // blue-500
     case 'high': return '#F59E0B'; // yellow-500
-    case 'urgent': return '#EF4444'; // red-500
     default: return '#6B7280';
   }
 };
