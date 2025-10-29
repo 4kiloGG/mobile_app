@@ -107,6 +107,10 @@ export function apiDelete<T = any>(path: string, token?: string) {
   return apiRequest<T>(path, { method: 'DELETE', token });
 }
 
+export function apiPut<T = any>(path: string, body?: any, token?: string) {
+  return apiRequest<T>(path, { method: 'PUT', body: body ? JSON.stringify(body) : undefined, token });
+}
+
 export async function apiUpload<T = any>(path: string, form: FormData, token?: string, _retried?: boolean): Promise<T> {
   const headers: Record<string, string> = {
     'Accept': 'application/json',

@@ -23,7 +23,7 @@ export default {
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './google-services.json',
     // *******************************************
     adaptiveIcon: {
-      foregroundImage: "./assets/images/adaptive-icon.png",
+      foregroundImage: "./assets/images/image.png",
       backgroundColor: "#ffffff"
     },
     edgeToEdgeEnabled: true,
@@ -32,7 +32,7 @@ export default {
   web: {
     bundler: "metro",
     output: "static",
-    favicon: "./assets/images/favicon.png"
+    favicon: "./assets/images/image.png"
   },
   plugins: [
     "expo-router",
@@ -40,7 +40,7 @@ export default {
     [
       "expo-notifications",
       {
-        icon: "./assets/images/icon.png",
+        icon: "./assets/images/image.png",
         color: "#ffffff",
         sounds: [],
         mode: "production"
