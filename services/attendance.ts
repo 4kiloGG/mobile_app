@@ -1,4 +1,5 @@
 import { apiPost, apiGet } from './api/client';
+import { invalidateAttendanceWindow, invalidateOfferingSchedule } from './courses';
 import { 
   AttendanceCreateQRRequest, 
   AttendanceResponse, 
@@ -10,6 +11,7 @@ import {
 interface AttendanceCreateManualRequest {
   moderator_id: string;
   course_id?: string;
+  course_offering_id?: string;
   event_id?: string;
   student_ids: string[];
 }
@@ -35,7 +37,13 @@ export async function markAttendanceQR(
     console.error('Received data:', raw);
     throw new Error(`Invalid attendance response format: ${parsed.error.message}`);
   }
-  return parsed.data;
+  const attendance = parsed.data;
+  const offeringId = attendance.course_offering_id ?? undefined;
+  if (offeringId) {
+    invalidateOfferingSchedule(offeringId);
+    invalidateAttendanceWindow(offeringId);
+  }
+  return attendance;
 }
 
 export async function generateCourseQR(
@@ -43,6 +51,18 @@ export async function generateCourseQR(
   token: string
 ): Promise<QRCodeResponse> {
   const raw = await apiGet(`/attendance/qr/course/${courseId}`, token);
+  const parsed = qrCodeResponseSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error('Invalid QR code response format');
+  }
+  return parsed.data;
+}
+
+export async function generateOfferingQR(
+  offeringId: string,
+  token: string
+): Promise<QRCodeResponse> {
+  const raw = await apiGet(`/attendance/qr/offering/${offeringId}`, token);
   const parsed = qrCodeResponseSchema.safeParse(raw);
   if (!parsed.success) {
     throw new Error('Invalid QR code response format');
@@ -80,7 +100,13 @@ export async function markAttendanceManual(
       console.error('Invalid attendance item:', parsed.error);
       continue; // Skip invalid items but continue processing
     }
-    results.push(parsed.data);
+    const attendance = parsed.data;
+    const offeringId = attendance.course_offering_id ?? payload.course_offering_id ?? undefined;
+    if (offeringId) {
+      invalidateOfferingSchedule(offeringId);
+      invalidateAttendanceWindow(offeringId);
+    }
+    results.push(attendance);
   }
   
   return results;

@@ -11,6 +11,7 @@ export const attendanceResponseSchema = z.object({
   id: z.string(),
   student_id: z.string(),
   course_id: z.string().nullable().optional(),
+  course_offering_id: z.string().nullable().optional(),
   event_id: z.string().nullable().optional(),
   timestamp: z.union([
     z.string().transform(str => new Date(str)),
@@ -23,7 +24,7 @@ export const attendanceResponseSchema = z.object({
 export const qrCodeResponseSchema = z.object({
   qr_code: z.string(),
   payload: z.string(),
-  target_type: z.enum(['course', 'event']),
+  target_type: z.enum(['course', 'event', 'offering']),
   target_id: z.string()
 });
 

@@ -13,6 +13,8 @@ import { ExpoNotificationProvider } from '../contexts/ExpoNotificationContext';
 import { ToastProvider } from '../components/primitives/Toast';
 import { useAuthGate } from '../hooks/useAuthGate';
 import "../global.css";
+import { QueryClientProvider } from '@tanstack/react-query';
+import { getQueryClient } from '@/services/cache/queryClient';
 
 // font imports
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter'
@@ -60,13 +62,17 @@ export default function RootLayout() {
     return null;
   }
 
+  const queryClient = getQueryClient();
+
   return (
     <AuthProvider>
       <AppThemeProvider>
         <NotificationProvider>
           <ExpoNotificationProvider>
             <ToastProvider>
-              <RootLayoutNav />
+              <QueryClientProvider client={queryClient}>
+                <RootLayoutNav />
+              </QueryClientProvider>
             </ToastProvider>
           </ExpoNotificationProvider>
         </NotificationProvider>
