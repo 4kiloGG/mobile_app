@@ -41,3 +41,4 @@ patches/
 *.txt
 .vscode/
 .vs/
+google-services.json

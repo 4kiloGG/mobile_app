@@ -1,3 +1,4 @@
+
 import React, { useEffect } from 'react';
 import { View, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -55,21 +56,7 @@ export default function ForumCreateScreen() {
           shadowRadius: 8,
           elevation: 4,
         }}>
-          <ForumPostEditor
-            initial={{
-              id: '',
-              title: '',
-              category: 'general',
-              body_markdown: '',
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-              tags: [],
-              images: [],
-              author_user_id: '',
-              locked: false
-            }}
-            onSaved={handlePostCreated}
-          />
+          <ForumPostEditor onSaved={handlePostCreated} />
         </View>
       </ScrollView>
     </SafeAreaView>

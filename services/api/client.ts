@@ -106,6 +106,38 @@ export function apiPost<T = any>(path: string, body?: any, token?: string) {
 export function apiDelete<T = any>(path: string, token?: string) {
   return apiRequest<T>(path, { method: 'DELETE', token });
 }
+
+export function apiPut<T = any>(path: string, body?: any, token?: string) {
+  return apiRequest<T>(path, { method: 'PUT', body: body ? JSON.stringify(body) : undefined, token });
+}
+
+export async function apiUpload<T = any>(path: string, form: FormData, token?: string, _retried?: boolean): Promise<T> {
+  const headers: Record<string, string> = {
+    'Accept': 'application/json',
+  };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  const res = await fetch(buildUrl(path), { method: 'POST', headers, body: form as any });
+  const data = await parseJSON(res);
+  if (!res.ok) {
+    if (res.status === 401) {
+      if (!_retried) {
+        const newAccess = await attemptRefreshOnce();
+        if (newAccess) {
+          return apiUpload<T>(path, form, newAccess, true);
+        }
+      }
+      try {
+        const authCtx = getAuth();
+        if (authCtx && typeof authCtx.onInvalid === 'function') {
+          authCtx.onInvalid();
+        }
+      } catch {}
+    }
+    throw normalizeError(data, res.status);
+  }
+  return data as T;
+}
 export class APIError extends Error implements ApiErrorShape {
   code: string;
   status?: number;

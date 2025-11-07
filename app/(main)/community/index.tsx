@@ -21,7 +21,7 @@ type TabType = 'blog' | 'forum';
 
 export default function CommunityScreen() {
   const { colors } = useThemeTokens();
-  const { isAdmin, isAuthenticated } = useAuth();
+  const { isAdmin, isAuthenticated, token } = useAuth();
   const router = useRouter();
   
   const [activeTab, setActiveTab] = useState<TabType>('blog');
@@ -37,17 +37,20 @@ export default function CommunityScreen() {
     if (blogLoading) return;
     setBlogLoading(true);
     try {
-      const res = await fetchBlogPosts({ 
-        limit: 20, 
-        includeDrafts: isAdmin 
-      });
+      const res = await fetchBlogPosts(
+        {
+          limit: 20,
+          includeDrafts: isAdmin,
+        },
+        token ?? undefined
+      );
       setBlogPosts(res.items);
     } catch (e) { 
       console.warn('Failed to load blog posts:', e); 
     } finally { 
       setBlogLoading(false); 
     }
-  }, [blogLoading, isAdmin]);
+  }, [blogLoading, isAdmin, token]);
 
   const loadForumPosts = useCallback(async (reset = false) => {
     if (forumLoading) return;

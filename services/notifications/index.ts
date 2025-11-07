@@ -8,7 +8,7 @@ import {
   MarkAsReadResponse,
   MarkAsReadResponseSchema,
   NotificationPollParams,
-} from '@/schemas/notification';
+} from '@/schemas/notifications/notification';
 
 // Simple error class for notifications
 class NotificationError extends Error {
@@ -41,20 +41,27 @@ class NotificationService {
       const searchParams = new URLSearchParams();
       if (params?.since) {
         console.log('Original since parameter:', params.since);
-        // If since is already a Unix timestamp string, use it directly
-        // Otherwise convert ISO datetime to Unix timestamp
-        let timestamp: string;
-        if (/^\d+$/.test(params.since)) {
-          // Already a Unix timestamp string
-          timestamp = params.since;
-          console.log('Using Unix timestamp directly:', timestamp);
+        let timestamp = params.since.trim();
+        if (/^\d+$/.test(timestamp)) {
+          // Normalize seconds-based values to milliseconds
+          if (timestamp.length <= 10) {
+            const msValue = Number.parseInt(timestamp, 10) * 1000;
+            timestamp = msValue.toString();
+            console.log('Converted seconds to milliseconds:', params.since, '->', timestamp);
+          }
         } else {
-          // Convert ISO datetime to Unix timestamp
-          const unixTime = Math.floor(new Date(params.since).getTime() / 1000);
-          timestamp = unixTime.toString();
-          console.log('Converted ISO to Unix timestamp:', params.since, '->', timestamp);
+          const msValue = new Date(params.since).getTime();
+          if (!Number.isNaN(msValue)) {
+            timestamp = Math.floor(msValue).toString();
+            console.log('Converted ISO to milliseconds:', params.since, '->', timestamp);
+          } else {
+            console.warn('Invalid since parameter, skipping:', params.since);
+            timestamp = '';
+          }
         }
-        searchParams.append('since', timestamp);
+        if (timestamp) {
+          searchParams.append('since', timestamp);
+        }
       }
       if (params?.limit) searchParams.append('limit', params.limit.toString());
 
@@ -70,9 +77,10 @@ class NotificationService {
       // Add fallback values for missing fields
       const normalizedResponse = {
         notifications: response.notifications || [],
-        unread_count: response.unread_count || 0,
-        suggested_interval_ms: response.suggested_interval_ms || 15000,
-        has_more: response.has_more || false,
+        unread_count: response.unread_count ?? 0,
+        suggested_interval: response.suggested_interval ?? response.suggested_interval_ms ?? 15000,
+        server_time: response.server_time ?? Date.now(),
+        has_more: response.has_more ?? false,
         ...response,
       };
 

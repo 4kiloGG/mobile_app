@@ -9,7 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/primitives/Toast';
 import EventEditor from '@/components/composite/EventEditor';
 import { updateEvent } from '@/services/events/eventsAdmin';
-import { listUpcomingEvents, EventSummary } from '@/services/events/events';
+import {  EventSummary, getEvent } from '@/services/events/events';
 
 export default function EditEventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -33,10 +33,7 @@ export default function EditEventScreen() {
     
     const loadEvent = async () => {
       try {
-        const events = await listUpcomingEvents({ 
-          limit: 1000
-        });
-        const foundEvent = events.items.find(e => e.id === id);
+        const foundEvent = await getEvent(id);
         if (foundEvent) {
           setEvent(foundEvent);
         } else {

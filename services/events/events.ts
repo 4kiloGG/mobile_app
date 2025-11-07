@@ -17,6 +17,10 @@ export interface UpcomingEventsResponse {
   next_cursor?: string | null;
 }
 
+export async function getEvent(eventId: string): Promise<EventSummary> {
+  return apiGet<EventSummary>(`/events/${eventId}`);
+}
+
 export async function listUpcomingEvents(params: { days?: number; limit?: number; cursor?: string } = {}): Promise<UpcomingEventsResponse> {
   const q: string[] = [];
   if (params.days) q.push(`days=${params.days}`);

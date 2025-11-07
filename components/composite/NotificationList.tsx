@@ -22,7 +22,7 @@ import {
   getPriorityColor,
   NotificationType,
   NotificationPriority 
-} from '@/schemas/notification';
+} from '@/schemas/notifications/notification';
 import { formatDistanceToNow } from 'date-fns';
 
 interface NotificationListProps {

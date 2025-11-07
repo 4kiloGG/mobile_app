@@ -186,7 +186,7 @@ export default function EventsScreen() {
           starts_at={event.starts_at}
           location={event.location || undefined}
           description={event.description || undefined}
-          onPress={() => router.push(`/events/${event.id}` as any)}
+          onPress={() => router.push({ pathname: '/(main)/events/[id]', params: { id: event.id } } as any)}
         />
       ))}
 
@@ -229,7 +229,7 @@ export default function EventsScreen() {
       {/* Animated Floating Action Button for Admin */}
       {isAdmin && (
         <AnimatedFloatingButton
-          onPress={() => router.push('/events/create' as any)}
+          onPress={() => router.push({ pathname: '/(main)/events/create' } as any)}
           icon="add"
           colors={colors}
         />
