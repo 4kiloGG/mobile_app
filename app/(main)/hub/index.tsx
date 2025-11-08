@@ -74,8 +74,8 @@ export default function HubScreen() {
       </Card>
       <Card className="mb-4">
         <Typography variant="body" className="font-inter-semibold text-base mb-1">My Courses</Typography>
-        <Typography variant="bodySmMuted" className="mb-2">Browse your enrolled courses and recordings.</Typography>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/my-courses' as any)}>
+        <Typography variant="bodySmMuted" className="mb-2">Browse your enrolled courses and on-demand resources.</Typography>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/my-courses' as any)}>
           <Typography variant="body" className="text-primary">Open</Typography>
         </Pressable>
   </Card>

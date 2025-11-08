@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { courseOfferingDetailSchema } from './course';
+import { courseOfferingDetailSchema, sessionResourceTypeEnum } from './course';
 
 const isoDateTimeSchema = z.union([
   z.string().min(1).transform((value) => new Date(value)),
@@ -14,16 +14,6 @@ export const sessionBlockTypeEnum = z.enum([
   'assignment',
   'resource_group',
   'announcement',
-  'other',
-]);
-
-export const sessionResourceTypeEnum = z.enum([
-  'pdf',
-  'audio',
-  'video',
-  'image',
-  'link',
-  'document',
   'other',
 ]);
 

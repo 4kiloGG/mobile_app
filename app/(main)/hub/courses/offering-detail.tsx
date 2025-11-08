@@ -2,7 +2,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo } from 'react';
 import { View, Text, ActivityIndicator, TouchableOpacity } from 'react-native';
 
-import { useCourseOffering } from '@/hooks/useCourseOffering';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import Card from '@/components/primitives/Card';
 import { useCourseContext } from '@/contexts/CourseContext';
@@ -15,21 +14,19 @@ export default function CourseOfferingDetailScreen() {
     courseId,
     offeringId,
     setOffering,
+    offering,
+    offeringLoading,
+    offeringError,
+    refreshOffering,
+    hydrated,
   } = useCourseContext();
 
   const resolvedOfferingId = useMemo(() => offeringIdParam ?? offeringId ?? null, [offeringId, offeringIdParam]);
-
-  const {
-    offering,
-    loading,
-    error,
-    refresh,
-    hasData,
-  } = useCourseOffering(resolvedOfferingId);
+  const awaitingHydration = !hydrated && !offeringIdParam;
 
   const handleRefresh = useCallback(() => {
-    void refresh();
-  }, [refresh]);
+    void refreshOffering();
+  }, [refreshOffering]);
 
   useEffect(() => {
     if (resolvedOfferingId && resolvedOfferingId !== offeringId) {
@@ -37,16 +34,7 @@ export default function CourseOfferingDetailScreen() {
     }
   }, [offeringId, resolvedOfferingId, setOffering]);
 
-  if (!resolvedOfferingId) {
-    return (
-      <View style={{ flex: 1, padding: 16, gap: 12, backgroundColor: colors.bg }}>
-        <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Offering Detail</Text>
-        <Text style={{ color: colors.textMuted }}>Launch this screen with an offering id to view the summary.</Text>
-      </View>
-    );
-  }
-
-  if (loading) {
+  if (awaitingHydration) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
         <ActivityIndicator />
@@ -54,11 +42,28 @@ export default function CourseOfferingDetailScreen() {
     );
   }
 
-  if (error) {
+  if (!resolvedOfferingId) {
     return (
       <View style={{ flex: 1, padding: 16, gap: 12, backgroundColor: colors.bg }}>
-        <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Offering Detail</Text>
-        <Text style={{ color: colors.textMuted }}>{error.message}</Text>
+        <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Schedule Detail</Text>
+        <Text style={{ color: colors.textMuted }}>Launch this screen with a schedule identifier to view the summary.</Text>
+      </View>
+    );
+  }
+
+  if (offeringLoading) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
+        <ActivityIndicator />
+      </View>
+    );
+  }
+
+  if (offeringError) {
+    return (
+      <View style={{ flex: 1, padding: 16, gap: 12, backgroundColor: colors.bg }}>
+        <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Schedule Detail</Text>
+        <Text style={{ color: colors.textMuted }}>{offeringError.message}</Text>
         <TouchableOpacity
           onPress={handleRefresh}
           style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.accent }}
@@ -69,21 +74,21 @@ export default function CourseOfferingDetailScreen() {
     );
   }
 
-  if (!hasData || !offering) {
+  if (!offering) {
     return (
       <View style={{ flex: 1, padding: 16, gap: 12, backgroundColor: colors.bg }}>
-        <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Offering Detail</Text>
-        <Text style={{ color: colors.textMuted }}>No offering data available yet.</Text>
+        <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Schedule Detail</Text>
+        <Text style={{ color: colors.textMuted }}>No schedule data available yet.</Text>
       </View>
     );
   }
 
   return (
     <View style={{ flex: 1, padding: 16, gap: 16, backgroundColor: colors.bg }}>
-      <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Offering Detail</Text>
+      <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Schedule Detail</Text>
 
       <Card padded style={{ borderColor: colors.borderSubtle, borderWidth: 1 }}>
-        <Text style={{ color: colors.charcoal, fontWeight: '600', marginBottom: 4 }}>{offering.label ?? 'Course Offering'}</Text>
+  <Text style={{ color: colors.charcoal, fontWeight: '600', marginBottom: 4 }}>{offering.label ?? 'Course Schedule'}</Text>
         <Text style={{ color: colors.textMuted }}>
           Meeting day: {offering.meeting_day} • {offering.meeting_time} ({offering.timezone})
         </Text>

@@ -1,4 +1,4 @@
-import { fetchMyCourses, fetchCourseRecordings, createCourseRecording, fetchRecording, fetchRecordingComments, postRecordingComment, fetchAdminCourses, fetchCourseDetail } from './courses/listings';
+import { fetchMyCourses, fetchCourseResources, createCourseResource as requestCreateCourseResource, fetchResource, fetchResourceComments, postResourceComment, fetchAdminCourses, fetchCourseDetail } from './courses/listings';
 import { fetchOfferingSchedule, fetchCurrentSessionWindow, fetchOffering, createOffering, updateOffering } from './courses/offerings';
 import {
   invalidateOfferingBundle,
@@ -10,21 +10,21 @@ import { createCourse as createCourseAdmin, updateCourse as updateCourseAdmin, u
 import type {
   AdminCoursesList,
   Course,
-  CourseRecording,
   CourseSummary,
   CourseDetailResponse,
   CourseOfferingDetail,
-  CourseRecordingsList,
+  CourseResource,
+  CourseResourcesList,
   CreateCoursePayload,
   CreateCourseResponse,
   CreateOfferingPayload,
-  CreateRecordingPayload,
-  CreateRecordingResponse,
+  CreateResourcePayload,
+  CreateResourceResponse,
   DeleteEnrollmentResponse,
   EnrollmentList,
   MyCoursesResponse,
-  RecordingCommentsList,
-  RecordingDetail,
+  ResourceCommentsList,
+  ResourceDetail,
   UpdateCoursePayload,
   UpdateCourseResponse,
   UpdateOfferingPayload,
@@ -32,6 +32,9 @@ import type {
   UpsertEnrollmentResponse,
   AttendanceWindowStatus,
   CourseCurriculumResponse,
+  CourseWeekWithSessions,
+  SessionResource,
+  SessionWithChapter,
 } from '@/schemas/courses';
 
 export async function getMyCourses(token: string): Promise<MyCoursesResponse> {
@@ -46,42 +49,42 @@ export async function getCourseDetail(courseId: string, token: string): Promise<
   return fetchCourseDetail(courseId, token);
 }
 
-export async function getCourseRecordings(token: string, courseId: string): Promise<CourseRecordingsList> {
-  return fetchCourseRecordings(courseId, token);
+export async function getCourseResources(token: string, courseId: string): Promise<CourseResourcesList> {
+  return fetchCourseResources(courseId, token);
 }
 
-export async function createRecording(
+export async function createCourseResource(
   token: string,
   courseId: string,
-  payload: CreateRecordingPayload,
-): Promise<CreateRecordingResponse> {
-  return createCourseRecording(courseId, payload, token);
+  payload: CreateResourcePayload,
+): Promise<CreateResourceResponse> {
+  return requestCreateCourseResource(courseId, payload, token);
 }
 
-export async function listRecordingComments(
+export async function listResourceComments(
   token: string,
-  recordingId: string,
+  resourceId: string,
   cursor?: string,
   limit = 50,
   parentId?: string,
-): Promise<RecordingCommentsList> {
-  return fetchRecordingComments(recordingId, token, {
+): Promise<ResourceCommentsList> {
+  return fetchResourceComments(resourceId, token, {
     cursor,
     limit,
     parent_id: parentId,
   });
 }
 
-export async function createRecordingComment(
+export async function createResourceComment(
   token: string,
-  recordingId: string,
+  resourceId: string,
   payload: { body: string; sentiment?: string; parent_id?: string },
 ) {
-  return postRecordingComment(recordingId, { body: payload.body, sentiment: payload.sentiment ?? 'neutral', parent_id: payload.parent_id }, token);
+  return postResourceComment(resourceId, { body: payload.body, sentiment: payload.sentiment ?? 'neutral', parent_id: payload.parent_id }, token);
 }
 
-export async function getRecording(token: string, recordingId: string): Promise<RecordingDetail> {
-  return fetchRecording(recordingId, token);
+export async function getResource(token: string, resourceId: string): Promise<ResourceDetail> {
+  return fetchResource(resourceId, token);
 }
 
 export async function enrollStudents(
@@ -184,18 +187,18 @@ export type {
   CourseSummary,
   CourseDetailResponse,
   CourseOfferingDetail,
-  CourseRecordingsList,
-    CourseRecording,
+  CourseResourcesList,
+  CourseResource,
   CreateCoursePayload,
   CreateCourseResponse,
   CreateOfferingPayload,
-  CreateRecordingPayload,
-  CreateRecordingResponse,
+  CreateResourcePayload,
+  CreateResourceResponse,
   DeleteEnrollmentResponse,
   EnrollmentList,
   MyCoursesResponse,
-  RecordingCommentsList,
-  RecordingDetail,
+  ResourceCommentsList,
+  ResourceDetail,
   UpdateCoursePayload,
   UpdateCourseResponse,
   UpdateOfferingPayload,
@@ -203,6 +206,9 @@ export type {
   UpsertEnrollmentResponse,
   AttendanceWindowStatus,
   CourseCurriculumResponse,
+  CourseWeekWithSessions,
+  SessionResource,
+  SessionWithChapter,
 };
 
 export type MyCourseSummary = CourseSummary;

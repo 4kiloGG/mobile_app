@@ -1,16 +1,22 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useEffect } from 'react';
-import { View, Text, ActivityIndicator, FlatList, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, ActivityIndicator, TouchableOpacity, ScrollView } from 'react-native';
 
-import { useCourseRecordings } from '@/hooks/useCourseRecordings';
-import { useCourseSchedule } from '@/hooks/useCourseSchedule';
 import { useThemeTokens } from '@/contexts/ThemeContext';
-import Card from '@/components/primitives/Card';
-import type { CourseRecording } from '@/services/courses';
 import { useCourseContext } from '@/contexts/CourseContext';
+import type { CourseResourceItem } from '@/contexts/CourseContext';
+import OfferingSummaryCard from './components/OfferingSummaryCard';
+import AttendanceWindowCard from './components/AttendanceWindowCard';
+import ResourceList from './components/ResourceList';
+import { WeekBrowser } from './components/WeekBrowser';
+import type { WeekBrowserResourceSelection } from './components/WeekBrowser';
 
 export default function CourseOverviewScreen() {
-  const { courseId, title, offeringId } = useLocalSearchParams<{ courseId?: string; title?: string; offeringId?: string }>();
+  const {
+    courseId: courseIdParam,
+    title,
+    offeringId: offeringIdParam,
+  } = useLocalSearchParams<{ courseId?: string; title?: string; offeringId?: string }>();
   const { colors } = useThemeTokens();
   const router = useRouter();
   const {
@@ -18,33 +24,30 @@ export default function CourseOverviewScreen() {
     offeringId: activeOfferingId,
     setCourse,
     setOffering,
+    hydrated,
+    offering,
+    offeringLoading,
+    scheduleLoading,
+    scheduleError,
+    refreshSchedule,
+    windowStatus,
+    windowStatusSummary,
+    windowStatusRange,
+    weeklyModules,
+    hasWeeks,
+    resources,
+    hasResources,
   } = useCourseContext();
 
-  const resolvedCourseId = courseId ?? activeCourseId ?? null;
-  const resolvedOfferingId = offeringId ?? activeOfferingId ?? null;
-
-  const {
-    items,
-    loading,
-    refreshing,
-    error,
-    refresh,
-  } = useCourseRecordings(resolvedCourseId);
-
-  const {
-    schedule,
-    windowStatus,
-    loading: scheduleLoading,
-    error: scheduleError,
-    refresh: refreshSchedule,
-    hasWeeks,
-  } = useCourseSchedule(resolvedOfferingId);
+  const resolvedCourseId = courseIdParam ?? activeCourseId ?? null;
+  const resolvedOfferingId = offeringIdParam ?? activeOfferingId ?? null;
+  const awaitingHydration = !hydrated && !offeringIdParam;
 
   useEffect(() => {
     if (resolvedCourseId && resolvedCourseId !== activeCourseId) {
-      setCourse(resolvedCourseId, resolvedOfferingId ?? activeOfferingId ?? null);
+      setCourse(resolvedCourseId);
     }
-  }, [activeCourseId, activeOfferingId, resolvedCourseId, resolvedOfferingId, setCourse]);
+  }, [activeCourseId, resolvedCourseId, setCourse]);
 
   useEffect(() => {
     if (resolvedOfferingId && resolvedOfferingId !== activeOfferingId) {
@@ -52,18 +55,54 @@ export default function CourseOverviewScreen() {
     }
   }, [activeOfferingId, resolvedOfferingId, setOffering]);
 
-  const handleRefresh = useCallback(() => {
-    void refresh();
-  }, [refresh]);
-
   const handleRefreshSchedule = useCallback(() => {
     void refreshSchedule();
   }, [refreshSchedule]);
 
-  const errorMessage = error?.message ?? null;
+  const handleSessionPress = useCallback((sessionId: string) => {
+    if (!resolvedOfferingId) {
+      return;
+    }
+
+    router.push({
+      pathname: '/(main)/hub/courses/session-detail',
+      params: { offeringId: resolvedOfferingId, sessionId, courseId: resolvedCourseId ?? '' },
+    });
+  }, [resolvedCourseId, resolvedOfferingId, router]);
+
+  const handleResourcePress = useCallback((resource: CourseResourceItem) => {
+    router.push({
+      pathname: '/(main)/hub/courses/resource-detail',
+      params: {
+        offeringId: resolvedOfferingId ?? undefined,
+        courseId: resolvedCourseId ?? undefined,
+        resourceId: resource.id,
+      },
+    });
+  }, [resolvedCourseId, resolvedOfferingId, router]);
+
+  const handleModuleResourcePress = useCallback((selection: WeekBrowserResourceSelection) => {
+    router.push({
+      pathname: '/(main)/hub/courses/resource-detail',
+      params: {
+        offeringId: resolvedOfferingId ?? undefined,
+        courseId: resolvedCourseId ?? undefined,
+        resourceId: selection.resourceId,
+      },
+    });
+  }, [resolvedCourseId, resolvedOfferingId, router]);
+
   const scheduleErrorMessage = scheduleError?.message ?? null;
   const screenTitle = useMemo(() => title ?? 'Course Overview', [title]);
-  const isLoading = loading || scheduleLoading;
+  const isLoading = scheduleLoading || offeringLoading;
+
+  if (awaitingHydration) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
+        <ActivityIndicator />
+      </View>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -73,154 +112,61 @@ export default function CourseOverviewScreen() {
     );
   }
 
-  if (errorMessage) {
-    return (
-      <View style={{ flex: 1, padding: 16, gap: 12, justifyContent: 'center', backgroundColor: colors.bg }}>
-        <Text style={{ color: colors.textMuted }}>{errorMessage}</Text>
-        <TouchableOpacity
-          disabled={refreshing}
-          onPress={handleRefresh}
-          style={{
-            alignSelf: 'flex-start',
-            paddingHorizontal: 12,
-            paddingVertical: 8,
-            borderRadius: 8,
-            backgroundColor: colors.accent,
-            opacity: refreshing ? 0.6 : 1,
-          }}
-        >
-          <Text style={{ color: colors.bg, fontWeight: '600' }}>Try again</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
       <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>{screenTitle}</Text>
 
-      <View style={{ gap: 8 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.charcoal }}>Weekly Modules</Text>
-          <TouchableOpacity
-            disabled={!resolvedOfferingId}
-            onPress={() => router.push({ pathname: '/(main)/hub/courses/offering-detail', params: { offeringId: resolvedOfferingId ?? undefined } })}
-            style={{ opacity: resolvedOfferingId ? 1 : 0.5 }}
-          >
-            <Text style={{ color: colors.primary }}>View offering</Text>
-          </TouchableOpacity>
+      <View style={{ gap: 16 }}>
+        {resolvedOfferingId && offering ? <OfferingSummaryCard offering={offering} /> : null}
+
+        <View style={{ gap: 12 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.charcoal }}>Weekly Modules</Text>
+            <TouchableOpacity
+              disabled={!resolvedOfferingId}
+              onPress={() => router.push({ pathname: '/(main)/hub/courses/offering-detail', params: { offeringId: resolvedOfferingId ?? undefined } })}
+              style={{ opacity: resolvedOfferingId ? 1 : 0.5 }}
+            >
+              <Text style={{ color: colors.primary }}>View schedule detail</Text>
+            </TouchableOpacity>
+          </View>
+
+          {!resolvedOfferingId ? (
+            <Text style={{ color: colors.textMuted }}>
+              Course schedules sync automatically. Legacy courses still show the classic modules view while the new flow rolls out.
+            </Text>
+          ) : null}
+
+          {scheduleErrorMessage && resolvedOfferingId ? (
+            <View style={{ gap: 12, padding: 12, borderRadius: 12, backgroundColor: colors.surfaceAlt }}>
+              <Text style={{ color: colors.textMuted }}>{scheduleErrorMessage}</Text>
+              <TouchableOpacity
+                onPress={handleRefreshSchedule}
+                style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.accent }}
+              >
+                <Text style={{ color: colors.bg, fontWeight: '600' }}>Retry schedule</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          {resolvedOfferingId && !scheduleErrorMessage ? (
+            hasWeeks ? (
+              <WeekBrowser modules={weeklyModules} onSessionPress={handleSessionPress} onResourcePress={handleModuleResourcePress} />
+            ) : (
+              <WeekBrowser modules={[]} emptyMessage="Weekly modules are not published for this course yet." />
+            )
+          ) : null}
         </View>
 
-        {!resolvedOfferingId && (
-          <Text style={{ color: colors.textMuted }}>
-            Select an offering to see weekly modules. This view still works with legacy courses; offering-aware UI is rolling
-            out next.
-          </Text>
-        )}
-
-        {scheduleErrorMessage && resolvedOfferingId && (
-          <View style={{ gap: 12, padding: 12, borderRadius: 12, backgroundColor: colors.surfaceAlt }}>
-            <Text style={{ color: colors.textMuted }}>{scheduleErrorMessage}</Text>
-            <TouchableOpacity
-              onPress={handleRefreshSchedule}
-              style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.accent }}
-            >
-              <Text style={{ color: colors.bg, fontWeight: '600' }}>Retry schedule</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {resolvedOfferingId && !scheduleErrorMessage && hasWeeks && schedule?.weeks?.length ? (
-          <View style={{ gap: 12 }}>
-            {schedule.weeks.map(({ week, sessions }) => (
-              <Card key={week.id} padded style={{ borderColor: colors.borderSubtle, borderWidth: 1 }}>
-                <Text style={{ color: colors.charcoal, fontWeight: '600', marginBottom: 4 }}>
-                  Week {week.week_number}
-                  {week.title ? ` – ${week.title}` : ''}
-                </Text>
-                {week.notes ? <Text style={{ color: colors.textMuted, marginBottom: 8 }}>{week.notes}</Text> : null}
-
-                {sessions.length ? (
-                  sessions.map(({ session, chapter }) => (
-                    <TouchableOpacity
-                      key={session.id}
-                      onPress={() =>
-                        router.push({
-                          pathname: '/(main)/hub/courses/session-detail',
-                          params: { offeringId: resolvedOfferingId ?? undefined, sessionId: session.id, courseId: resolvedCourseId ?? '' },
-                        })
-                      }
-                    >
-                      <View style={{ paddingVertical: 8 }}>
-                        <Text style={{ color: colors.charcoal, fontWeight: '600' }}>
-                          {session.session_title ?? chapter.title}
-                        </Text>
-                        {session.session_overview ? (
-                          <Text style={{ color: colors.textMuted, marginTop: 2 }}>{session.session_overview}</Text>
-                        ) : null}
-                      </View>
-                    </TouchableOpacity>
-                  ))
-                ) : (
-                  <Text style={{ color: colors.textMuted }}>No sessions scheduled yet.</Text>
-                )}
-              </Card>
-            ))}
-          </View>
-        ) : null}
-
-        {resolvedOfferingId && !scheduleErrorMessage && !hasWeeks && (
-          <Card padded style={{ borderColor: colors.borderSubtle, borderWidth: 1 }}>
-            <Text style={{ color: colors.textMuted }}>
-              Weekly modules are not published for this offering yet. Check back once the curriculum is released.
-            </Text>
-          </Card>
-        )}
-
-        {windowStatus && (
-          <Card padded style={{ borderColor: colors.borderSubtle, borderWidth: 1 }}>
-            <Text style={{ color: colors.charcoal, fontWeight: '600', marginBottom: 4 }}>Attendance Window</Text>
-            <Text style={{ color: colors.textMuted }}>
-              {windowStatus.window_open ? 'Window is open' : 'Window is closed'}
-              {windowStatus.window_state ? ` (${windowStatus.window_state})` : ''}
-            </Text>
-            <Text style={{ color: colors.textMuted, marginTop: 4 }}>
-              Opens: {new Date(windowStatus.window_starts_at).toLocaleString()}
-            </Text>
-            <Text style={{ color: colors.textMuted }}>
-              Closes: {new Date(windowStatus.window_ends_at).toLocaleString()}
-            </Text>
-          </Card>
-        )}
+        <AttendanceWindowCard status={windowStatus} summary={windowStatusSummary} range={windowStatusRange} />
       </View>
 
-      <View style={{ gap: 8 }}>
-        <Text style={{ fontSize: 16, fontWeight: '600', color: colors.charcoal }}>Recent Recordings</Text>
-        <FlatList<CourseRecording>
-          refreshing={refreshing}
-          onRefresh={handleRefresh}
-          data={items}
-          keyExtractor={(item) => item.id}
-          scrollEnabled={false}
-          ListEmptyComponent={<Text style={{ color: colors.textMuted }}>No recordings yet.</Text>}
-          renderItem={({ item }) => (
-            <TouchableOpacity
-              onPress={() =>
-                router.push({ pathname: '/(main)/hub/recording', params: { id: item.id, courseId: resolvedCourseId ?? '' } })
-              }
-            >
-              <Card padded style={{ marginBottom: 12, borderColor: colors.borderSubtle, borderWidth: 1 }}>
-                <Text style={{ color: colors.charcoal, fontWeight: '600', marginBottom: 4 }}>{item.title}</Text>
-                <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                  {item.session_date ? new Date(item.session_date).toLocaleDateString() : 'No date'}
-                  {' • '}
-                  {typeof item.duration_sec === 'number' ? `${Math.round(item.duration_sec / 60)} min` : 'Length unknown'}
-                </Text>
-              </Card>
-            </TouchableOpacity>
-          )}
-        />
-      </View>
+      <ResourceList
+        resources={resources}
+        title="Course Resources"
+        emptyMessage={resolvedOfferingId ? 'Resources have not been published yet.' : 'Resources appear once the schedule is synced.'}
+        onResourcePress={handleResourcePress}
+      />
 
       <TouchableOpacity
         disabled={!resolvedOfferingId}
@@ -234,7 +180,7 @@ export default function CourseOverviewScreen() {
       >
         <Text style={{ fontSize: 16, fontWeight: '600', color: colors.charcoal, marginBottom: 4 }}>Attendance History</Text>
         <Text style={{ color: colors.textMuted }}>
-          Review session participation and manual adjustments once offering-aware attendance is fully enabled.
+            Review session participation and manual adjustments once the unified attendance flow is fully enabled.
         </Text>
       </TouchableOpacity>
     </ScrollView>

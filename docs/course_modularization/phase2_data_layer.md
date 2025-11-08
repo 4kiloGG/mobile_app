@@ -12,10 +12,14 @@
 - **Hook regression tests**: Added Jest suites for `useCourseOffering` and `useCourseSchedule` to validate React Query fetch, refresh, and error handling paths.
 - **First UI consumer**: Migrated the student course overview flow to the new hooks, surfacing weekly modules, attendance window state, and recordings from the typed data layer.
 - **Shared course context**: Added a lightweight `CourseProvider` so hub screens remember the active course/offering while navigating the modular experience.
+- **Context persistence**: Persist the last-offering selection in `CourseContext` via AsyncStorage with hydration guards so course navigation restores the prior state without query params.
+- **Derived offering data**: Exposed the active offering detail and refresh helper through `CourseContext`, updating hub screens to reuse the shared fetch instead of duplicating queries.
+- **Schedule-derived resources**: Aggregated session resources inside `CourseContext`, replaced the legacy recordings feed with a resource list, and introduced shared course components for offerings, attendance, and weekly modules.
+- **Resource detail screen**: Added a dedicated resource detail view powered by the shared context and resource detail endpoint, completing the student-facing resource flow.
 
 ## Next (Phase 2 Continuation)
-1. Finish migrating all course-facing screens (session detail, attendance history, admin flows) to the modular hooks and schemas.
-2. Expand `CourseContext` with derived schedule helpers and persistence so student screens can preselect offerings without query params.
+1. Layer additional derived helpers onto `CourseContext` (e.g., memoized lookup tables, formatted resource metadata) so downstream screens avoid duplicating logic.
+2. Finish migrating the remaining admin tooling and legacy course flows onto the modular hooks, ensuring they respect the persisted offering state and the new resource model.
 3. Plan the rollout strategy (feature flags or staged screens) to toggle the new modular course experience without disrupting production traffic.
 
 ## Open Questions / Dependencies

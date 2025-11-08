@@ -3,21 +3,22 @@ import { useEffect, useMemo } from 'react';
 import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
 
 import { useThemeTokens } from '@/contexts/ThemeContext';
-import { useCourseSchedule } from '@/hooks/useCourseSchedule';
 import { useCourseContext } from '@/contexts/CourseContext';
 
 export default function CourseSessionDetailScreen() {
   const { offeringId: offeringIdParam, sessionId } = useLocalSearchParams<{ offeringId?: string; sessionId?: string }>();
   const { colors } = useThemeTokens();
-  const { offeringId, setOffering } = useCourseContext();
+  const {
+    offeringId,
+    setOffering,
+    hydrated,
+    scheduleLoading,
+    scheduleError,
+    sessionMap,
+  } = useCourseContext();
 
   const resolvedOfferingId = useMemo(() => offeringIdParam ?? offeringId ?? null, [offeringId, offeringIdParam]);
-
-  const {
-    schedule,
-    loading,
-    error,
-  } = useCourseSchedule(resolvedOfferingId, { skipWindowCheck: true });
+  const awaitingHydration = !hydrated && !offeringIdParam;
 
   useEffect(() => {
     if (resolvedOfferingId && resolvedOfferingId !== offeringId) {
@@ -25,16 +26,7 @@ export default function CourseSessionDetailScreen() {
     }
   }, [offeringId, resolvedOfferingId, setOffering]);
 
-  if (!resolvedOfferingId || !sessionId) {
-    return (
-      <View style={{ flex: 1, padding: 16, gap: 12, backgroundColor: colors.bg }}>
-        <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Session Detail</Text>
-        <Text style={{ color: colors.textMuted }}>Launch this screen with both offering and session identifiers.</Text>
-      </View>
-    );
-  }
-
-  if (loading) {
+  if (awaitingHydration) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
         <ActivityIndicator />
@@ -42,19 +34,34 @@ export default function CourseSessionDetailScreen() {
     );
   }
 
-  if (error) {
+  if (!resolvedOfferingId || !sessionId) {
     return (
       <View style={{ flex: 1, padding: 16, gap: 12, backgroundColor: colors.bg }}>
         <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Session Detail</Text>
-        <Text style={{ color: colors.textMuted }}>{error.message}</Text>
+        <Text style={{ color: colors.textMuted }}>Launch this screen with both a schedule identifier and a session id.</Text>
       </View>
     );
   }
 
-  const weeks = schedule?.weeks ?? [];
-  const match = weeks
-    .flatMap(({ sessions }) => sessions)
-    .find(({ session }) => session.id === sessionId);
+  if (scheduleLoading) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
+        <ActivityIndicator />
+      </View>
+    );
+  }
+
+  if (scheduleError) {
+    return (
+      <View style={{ flex: 1, padding: 16, gap: 12, backgroundColor: colors.bg }}>
+        <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Session Detail</Text>
+        <Text style={{ color: colors.textMuted }}>{scheduleError.message}</Text>
+      </View>
+    );
+  }
+
+  const match = sessionId ? sessionMap[sessionId]?.entry : undefined;
+  const parentWeek = sessionId ? sessionMap[sessionId]?.week : undefined;
 
   if (!match) {
     return (
@@ -73,6 +80,12 @@ export default function CourseSessionDetailScreen() {
         <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>{session.session_title ?? chapter.title}</Text>
         {session.session_overview ? (
           <Text style={{ color: colors.textMuted, marginTop: 8 }}>{session.session_overview}</Text>
+        ) : null}
+        {parentWeek ? (
+          <Text style={{ color: colors.textMuted, marginTop: 8 }}>
+            Week {parentWeek.week_number}
+            {parentWeek.title ? ` – ${parentWeek.title}` : ''}
+          </Text>
         ) : null}
         <Text style={{ color: colors.textMuted, marginTop: 12 }}>
           Week segment: {session.sequence_in_week}

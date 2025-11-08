@@ -50,7 +50,8 @@ export function getQueryClient(): QueryClient {
 export const queryKeys = {
   courses: {
     myCourses: () => ['courses', 'my'] as const,
-    recordings: (courseId: string) => ['courses', 'recordings', courseId] as const,
+    resources: (courseId: string) => ['courses', 'resources', courseId] as const,
+    resource: (resourceId: string) => ['courses', 'resource', resourceId] as const,
     offering: (offeringId: string) => ['courses', 'offering', offeringId] as const,
     schedule: (offeringId: string) => ['courses', 'schedule', offeringId] as const,
     attendanceWindow: (offeringId: string) => ['courses', 'attendance-window', offeringId] as const,

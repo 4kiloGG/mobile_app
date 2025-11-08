@@ -7,11 +7,11 @@ import Card from '@/components/primitives/Card';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { createCourse, uploadCourseMedia, listEnrollments, enrollStudents, getCourseRecordings, createRecording } from '@/services/courses';
+import { createCourse, uploadCourseMedia, listEnrollments, enrollStudents, getCourseResources, createCourseResource } from '@/services/courses';
 import QRCodeGenerator from '@/components/QRCodeGenerator';
 import ManualAttendanceForm from '@/components/ManualAttendanceForm';
 
-// Revamped admin course manager: list courses -> add (+) opens modal (create + enroll). Recording creation moved to per-course manage screen.
+// Revamped admin course manager: list courses -> add (+) opens modal (create + enroll). Resource upload moved to per-course manage screen.
 export default function AdminCourseManagerScreen() {
   const { token, isAdmin } = useAuth();
   const { colors } = useThemeTokens();
@@ -37,17 +37,17 @@ export default function AdminCourseManagerScreen() {
   const [searchingStudents, setSearchingStudents] = useState(false);
   const [bulkYear, setBulkYear] = useState<string | null>(null);
   const [bulkLoading, setBulkLoading] = useState(false);
-  // Recordings state (merged from manage screen)
-  const [recordings, setRecordings] = useState<any[]>([]);
-  const [recordingsLoading, setRecordingsLoading] = useState(false);
-  const [showRecordings, setShowRecordings] = useState(false);
+  // Resource state (merged from manage screen)
+  const [resources, setResources] = useState<any[]>([]);
+  const [resourcesLoading, setResourcesLoading] = useState(false);
+  const [showResources, setShowResources] = useState(false);
   const [showEditCourse, setShowEditCourse] = useState(false);
   const [showEnrollments, setShowEnrollments] = useState(false);
-  const [recordTitle, setRecordTitle] = useState('');
+  const [resourceTitle, setResourceTitle] = useState('');
   const [sessionDate, setSessionDate] = useState('');
   const [audioUploading, setAudioUploading] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [creatingRec, setCreatingRec] = useState(false);
+  const [creatingResource, setCreatingResource] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   // QR Code state
   const [showQRGenerator, setShowQRGenerator] = useState(false);
@@ -152,14 +152,14 @@ export default function AdminCourseManagerScreen() {
     } finally { setBulkLoading(false); }
   }
 
-  // --- Recordings helpers ---
-  async function refreshRecordings() {
+  // --- Resource helpers ---
+  async function refreshResources() {
     if (!token || !courseId) return;
-    setRecordingsLoading(true);
+    setResourcesLoading(true);
     try {
-      const res: any = await getCourseRecordings(token, courseId);
-      setRecordings(res.items || []);
-    } finally { setRecordingsLoading(false); }
+      const res: any = await getCourseResources(token, courseId);
+      setResources(res.items || []);
+    } finally { setResourcesLoading(false); }
   }
 
   async function pickAudio() {
@@ -179,18 +179,24 @@ export default function AdminCourseManagerScreen() {
     if (date) setSessionDate(date.toISOString().slice(0,10));
   }
 
-  async function createRec() {
+  async function saveResource() {
     if (!token || !courseId || !audioUrl) return;
-    setCreatingRec(true);
+    setCreatingResource(true);
     try {
-      await createRecording(token, courseId, { title: recordTitle.trim() || 'Untitled', audio_url: audioUrl, session_date: sessionDate || undefined });
-      setRecordTitle(''); setSessionDate(''); setAudioUrl(null);
-      await refreshRecordings();
-    } finally { setCreatingRec(false); }
+      await createCourseResource(token, courseId, {
+        title: resourceTitle.trim() || 'Untitled',
+        resource_type: 'audio',
+        url: audioUrl,
+        session_date: sessionDate || undefined,
+        metadata: {},
+      });
+      setResourceTitle(''); setSessionDate(''); setAudioUrl(null);
+      await refreshResources();
+    } finally { setCreatingResource(false); }
   }
 
-  // When a course is selected, pre-load recordings
-  useEffect(() => { if (courseId && showCreate) { refreshRecordings(); } }, [courseId, showCreate]);
+  // When a course is selected, pre-load resources
+  useEffect(() => { if (courseId && showCreate) { refreshResources(); } }, [courseId, showCreate]);
 
   return (
     <View style={{ flex:1, backgroundColor: colors.bg }}>
@@ -223,7 +229,7 @@ export default function AdminCourseManagerScreen() {
         <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ padding:16 }}>
           <View style={{ flexDirection:'row', justifyContent:'space-between', alignItems:'center', marginBottom:12 }}>
             <Text style={{ fontSize:18, fontWeight:'600', color: colors.charcoal }}>{courseId ? 'Course Overview' : 'Create Course'}</Text>
-            <Pressable onPress={() => { setShowCreate(false); setCourseId(null); setTitle(''); setDescription(''); setCoverUrl(null); setEnrollments([]); setRecordings([]); }}><Text style={{ color: colors.primary, fontSize:16 }}>Close</Text></Pressable>
+            <Pressable onPress={() => { setShowCreate(false); setCourseId(null); setTitle(''); setDescription(''); setCoverUrl(null); setEnrollments([]); setResources([]); }}><Text style={{ color: colors.primary, fontSize:16 }}>Close</Text></Pressable>
           </View>
           {message && <Text style={{ color: colors.primary, marginBottom:8 }}>{message}</Text>}
           {!courseId && (
@@ -246,13 +252,13 @@ export default function AdminCourseManagerScreen() {
               <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
                 <Button title='Edit Course' variant='outline' onPress={() => setShowEditCourse(true)} />
                 <Button title='Manage Enrollments' variant='outline' onPress={() => { setShowEnrollments(true); refreshEnrollments(); }} />
-                <Button title='Recordings' variant='outline' onPress={() => { setShowRecordings(true); refreshRecordings(); }} />
+                <Button title='Resources' variant='outline' onPress={() => { setShowResources(true); refreshResources(); }} />
                 <Button title='Generate QR' variant='outline' onPress={() => setShowQRGenerator(true)} />
                 <Button title='Manual Attendance' variant='outline' onPress={() => setShowManualAttendance(true)} />
               </View>
               <View style={{ flexDirection:'row', gap:16, marginTop:14 }}>
                 <Text style={{ color: colors.textMuted, fontSize:12 }}>Enrollments: {enrollments.length}</Text>
-                <Text style={{ color: colors.textMuted, fontSize:12 }}>Recordings: {recordings.length}</Text>
+                <Text style={{ color: colors.textMuted, fontSize:12 }}>Resources: {resources.length}</Text>
               </View>
             </Card>
           )}
@@ -326,18 +332,18 @@ export default function AdminCourseManagerScreen() {
         </ScrollView>
       </Modal>
 
-      {/* Recordings Modal (list + add) */}
-      <Modal visible={showRecordings} animationType='slide' onShow={() => { refreshRecordings(); }}>
+  {/* Resources Modal (list + add) */}
+      <Modal visible={showResources} animationType='slide' onShow={() => { refreshResources(); }}>
         <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ padding:16 }}>
           <View style={{ flexDirection:'row', justifyContent:'space-between', alignItems:'center', marginBottom:12 }}>
-            <Text style={{ fontSize:18, fontWeight:'600', color: colors.charcoal }}>Recordings</Text>
-            <Pressable onPress={() => setShowRecordings(false)}><Text style={{ color: colors.primary, fontSize:16 }}>Close</Text></Pressable>
+            <Text style={{ fontSize:18, fontWeight:'600', color: colors.charcoal }}>Resources</Text>
+            <Pressable onPress={() => setShowResources(false)}><Text style={{ color: colors.primary, fontSize:16 }}>Close</Text></Pressable>
           </View>
           {!courseId && <Text style={{ color: colors.textMuted }}>Select a course first.</Text>}
           {courseId && (
             <>
               <Text style={{ fontWeight:'600', color: colors.charcoal, marginBottom:8 }}>Add New</Text>
-              <TextInput placeholder='Recording Title' value={recordTitle} onChangeText={setRecordTitle} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderWidth:1, padding:12, borderRadius:10, color: colors.charcoal, marginBottom:12 }} />
+              <TextInput placeholder='Resource title' value={resourceTitle} onChangeText={setResourceTitle} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderWidth:1, padding:12, borderRadius:10, color: colors.charcoal, marginBottom:12 }} />
               <View style={{ flexDirection:'row', alignItems:'center', gap:8, marginBottom:12 }}>
                 <TextInput placeholder='Session Date YYYY-MM-DD' value={sessionDate} onChangeText={setSessionDate} placeholderTextColor={colors.textMuted} style={{ flex:1, backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderWidth:1, padding:12, borderRadius:10, color: colors.charcoal }} />
                 <Button title='Pick' onPress={() => setShowDatePicker(true)} variant='outline' />
@@ -346,15 +352,15 @@ export default function AdminCourseManagerScreen() {
               {audioUrl && <Text style={{ color: colors.textMuted, fontSize:12, marginBottom:8 }}>Audio chosen ✓</Text>}
               <View style={{ flexDirection:'row', gap:12, marginBottom:16 }}>
                 <Button title={audioUploading ? 'Uploading…' : 'Pick Audio'} onPress={pickAudio} loading={audioUploading} variant='outline' />
-                <Button title={creatingRec ? 'Saving…' : 'Save'} onPress={async () => { await createRec(); }} disabled={!audioUrl || creatingRec} loading={creatingRec} />
+                <Button title={creatingResource ? 'Saving…' : 'Save'} onPress={async () => { await saveResource(); }} disabled={!audioUrl || creatingResource} loading={creatingResource} />
               </View>
               <Text style={{ fontWeight:'600', color: colors.charcoal, marginBottom:8 }}>Existing</Text>
-              {recordingsLoading && <Text style={{ color: colors.textMuted }}>Loading…</Text>}
-              {!recordingsLoading && recordings.length === 0 && <Text style={{ color: colors.textMuted }}>No recordings yet.</Text>}
-              {recordings.map(r => (
-                <Card key={r.id} padded style={{ marginBottom:12, borderColor: colors.borderSubtle, borderWidth:1 }}>
-                  <Text style={{ fontWeight:'600', color: colors.charcoal }}>{r.title}</Text>
-                  <Text style={{ color: colors.textMuted, fontSize:12 }}>{r.session_date || 'No Date'} • {new Date(r.created_at).toLocaleDateString()}</Text>
+              {resourcesLoading && <Text style={{ color: colors.textMuted }}>Loading…</Text>}
+              {!resourcesLoading && resources.length === 0 && <Text style={{ color: colors.textMuted }}>No resources yet.</Text>}
+              {resources.map(resource => (
+                <Card key={resource.id} padded style={{ marginBottom:12, borderColor: colors.borderSubtle, borderWidth:1 }}>
+                  <Text style={{ fontWeight:'600', color: colors.charcoal }}>{resource.title}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize:12 }}>{resource.session_date || 'No Date'} • {new Date(resource.created_at).toLocaleDateString()}</Text>
                 </Card>
               ))}
             </>

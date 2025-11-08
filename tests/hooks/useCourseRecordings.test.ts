@@ -2,10 +2,10 @@ import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import { useCourseRecordings } from '@/hooks/useCourseRecordings';
+import { useCourseResources } from '@/hooks/useCourseResources';
 import { useAuth } from '@/contexts/AuthContext';
-import { getCourseRecordings } from '@/services/courses';
-import type { CourseRecordingsList } from '@/services/courses';
+import { getCourseResources } from '@/services/courses';
+import type { CourseResourcesList } from '@/services/courses';
 
 type AuthContextShape = ReturnType<typeof useAuth>;
 
@@ -17,7 +17,7 @@ jest.mock('@/contexts/AuthContext');
 jest.mock('@/services/courses');
 
 const mockUseAuth = jest.mocked(useAuth);
-const mockGetCourseRecordings = jest.mocked(getCourseRecordings);
+const mockGetCourseResources = jest.mocked(getCourseResources);
 
 function createTestQueryClient(): QueryClient {
   return new QueryClient({
@@ -35,38 +35,40 @@ function buildWrapper(client: QueryClient): React.ComponentType<WrapperProps> {
   };
 }
 
-describe('useCourseRecordings', () => {
+describe('useCourseResources', () => {
   beforeEach(() => {
     mockUseAuth.mockReset();
-    mockGetCourseRecordings.mockReset();
+    mockGetCourseResources.mockReset();
     mockUseAuth.mockReturnValue({ token: 'token' } as AuthContextShape);
   });
 
-  it('fetches recordings when token and course id exist', async () => {
-    const response: CourseRecordingsList = {
+  it('fetches resources when token and course id exist', async () => {
+    const response: CourseResourcesList = {
       items: [
         {
-          id: 'rec-1',
+          id: 'res-1',
           course_id: 'course-1',
           title: 'Intro',
           session_date: new Date('2024-01-01T00:00:00Z'),
-          audio_url: 'https://example.com/audio.mp3',
+          resource_type: 'audio',
+          url: 'https://example.com/audio.mp3',
           cover_image_url: null,
           duration_sec: 600,
+          metadata: {},
           created_at: new Date('2024-01-01T00:00:00Z'),
         },
       ],
     };
-    mockGetCourseRecordings.mockResolvedValueOnce(response);
+    mockGetCourseResources.mockResolvedValueOnce(response);
 
     const queryClient = createTestQueryClient();
     const wrapper = buildWrapper(queryClient);
 
-    const { result } = renderHook(() => useCourseRecordings('course-1'), { wrapper });
+    const { result } = renderHook(() => useCourseResources('course-1'), { wrapper });
 
     await waitFor(() => expect(result.current.hasData).toBe(true));
 
-    expect(mockGetCourseRecordings).toHaveBeenCalledWith('token', 'course-1');
+    expect(mockGetCourseResources).toHaveBeenCalledWith('token', 'course-1');
     expect(result.current.items).toEqual(response.items);
     expect(result.current.loading).toBe(false);
     expect(result.current.error).toBeNull();
@@ -80,50 +82,54 @@ describe('useCourseRecordings', () => {
     const queryClient = createTestQueryClient();
     const wrapper = buildWrapper(queryClient);
 
-    const { result } = renderHook(() => useCourseRecordings('course-1'), { wrapper });
+    const { result } = renderHook(() => useCourseResources('course-1'), { wrapper });
 
     expect(result.current.items).toEqual([]);
     expect(result.current.hasData).toBe(false);
-    expect(mockGetCourseRecordings).not.toHaveBeenCalled();
+    expect(mockGetCourseResources).not.toHaveBeenCalled();
 
     queryClient.clear();
   });
 
   it('refresh refetches the query', async () => {
-    const initial: CourseRecordingsList = {
+    const initial: CourseResourcesList = {
       items: [
         {
-          id: 'rec-1',
+          id: 'res-1',
           course_id: 'course-1',
           title: 'Intro',
           session_date: new Date('2024-01-01T00:00:00Z'),
-          audio_url: 'https://example.com/audio.mp3',
+          resource_type: 'audio',
+          url: 'https://example.com/audio.mp3',
           cover_image_url: null,
           duration_sec: 600,
+          metadata: {},
           created_at: new Date('2024-01-01T00:00:00Z'),
         },
       ],
     };
-    const updated: CourseRecordingsList = {
+    const updated: CourseResourcesList = {
       items: [
         {
-          id: 'rec-1',
+          id: 'res-1',
           course_id: 'course-1',
           title: 'Intro Updated',
           session_date: new Date('2024-01-01T00:00:00Z'),
-          audio_url: 'https://example.com/audio.mp3',
+          resource_type: 'audio',
+          url: 'https://example.com/audio.mp3',
           cover_image_url: null,
           duration_sec: 650,
+          metadata: {},
           created_at: new Date('2024-01-01T00:00:00Z'),
         },
       ],
     };
-    mockGetCourseRecordings.mockResolvedValueOnce(initial).mockResolvedValueOnce(updated);
+    mockGetCourseResources.mockResolvedValueOnce(initial).mockResolvedValueOnce(updated);
 
     const queryClient = createTestQueryClient();
     const wrapper = buildWrapper(queryClient);
 
-    const { result } = renderHook(() => useCourseRecordings('course-1'), { wrapper });
+    const { result } = renderHook(() => useCourseResources('course-1'), { wrapper });
 
     await waitFor(() => expect(result.current.hasData).toBe(true));
 
@@ -131,19 +137,19 @@ describe('useCourseRecordings', () => {
       await result.current.refresh();
     });
 
-    await waitFor(() => expect(mockGetCourseRecordings).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mockGetCourseResources).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(result.current.items).toEqual(updated.items));
 
     queryClient.clear();
   });
 
   it('surfaces errors from the query', async () => {
-    mockGetCourseRecordings.mockRejectedValueOnce(new Error('load failed'));
+    mockGetCourseResources.mockRejectedValueOnce(new Error('load failed'));
 
     const queryClient = createTestQueryClient();
     const wrapper = buildWrapper(queryClient);
 
-    const { result } = renderHook(() => useCourseRecordings('course-1'), { wrapper });
+    const { result } = renderHook(() => useCourseResources('course-1'), { wrapper });
 
     await waitFor(() => expect(result.current.error).not.toBeNull());
 

@@ -61,7 +61,7 @@ export default function AdminDashboard() {
         <Pressable onPress={() => router.push('/courses/admin-course-manager')}>
           <Card>
             <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Course Manager</Typography>
-            <Typography variant="bodySmMuted">Create courses, enroll students, upload & batch recordings.</Typography>
+            <Typography variant="bodySmMuted">Create courses, enroll students, upload & batch resources.</Typography>
           </Card>
         </Pressable>
         {/* Future: Assign New Student */}

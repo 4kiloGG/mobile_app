@@ -2,16 +2,16 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
-import { getRecording } from '@/services/courses';
+import { getResource } from '@/services/courses';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 
 import { playAudio, pauseAudio, resumeAudio, getCurrentSound, stopAudio, getCurrentAudioUrl } from '@/utils/AudioManager';
 import { getAudioState } from '@/utils/AudioCache';
 import Button from '@/components/primitives/Button';
 import { Slider } from '@miblanchard/react-native-slider';
-import RecordingCommentsSection from '@/components/composite/recording/RecordingCommentsSection';
+import ResourceCommentsSection from '@/components/composite/resource/ResourceCommentsSection';
 
-export default function RecordingPlayerScreen() {
+export default function ResourcePlayerScreen() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [position, setPosition] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
@@ -40,7 +40,7 @@ export default function RecordingPlayerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useAuth();
   const { colors } = useThemeTokens();
-  const [recording, setRecording] = useState<any>(null);
+  const [resource, setResource] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,13 +50,13 @@ export default function RecordingPlayerScreen() {
       if (!id || !token) return;
       try {
         setLoading(true);
-        const rec = await getRecording(token, id as string);
+        const res = await getResource(token, id as string);
         if (!mounted) return;
-        setRecording(rec.recording);
+        setResource(res.resource);
 
         // 1. Read cached state first and set UI instantly
-        if (rec.recording?.audio_url) {
-          const cached = await getAudioState(rec.recording.audio_url);
+        if (res.resource?.url) {
+          const cached = await getAudioState(res.resource.url);
           if (cached) {
             setPosition(cached.position);
             setPlaybackRate(cached.speed);
@@ -71,7 +71,7 @@ export default function RecordingPlayerScreen() {
         // 2. Sync with AudioManager after initial render
         const sound = getCurrentSound();
         const currentAudioUrl = getCurrentAudioUrl ? getCurrentAudioUrl() : null;
-        if (sound && rec.recording?.audio_url && currentAudioUrl === rec.recording.audio_url) {
+        if (sound && res.resource?.url && currentAudioUrl === res.resource.url) {
           const status = await sound.getStatusAsync();
           if ('isLoaded' in status && status.isLoaded) {
             setPosition(status.positionMillis);
@@ -81,7 +81,7 @@ export default function RecordingPlayerScreen() {
           }
         }
       } catch (e: any) {
-        if (mounted) setError(e?.message || 'Failed to load recording');
+        if (mounted) setError(e?.message || 'Failed to load resource');
       } finally {
         if (mounted) setLoading(false);
       }
@@ -91,7 +91,7 @@ export default function RecordingPlayerScreen() {
   }, [id, token]);
 
   async function playOrResume() {
-    if (!recording?.audio_url) return;
+    if (!resource?.url) return;
     const sound = getCurrentSound();
     if (sound) {
       const status = await sound.getStatusAsync();
@@ -99,7 +99,7 @@ export default function RecordingPlayerScreen() {
         await resumeAudio();
       }
     } else {
-      await playAudio(recording.audio_url, onPlaybackUpdate, playbackRate);
+      await playAudio(resource.url, onPlaybackUpdate, playbackRate);
     }
   }
 
@@ -124,7 +124,7 @@ export default function RecordingPlayerScreen() {
         }
       }
     } else {
-      await playAudio(recording.audio_url, onPlaybackUpdate, playbackRate);
+      await playAudio(resource.url, onPlaybackUpdate, playbackRate);
       setIsPlaying(true); // update button immediately
     }
   }
@@ -170,10 +170,10 @@ export default function RecordingPlayerScreen() {
 
   return (
     <View style={{ flex:1, backgroundColor: colors.bg, padding:16 }}>
-      <Text style={{ fontSize:20, fontWeight:'600', color: colors.charcoal, marginBottom:12 }}>Recording Player</Text>
-      {recording && recording.audio_url ? (
+      <Text style={{ fontSize:20, fontWeight:'600', color: colors.charcoal, marginBottom:12 }}>Resource Player</Text>
+      {resource && resource.url ? (
         <View style={{ marginVertical:16 }}>
-          <Text style={{ color: colors.charcoal, fontWeight:'600', marginBottom:8 }}>{recording.title}</Text>
+          <Text style={{ color: colors.charcoal, fontWeight:'600', marginBottom:8 }}>{resource.title}</Text>
           <View style={{ backgroundColor: colors.surface, padding:12, borderRadius:12 }}>
             <Slider
               value={position}
@@ -204,11 +204,11 @@ export default function RecordingPlayerScreen() {
           </View>
         </View>
       ) : (
-        <Text style={{ color: colors.textMuted }}>No audio available for this recording.</Text>
+        <Text style={{ color: colors.textMuted }}>No audio available for this resource.</Text>
       )}
-      {/* Collapsible, scrollable comment section for recording */}
+    {/* Collapsible, scrollable comment section for resource */}
       <View style={{ marginTop: 32, flex: 1 }}>
-        <RecordingCommentsSection recordingId={id} />
+        <ResourceCommentsSection resourceId={id} />
       </View>
     </View>
   );

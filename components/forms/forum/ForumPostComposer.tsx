@@ -45,7 +45,7 @@ export const ForumPostComposer: React.FC<Props> = ({ onCreated, category: propCa
       <TextInput value={title} onChangeText={setTitle} placeholder="Title" className="mb-3 border border-gray-300 rounded-md px-3 py-2" />
       <MarkdownEditor value={body} onChange={setBody} placeholder="Details (markdown supported)" />
       {!propCategory && (
-        <TextInput value={category} onChangeText={setCategory} placeholder="Category (general/spiritual/academic/help/course/recording)" className="mb-3 border border-gray-300 rounded-md px-3 py-2" />
+  <TextInput value={category} onChangeText={setCategory} placeholder="Category (general/spiritual/academic/help/course/resource)" className="mb-3 border border-gray-300 rounded-md px-3 py-2" />
       )}
       {error && <Typography variant="bodySmMuted" className="text-red-500 mb-2">{error}</Typography>}
       <View className="flex-row items-center">
