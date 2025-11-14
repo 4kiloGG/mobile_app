@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiRequest } from './api/client';
+import { apiGet, apiPost, apiRequest, apiDelete } from './api/client';
 
 export type ResourceType = 'academic' | 'spiritual_book' | 'song';
 
@@ -43,6 +43,10 @@ export function createResource(body: ResourceBase & { academic_meta?: any }, tok
 
 export function updateResource(id: string, body: Partial<ResourceBase>, token?: string) {
   return apiRequest<any>(`/resources/${id}`, { method: 'PUT', body: JSON.stringify(body), token });
+}
+
+export function deleteResource(id: string, token?: string) {
+  return apiDelete<void>(`/resources/${id}`, token);
 }
 
 export async function uploadResourceAsset(resourceId: string, kind: 'pdf'|'doc'|'image', file: { uri: string; name?: string; type?: string }, token?: string) {

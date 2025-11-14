@@ -51,10 +51,10 @@ export default function SpiritualNewScreen() {
     <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal:20, paddingTop:56, paddingBottom:72 }}>
       <Typography variant="headingLg" className="mb-6 font-inter-semibold">New Spiritual Book</Typography>
       <View style={{ gap: 12 }}>
-        <TextInput placeholder="Title" value={title} onChangeText={setTitle} style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111' }} />
-        <TextInput placeholder="Author" value={author} onChangeText={setAuthor} style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111' }} />
-        <TextInput placeholder="Year" value={year} onChangeText={setYear} keyboardType="numeric" style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111' }} />
-        <TextInput placeholder="Description" value={description} onChangeText={setDescription} multiline style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, minHeight:100, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111' }} />
+  <TextInput placeholder="Title" placeholderTextColor={colors.textPlaceholder} value={title} onChangeText={setTitle} style={{ borderWidth:1, borderColor: colors.borderSubtle || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.charcoal || '#111' }} />
+  <TextInput placeholder="Author" placeholderTextColor={colors.textPlaceholder} value={author} onChangeText={setAuthor} style={{ borderWidth:1, borderColor: colors.borderSubtle || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.charcoal || '#111' }} />
+  <TextInput placeholder="Year" placeholderTextColor={colors.textPlaceholder} value={year} onChangeText={setYear} keyboardType="numeric" style={{ borderWidth:1, borderColor: colors.borderSubtle || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.charcoal || '#111' }} />
+  <TextInput placeholder="Description" placeholderTextColor={colors.textPlaceholder} value={description} onChangeText={setDescription} multiline style={{ borderWidth:1, borderColor: colors.borderSubtle || '#E5E7EB', borderRadius:8, padding:12, minHeight:100, backgroundColor: colors.surface || '#fff', color: colors.charcoal || '#111' }} />
         {isAdmin ? (
           <>
             <Pressable onPress={pickFiles} style={{ paddingVertical:12, alignItems:'center', borderRadius:8, borderWidth:1, borderColor: colors.forest || '#E5E7EB', backgroundColor: colors.surface || '#fff' }}>

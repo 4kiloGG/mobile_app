@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, View, TextInput, Pressable, Alert, ActivityIndicator } from 'react-native';
+import { ScrollView, View, TextInput, Pressable, Alert, ActivityIndicator, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Typography } from '@/components/primitives/Typography';
-import { getResource, updateResource, uploadResourceAsset } from '@/services/resources';
+import { getResource, updateResource, uploadResourceAsset, deleteResource } from '@/services/resources';
+import { emit } from '@/utils/events';
 import * as DocumentPicker from 'expo-document-picker';
 
 export default function SpiritualEditScreen() {
@@ -17,6 +18,8 @@ export default function SpiritualEditScreen() {
   const [year, setYear] = useState('');
   const [description, setDescription] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -32,14 +35,17 @@ export default function SpiritualEditScreen() {
     if (!isAdmin || !id) return;
     if (!title.trim()) { Alert.alert('Validation', 'Title is required'); return; }
     try {
+      setSaving(true);
       await updateResource(String(id), {
         title: title.trim(),
         author: author || undefined,
         year: year ? Number(year) : undefined,
         description: description || undefined
       }, token || undefined);
+  emit('resource.changed');
       router.back();
     } catch (e: any) { Alert.alert('Error', e?.message || 'Failed to update'); }
+    finally { setSaving(false); }
   };
 
   const pickAndUpload = async () => {
@@ -53,10 +59,45 @@ export default function SpiritualEditScreen() {
       setUploading(true);
       await uploadResourceAsset(String(id), kind, { uri: file.uri, name: file.name, type: file.mimeType }, token || undefined);
       Alert.alert('Uploaded', 'File uploaded successfully.');
+    emit('resource.changed');
     } catch (e: any) {
       Alert.alert('Upload failed', e?.message || 'Failed to upload');
     } finally {
       setUploading(false);
+    }
+  };
+
+  const onDelete = async () => {
+    if (!isAdmin || !id) return;
+    if (Platform.OS === 'web') {
+      const ok = (window as any).confirm?.('Delete this resource?');
+      if (!ok) return;
+      try {
+        setDeleting(true);
+  await deleteResource(String(id), token || undefined);
+  emit('resource.changed');
+  router.replace('/(main)/more/resources/spiritual' as any);
+      } catch (e: any) {
+        Alert.alert('Error', e?.message || 'Failed to delete');
+      } finally {
+        setDeleting(false);
+      }
+    } else {
+      Alert.alert('Delete Resource', 'Are you sure you want to delete this resource?', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: async () => {
+            try {
+              setDeleting(true);
+              await deleteResource(String(id), token || undefined);
+              emit('resource.changed');
+              router.replace('/(main)/more/resources/spiritual' as any);
+            } catch (e: any) {
+              Alert.alert('Error', e?.message || 'Failed to delete');
+            } finally {
+              setDeleting(false);
+            }
+          } }
+      ]);
     }
   };
 
@@ -68,12 +109,17 @@ export default function SpiritualEditScreen() {
         <TextInput placeholder="Author" value={author} onChangeText={setAuthor} style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111' }} />
         <TextInput placeholder="Year" value={year} onChangeText={setYear} keyboardType="numeric" style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111' }} />
         <TextInput placeholder="Description" value={description} onChangeText={setDescription} multiline style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, minHeight:100, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111' }} />
-        <Pressable onPress={onSave} style={{ paddingVertical:12, alignItems:'center', backgroundColor: '#2563eb', borderRadius:8 }}>
-          <Typography className="text-white">Save</Typography>
+        <Pressable disabled={saving} onPress={onSave} style={{ paddingVertical:12, alignItems:'center', backgroundColor: saving ? '#1e3a8a' : '#2563eb', borderRadius:8, opacity: saving ? 0.7 : 1 }}>
+          {saving ? <ActivityIndicator color="#fff" /> : <Typography className="text-white">Save</Typography>}
         </Pressable>
         {isAdmin ? (
           <Pressable onPress={pickAndUpload} style={{ paddingVertical:12, alignItems:'center', backgroundColor: colors.surface || '#fff', borderRadius:8, borderWidth:1, borderColor: colors.forest || '#E5E7EB' }}>
             {uploading ? <ActivityIndicator color={colors.forest || '#111'} /> : <Typography>Upload file</Typography>}
+          </Pressable>
+        ) : null}
+        {isAdmin ? (
+          <Pressable disabled={deleting} onPress={onDelete} style={{ paddingVertical:12, alignItems:'center', backgroundColor: '#dc2626', borderRadius:8, opacity: deleting ? 0.7 : 1 }}>
+            {deleting ? <ActivityIndicator color="#fff" /> : <Typography className="text-white">Delete</Typography>}
           </Pressable>
         ) : null}
       </View>

@@ -7,6 +7,7 @@ import { Typography } from '@/components/primitives/Typography';
 import Card from '@/components/primitives/Card';
 import { listResources } from '@/services/resources';
 import Skeleton from '@/components/primitives/Skeleton';
+import { on } from '@/utils/events';
 
 export default function SpiritualResourcesScreen() {
   const { colors } = useThemeTokens();
@@ -38,6 +39,11 @@ export default function SpiritualResourcesScreen() {
   useEffect(() => { load({ reset: true }); }, [token]);
 
   useEffect(() => {
+    const off = on('resource.changed', () => load({ reset: true }));
+    return off;
+  }, [load]);
+
+  useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => { load({ reset: true }); }, 350);
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
@@ -51,7 +57,7 @@ export default function SpiritualResourcesScreen() {
       <View className="flex-row items-center justify-between mb-6">
         <Typography variant="headingLg" className="font-inter-semibold">Religious Files</Typography>
         {isAdmin && (
-          <Pressable onPress={() => router.push('./new')}>
+          <Pressable onPress={() => router.push({ pathname: '/(main)/more/resources/spiritual/new' } as any)}>
             <Typography className="text-blue-500">Add</Typography>
           </Pressable>
         )}
