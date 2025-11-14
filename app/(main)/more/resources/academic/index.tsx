@@ -7,6 +7,7 @@ import { Typography } from '@/components/primitives/Typography';
 import Card from '@/components/primitives/Card';
 import { listResources } from '@/services/resources';
 import Skeleton from '@/components/primitives/Skeleton';
+import { on } from '@/utils/events';
 
 export default function AcademicResourcesScreen() {
   const { colors } = useThemeTokens();
@@ -37,6 +38,12 @@ export default function AcademicResourcesScreen() {
 
   useEffect(() => { load({ reset: true }); }, [token]);
 
+  // Auto-refresh on global resource changes
+  useEffect(() => {
+    const off = on('resource.changed', () => load({ reset: true }));
+    return off;
+  }, [load]);
+
   // Debounce search
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -52,7 +59,7 @@ export default function AcademicResourcesScreen() {
       <View className="flex-row items-center justify-between mb-6">
         <Typography variant="headingLg" className="font-inter-semibold">Academic Files</Typography>
         {isAdmin && (
-          <Pressable onPress={() => router.push('./new')}>
+          <Pressable onPress={() => router.push({ pathname: '/(main)/more/resources/academic/new' } as any)}>
             <Typography className="text-blue-500">Add</Typography>
           </Pressable>
         )}

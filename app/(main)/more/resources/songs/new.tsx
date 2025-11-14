@@ -30,9 +30,9 @@ export default function SongsNewScreen() {
     <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal:20, paddingTop:56, paddingBottom:72 }}>
       <Typography variant="headingLg" className="mb-6 font-inter-semibold">New Orthodox Chant</Typography>
       <View style={{ gap: 12 }}>
-        <TextInput placeholder="Title" value={title} onChangeText={setTitle} style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111' }} />
-        <TextInput placeholder="Media URL (YouTube, etc.)" value={mediaUrl} onChangeText={setMediaUrl} autoCapitalize='none' autoCorrect={false} style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111' }} />
-        <TextInput placeholder="Lyrics" value={lyrics} onChangeText={setLyrics} multiline style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, minHeight:140, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111' }} />
+  <TextInput placeholder="Title" placeholderTextColor={colors.textPlaceholder} value={title} onChangeText={setTitle} style={{ borderWidth:1, borderColor: colors.borderSubtle || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.charcoal || '#111' }} />
+  <TextInput placeholder="Media URL (YouTube, etc.)" placeholderTextColor={colors.textPlaceholder} value={mediaUrl} onChangeText={setMediaUrl} autoCapitalize='none' autoCorrect={false} style={{ borderWidth:1, borderColor: colors.borderSubtle || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.charcoal || '#111' }} />
+  <TextInput placeholder="Lyrics" placeholderTextColor={colors.textPlaceholder} value={lyrics} onChangeText={setLyrics} multiline style={{ borderWidth:1, borderColor: colors.borderSubtle || '#E5E7EB', borderRadius:8, padding:12, minHeight:140, backgroundColor: colors.surface || '#fff', color: colors.charcoal || '#111' }} />
         <Pressable onPress={onSave} style={{ paddingVertical:12, alignItems:'center', backgroundColor: '#2563eb', borderRadius:8 }}>
           <Typography className="text-white">Save</Typography>
         </Pressable>

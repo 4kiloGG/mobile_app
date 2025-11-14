@@ -26,17 +26,7 @@ export default function ResourcesScreen() {
           </View>
         </Pressable>
       </Card>
-      {isAdmin && (
-        <View className="mb-4 items-end">
-          <Pressable
-            onPress={() => router.push('/(main)/more/resources/academic/new')}
-            accessibilityRole="button"
-            style={{ paddingVertical:8, paddingHorizontal:12, backgroundColor:'#2563eb', borderRadius:9999 }}
-          >
-            <Typography className="text-white">Add academic resource</Typography>
-          </Pressable>
-        </View>
-      )}
+      {/* Removed outer Add academic resource button; use inner Add within category */}
 
       <Card className="mb-2" padded>
         <Pressable onPress={() => router.push({pathname: '/(main)/more/resources/spiritual' } as any)} android_ripple={{ color: colors.forest ?? '#00000010' }}>
@@ -49,17 +39,7 @@ export default function ResourcesScreen() {
           </View>
         </Pressable>
       </Card>
-      {isAdmin && (
-        <View className="mb-4 items-end">
-          <Pressable
-            onPress={() => router.push('/(main)/more/resources/spiritual/new')}
-            accessibilityRole="button"
-            style={{ paddingVertical:8, paddingHorizontal:12, backgroundColor:'#2563eb', borderRadius:9999 }}
-          >
-            <Typography className="text-white">Add religious file</Typography>
-          </Pressable>
-        </View>
-      )}
+      {/* Removed outer Add religious file button; use inner Add within category */}
 
       <Card className="mb-2" padded>
         <Pressable onPress={() => router.push({pathname: '/(main)/more/resources/songs' } as any)} android_ripple={{ color: colors.forest ?? '#00000010' }}>
@@ -72,17 +52,7 @@ export default function ResourcesScreen() {
           </View>
         </Pressable>
       </Card>
-      {isAdmin && (
-        <View className="items-end">
-          <Pressable
-            onPress={() => router.push('/(main)/more/resources/songs/new')}
-            accessibilityRole="button"
-            style={{ paddingVertical:8, paddingHorizontal:12, backgroundColor:'#2563eb', borderRadius:9999 }}
-          >
-            <Typography className="text-white">Add chant</Typography>
-          </Pressable>
-        </View>
-      )}
+      {/* Removed outer Add chant button; use inner Add within category */}
     </ScrollView>
   );
 }

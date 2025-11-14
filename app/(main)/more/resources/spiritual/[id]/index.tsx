@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Typography } from '@/components/primitives/Typography';
 import { getResource, getSignedDownloadUrl } from '@/services/resources';
+import { on } from '@/utils/events';
 import * as WebBrowser from 'expo-web-browser';
 
 export default function SpiritualDetailIndex() {
@@ -14,12 +15,19 @@ export default function SpiritualDetailIndex() {
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
+  const fetchDetail = () => {
     if (!id) return;
     setLoading(true);
     getResource(String(id), token || undefined)
       .then(setData)
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => { fetchDetail(); }, [id, token]);
+
+  useEffect(() => {
+    const off = on('resource.changed', () => fetchDetail());
+    return off;
   }, [id, token]);
 
   const openAsset = async (asset: any) => {

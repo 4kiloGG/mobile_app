@@ -73,6 +73,10 @@ export async function apiRequest<T = any>(path: string, options: RequestInit & {
   if (token) h['Authorization'] = `Bearer ${token}`;
 
   const res = await fetch(buildUrl(path), { ...rest, headers: h });
+  // Short-circuit 204 No Content success
+  if (res.status === 204) {
+    return undefined as T;
+  }
   const data = await parseJSON(res);
   if (!res.ok) {
     if (res.status === 401) {
