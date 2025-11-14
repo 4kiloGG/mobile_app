@@ -167,6 +167,12 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
 
           const onPress = () => {
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+            // Special behavior for More tab: always go to the root of More
+            if (route.name === 'more') {
+              // Use file-based path to guarantee the root screen of More
+              router.navigate('/(main)/more' as any);
+              return;
+            }
             if (!isFocused && !event.defaultPrevented) {
               navigation.navigate(route.name);
             }

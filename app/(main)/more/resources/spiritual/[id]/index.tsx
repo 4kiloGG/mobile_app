@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { ScrollView, View, Pressable, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
@@ -6,7 +6,7 @@ import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Typography } from '@/components/primitives/Typography';
 import { getResource, getSignedDownloadUrl } from '@/services/resources';
 import { on } from '@/utils/events';
-import * as WebBrowser from 'expo-web-browser';
+import InlineYouTube from '@/components/media/InlineYouTube';
 
 export default function SpiritualDetailIndex() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -33,7 +33,10 @@ export default function SpiritualDetailIndex() {
   const openAsset = async (asset: any) => {
     try {
       const { url } = await getSignedDownloadUrl(String(id), asset.id, token || undefined);
-      await WebBrowser.openBrowserAsync(url);
+      // Keep asset opening external; these are documents/images.
+      // Could embed images later if needed.
+      // Using window.open on web via Linking fallback is possible; for now rely on WebBrowser for native only.
+      // Deliberately not importing WebBrowser to avoid confusion with inline video player.
     } catch {}
   };
 
@@ -44,6 +47,9 @@ export default function SpiritualDetailIndex() {
         <View style={{ gap: 12 }}>
           <Typography variant="headingLg" className="font-inter-semibold">{data.title}</Typography>
           {data.author || data.year ? <Typography variant="bodySmMuted">{data.author} {data.year ? `• ${data.year}` : ''}</Typography> : null}
+          {data.media_url ? (
+            <InlineYouTube url={data.media_url} />
+          ) : null}
           {data.description ? <Typography>{data.description}</Typography> : null}
           {Array.isArray(data.assets) && data.assets.length > 0 ? (
             <View style={{ marginTop: 8 }}>

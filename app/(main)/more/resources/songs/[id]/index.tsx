@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { ScrollView, View, Pressable, ActivityIndicator } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ScrollView, View, Pressable, ActivityIndicator, Platform } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
@@ -7,6 +7,7 @@ import { Typography } from '@/components/primitives/Typography';
 import { getResource, getSignedDownloadUrl } from '@/services/resources';
 import { on } from '@/utils/events';
 import * as WebBrowser from 'expo-web-browser';
+import InlineYouTube from '@/components/media/InlineYouTube';
 
 export default function SongDetailIndex() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -41,15 +42,48 @@ export default function SongDetailIndex() {
     } catch {}
   };
 
+  const getYouTubeId = (url?: string | null): string | null => {
+    if (!url) return null;
+    try {
+      const u = new URL(url);
+      const host = u.hostname.replace(/^www\./, '');
+      if (host === 'youtu.be') {
+        const seg = u.pathname.split('/').filter(Boolean);
+        return seg[0] || null;
+      }
+      if (host.endsWith('youtube.com') || host.endsWith('youtube-nocookie.com')) {
+        if (u.pathname.startsWith('/watch')) {
+          return u.searchParams.get('v');
+        }
+        const seg = u.pathname.split('/').filter(Boolean);
+        // e.g. /shorts/{id} or /embed/{id}
+        if (seg.length >= 2 && (seg[0] === 'shorts' || seg[0] === 'embed' || seg[0] === 'live')) {
+          return seg[1];
+        }
+      }
+    } catch {}
+    return null;
+  };
+
+  const youTubeId = useMemo(() => getYouTubeId(data?.media_url), [data?.media_url]);
+  const youTubeEmbedUrl = youTubeId ? `https://www.youtube.com/watch?v=${youTubeId}` : null;
+
   return (
     <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal:20, paddingTop:56, paddingBottom:72 }}>
       {loading ? <ActivityIndicator color={colors.forest || '#111'} /> : null}
       {data ? (
         <View style={{ gap: 12 }}>
           <Typography variant="headingLg" className="font-inter-semibold">{data.title}</Typography>
-          {data.media_url ? (
+          {youTubeId ? (
+            <InlineYouTube url={data.media_url} />
+          ) : data.media_url ? (
             <Pressable onPress={() => openLink(data.media_url)} style={{ paddingVertical:12, alignItems:'center', backgroundColor: '#2563eb', borderRadius:8 }}>
               <Typography className="text-white">Open link</Typography>
+            </Pressable>
+          ) : null}
+          {youTubeId && data.media_url ? (
+            <Pressable onPress={() => openLink(data.media_url)} style={{ paddingVertical:10, alignItems:'center', backgroundColor: colors.surface || '#fff', borderRadius:8, borderWidth:1, borderColor: colors.forest || '#E5E7EB' }}>
+              <Typography className="text-blue-600">Open in YouTube ↗</Typography>
             </Pressable>
           ) : null}
           {data.lyrics_text ? (
