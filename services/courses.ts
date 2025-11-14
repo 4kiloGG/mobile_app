@@ -1,5 +1,5 @@
 import { fetchMyCourses, fetchCourseResources, createCourseResource as requestCreateCourseResource, fetchResource, fetchResourceComments, postResourceComment, fetchAdminCourses, fetchCourseDetail } from './courses/listings';
-import { fetchOfferingSchedule, fetchCurrentSessionWindow, fetchOffering, createOffering, updateOffering } from './courses/offerings';
+import { fetchOfferingSchedule, fetchCurrentSessionWindow, fetchOffering, createOffering, updateOffering, fetchCourseOfferings } from './courses/offerings';
 import {
   invalidateOfferingBundle,
   invalidateOfferingDetail,
@@ -131,6 +131,10 @@ export async function getOfferingSchedule(offeringId: string, token: string): Pr
 
 export async function getCurrentSessionWindow(offeringId: string, token: string): Promise<AttendanceWindowStatus> {
   return fetchCurrentSessionWindow(offeringId, token);
+}
+
+export async function getCourseOfferings(courseId: string, token: string): Promise<CourseOfferingDetail[]> {
+  return fetchCourseOfferings(courseId, token);
 }
 
 export async function createCourseOffering(

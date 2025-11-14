@@ -1,15 +1,18 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo, useEffect } from 'react';
+import { useCallback, useMemo, useEffect, useRef } from 'react';
 import { View, Text, ActivityIndicator, TouchableOpacity, ScrollView } from 'react-native';
 
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useCourseContext } from '@/contexts/CourseContext';
 import type { CourseResourceItem } from '@/contexts/CourseContext';
+import Card from '@/components/primitives/Card';
 import OfferingSummaryCard from './components/OfferingSummaryCard';
 import AttendanceWindowCard from './components/AttendanceWindowCard';
 import ResourceList from './components/ResourceList';
 import { WeekBrowser } from './components/WeekBrowser';
 import type { WeekBrowserResourceSelection } from './components/WeekBrowser';
+import { useAuth } from '@/contexts/AuthContext';
+import { getCourseOfferings } from '@/services/courses';
 
 export default function CourseOverviewScreen() {
   const {
@@ -19,6 +22,7 @@ export default function CourseOverviewScreen() {
   } = useLocalSearchParams<{ courseId?: string; title?: string; offeringId?: string }>();
   const { colors } = useThemeTokens();
   const router = useRouter();
+  const { token } = useAuth();
   const {
     courseId: activeCourseId,
     offeringId: activeOfferingId,
@@ -58,6 +62,26 @@ export default function CourseOverviewScreen() {
   const handleRefreshSchedule = useCallback(() => {
     void refreshSchedule();
   }, [refreshSchedule]);
+
+  // Auto-select offering if there is exactly one for the course and none is selected
+  const triedAutoSelectRef = useRef(false);
+  useEffect(() => {
+    const attemptAutoSelect = async () => {
+      if (triedAutoSelectRef.current) return;
+      if (!token || !resolvedCourseId || resolvedOfferingId) return;
+      triedAutoSelectRef.current = true;
+      try {
+        const list = await getCourseOfferings(resolvedCourseId, token);
+        if (Array.isArray(list) && list.length === 1) {
+          setOffering(list[0].id);
+        }
+      } catch (e) {
+        // soft-fail: keep UI as-is
+        console.warn('[CourseOverview] auto-select offering failed:', (e as any)?.message ?? e);
+      }
+    };
+    void attemptAutoSelect();
+  }, [resolvedCourseId, resolvedOfferingId, setOffering, token]);
 
   const handleSessionPress = useCallback((sessionId: string) => {
     if (!resolvedOfferingId) {
@@ -132,9 +156,18 @@ export default function CourseOverviewScreen() {
           </View>
 
           {!resolvedOfferingId ? (
-            <Text style={{ color: colors.textMuted }}>
-              Course schedules sync automatically. Legacy courses still show the classic modules view while the new flow rolls out.
-            </Text>
+            <Card padded style={{ borderColor: colors.borderSubtle, borderWidth: 1 }}>
+              <Text style={{ color: colors.charcoal, fontWeight: '600', marginBottom: 6 }}>No schedule selected</Text>
+              <Text style={{ color: colors.textMuted, marginBottom: 8 }}>
+                This course doesn't have an active schedule selected in the new weekly flow. Select one to view weekly modules.
+              </Text>
+              <TouchableOpacity
+                onPress={() => router.push({ pathname: '/(main)/hub/courses/offering-picker', params: { courseId: resolvedCourseId ?? undefined } })}
+                style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.accent }}
+              >
+                <Text style={{ color: colors.bg, fontWeight: '600' }}>Select schedule</Text>
+              </TouchableOpacity>
+            </Card>
           ) : null}
 
           {scheduleErrorMessage && resolvedOfferingId ? (
@@ -161,28 +194,30 @@ export default function CourseOverviewScreen() {
         <AttendanceWindowCard status={windowStatus} summary={windowStatusSummary} range={windowStatusRange} />
       </View>
 
-      <ResourceList
-        resources={resources}
-        title="Course Resources"
-        emptyMessage={resolvedOfferingId ? 'Resources have not been published yet.' : 'Resources appear once the schedule is synced.'}
-        onResourcePress={handleResourcePress}
-      />
+      {resolvedOfferingId ? (
+        <ResourceList
+          resources={resources}
+          title="Course Resources"
+          emptyMessage={'Resources have not been published yet.'}
+          onResourcePress={handleResourcePress}
+        />
+      ) : null}
 
-      <TouchableOpacity
-        disabled={!resolvedOfferingId}
-        onPress={() => router.push({ pathname: '/(main)/hub/courses/attendance-history', params: { offeringId: resolvedOfferingId ?? undefined } })}
-        style={{
-          padding: 12,
-          borderRadius: 12,
-          backgroundColor: colors.surfaceAlt,
-          opacity: resolvedOfferingId ? 1 : 0.5,
-        }}
-      >
-        <Text style={{ fontSize: 16, fontWeight: '600', color: colors.charcoal, marginBottom: 4 }}>Attendance History</Text>
-        <Text style={{ color: colors.textMuted }}>
-            Review session participation and manual adjustments once the unified attendance flow is fully enabled.
-        </Text>
-      </TouchableOpacity>
+      {resolvedOfferingId ? (
+        <TouchableOpacity
+          onPress={() => router.push({ pathname: '/(main)/hub/courses/attendance-history', params: { offeringId: resolvedOfferingId ?? undefined } })}
+          style={{
+            padding: 12,
+            borderRadius: 12,
+            backgroundColor: colors.surfaceAlt,
+          }}
+        >
+          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.charcoal, marginBottom: 4 }}>Attendance History</Text>
+          <Text style={{ color: colors.textMuted }}>
+              Review session participation and manual adjustments once the unified attendance flow is fully enabled.
+          </Text>
+        </TouchableOpacity>
+      ) : null}
     </ScrollView>
   );
 }
