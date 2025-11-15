@@ -76,7 +76,13 @@ export default function CourseAttendanceHistoryScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
       <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Attendance History</Text>
 
-      <AttendanceWindowCard status={windowStatus} summary={windowStatusSummary} range={windowStatusRange} />
+      <AttendanceWindowCard
+        status={windowStatus}
+        summary={windowStatusSummary}
+        range={windowStatusRange}
+        offeringId={resolvedOfferingId}
+        weekId={windowStatus?.week?.week.id ?? null}
+      />
 
       <View style={{ gap: 12 }}>
         <Text style={{ fontSize: 16, fontWeight: '600', color: colors.charcoal }}>Sessions</Text>

@@ -184,7 +184,13 @@ export default function CourseHomeTab() {
           ) : null}
         </View>
 
-        <AttendanceWindowCard status={windowStatus} summary={windowStatusSummary} range={windowStatusRange} />
+        <AttendanceWindowCard
+          status={windowStatus}
+          summary={windowStatusSummary}
+          range={windowStatusRange}
+          offeringId={resolvedOfferingId}
+          weekId={windowStatus?.week?.week.id ?? null}
+        />
       </View>
 
       {resolvedOfferingId ? (

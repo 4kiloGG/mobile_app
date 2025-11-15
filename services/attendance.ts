@@ -12,6 +12,7 @@ interface AttendanceCreateManualRequest {
   moderator_id: string;
   course_id?: string;
   course_offering_id?: string;
+  week_id?: string;
   event_id?: string;
   student_ids: string[];
 }
@@ -44,6 +45,27 @@ export async function markAttendanceQR(
     invalidateAttendanceWindow(offeringId);
   }
   return attendance;
+}
+
+export async function listAttendance(
+  token: string,
+  params: { course_offering_id?: string; week_id?: string; course_id?: string; event_id?: string }
+): Promise<AttendanceResponse[]> {
+  const qs = new URLSearchParams();
+  if (params.course_offering_id) qs.append('course_offering_id', params.course_offering_id);
+  if (params.week_id) qs.append('week_id', params.week_id);
+  if (params.course_id) qs.append('course_id', params.course_id);
+  if (params.event_id) qs.append('event_id', params.event_id);
+
+  const raw = await apiGet(`/attendance${qs.toString() ? `?${qs.toString()}` : ''}`, token);
+  // Backend returns an envelope: { records: AttendanceResponse[], next_cursor, has_more }
+  const items = Array.isArray(raw?.records) ? raw.records : [];
+  const results: AttendanceResponse[] = [];
+  for (const item of items) {
+    const parsed = attendanceResponseSchema.safeParse(item);
+    if (parsed.success) results.push(parsed.data);
+  }
+  return results;
 }
 
 export async function generateCourseQR(

@@ -12,6 +12,7 @@ export const attendanceResponseSchema = z.object({
   student_id: z.string(),
   course_id: z.string().nullable().optional(),
   course_offering_id: z.string().nullable().optional(),
+  week_id: z.string().nullable().optional(),
   event_id: z.string().nullable().optional(),
   timestamp: z.union([
     z.string().transform(str => new Date(str)),

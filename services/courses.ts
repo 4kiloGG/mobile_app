@@ -1,5 +1,5 @@
 import { fetchMyCourses, fetchCourseResources, createCourseResource as requestCreateCourseResource, fetchResource, fetchResourceComments, postResourceComment, fetchAdminCourses, fetchCourseDetail } from './courses/listings';
-import { fetchOfferingSchedule, fetchCurrentSessionWindow, fetchOffering, createOffering, updateOffering, fetchCourseOfferings } from './courses/offerings';
+import { fetchOfferingSchedule, fetchCurrentSessionWindow, fetchOffering, createOffering, updateOffering, fetchCourseOfferings, publishWeek as apiPublishWeek } from './courses/offerings';
 import {
   invalidateOfferingBundle,
   invalidateOfferingDetail,
@@ -36,6 +36,7 @@ import type {
   SessionResource,
   SessionWithChapter,
 } from '@/schemas/courses';
+import type { CourseWeekDetail } from '@/schemas/courses';
 
 export async function getMyCourses(token: string): Promise<MyCoursesResponse> {
   return fetchMyCourses(token);
@@ -158,6 +159,16 @@ export async function updateCourseOffering(
     invalidateOfferingBundle(offering.id);
   }
   return offering;
+}
+
+export async function setWeekPublish(token: string, weekId: string, publish: boolean): Promise<CourseWeekDetail> {
+  const updated = await apiPublishWeek(weekId, publish, token);
+  try {
+    if ((updated as any).offering_id) {
+      invalidateOfferingSchedule((updated as any).offering_id);
+    }
+  } catch {}
+  return updated;
 }
 
 export async function uploadCourseMedia(

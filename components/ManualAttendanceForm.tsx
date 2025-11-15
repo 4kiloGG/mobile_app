@@ -39,22 +39,30 @@ interface Student {
   email?: string;
 }
 
+interface ForcedTarget {
+  type: 'course' | 'event' | 'offering';
+  id: string;
+  week_id?: string;
+}
+
 interface ManualAttendanceFormProps {
   visible: boolean;
   onClose: () => void;
   token: string;
+  forcedTarget?: ForcedTarget;
 }
 
 export default function ManualAttendanceForm({ 
   visible, 
   onClose, 
-  token 
+  token,
+  forcedTarget,
 }: ManualAttendanceFormProps) {
   const { colors } = useThemeTokens();
   
   // Form state
-  const [targetType, setTargetType] = useState<'course' | 'event' | null>(null);
-  const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
+  const [targetType, setTargetType] = useState<'course' | 'event' | 'offering' | null>(forcedTarget ? forcedTarget.type : null);
+  const [selectedTargetId, setSelectedTargetId] = useState<string | null>(forcedTarget ? forcedTarget.id : null);
   const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
   
   // Data state
@@ -148,15 +156,18 @@ export default function ManualAttendanceForm({
   // Load data when modal opens
   useEffect(() => {
     if (visible) {
-      loadCourses();
-      loadEvents();
+      // When target is forced (e.g., offering + week from admin tab), skip loading course/event catalogs
+      if (!forcedTarget) {
+        loadCourses();
+        loadEvents();
+      }
       loadStudents();
     }
-  }, [visible]);
+  }, [visible, forcedTarget]);
 
   const handleClose = () => {
-    setTargetType(null);
-    setSelectedTargetId(null);
+    setTargetType(forcedTarget ? forcedTarget.type : null);
+    setSelectedTargetId(forcedTarget ? forcedTarget.id : null);
     setSelectedStudents(new Set());
     setStudentSearch('');
     onClose();
@@ -200,11 +211,20 @@ export default function ManualAttendanceForm({
 
     setSubmitting(true);
     try {
-      const payload = {
-        moderator_id: '', // Backend will resolve from token
-        [targetType === 'course' ? 'course_id' : 'event_id']: selectedTargetId,
-        student_ids: Array.from(selectedStudents)
+      const payload: any = {
+        moderator_id: '', // Backend resolves from token
+        student_ids: Array.from(selectedStudents),
       };
+      if (targetType === 'course') {
+        payload.course_id = selectedTargetId;
+      } else if (targetType === 'event') {
+        payload.event_id = selectedTargetId;
+      } else if (targetType === 'offering') {
+        payload.course_offering_id = selectedTargetId;
+      }
+      if (forcedTarget?.week_id) {
+        payload.week_id = forcedTarget.week_id;
+      }
 
       const result = await markAttendanceManual(token, payload);
       
@@ -227,9 +247,11 @@ export default function ManualAttendanceForm({
     if (targetType === 'course') {
       const course = courses.find(c => c.id === selectedTargetId);
       return course ? `${course.code} - ${course.title}` : '';
-    } else {
+    } else if (targetType === 'event') {
       const event = events.find(e => e.id === selectedTargetId);
       return event ? event.title : '';
+    } else {
+      return `Offering ${selectedTargetId}`;
     }
   };
 
@@ -257,68 +279,31 @@ export default function ManualAttendanceForm({
 
         <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
           
-          {/* Step 1: Select Target Type */}
-          <Card style={[styles.card, { backgroundColor: colors.surface }]}>
-            <Text style={[styles.sectionTitle, { color: colors.primary }]}>
-              1. Select Target Type
-            </Text>
-            <View style={styles.targetTypeButtons}>
-              <Pressable
-                onPress={() => {
-                  setTargetType('course');
-                  setSelectedTargetId(null);
-                }}
-                style={[
-                  styles.targetTypeButton,
-                  { 
-                    backgroundColor: targetType === 'course' ? colors.accent + '20' : colors.surfaceAlt,
-                    borderColor: targetType === 'course' ? colors.accent : colors.borderSubtle
-                  }
-                ]}
-              >
-                <Ionicons 
-                  name="school" 
-                  size={20} 
-                  color={targetType === 'course' ? colors.accent : colors.textMuted} 
-                />
-                <Text style={[
-                  styles.targetTypeText,
-                  { color: targetType === 'course' ? colors.accent : colors.textMuted }
-                ]}>
-                  Course
-                </Text>
-              </Pressable>
-              
-              <Pressable
-                onPress={() => {
-                  setTargetType('event');
-                  setSelectedTargetId(null);
-                }}
-                style={[
-                  styles.targetTypeButton,
-                  { 
-                    backgroundColor: targetType === 'event' ? colors.accent + '20' : colors.surfaceAlt,
-                    borderColor: targetType === 'event' ? colors.accent : colors.borderSubtle
-                  }
-                ]}
-              >
-                <Ionicons 
-                  name="calendar" 
-                  size={20} 
-                  color={targetType === 'event' ? colors.accent : colors.textMuted} 
-                />
-                <Text style={[
-                  styles.targetTypeText,
-                  { color: targetType === 'event' ? colors.accent : colors.textMuted }
-                ]}>
-                  Event
-                </Text>
-              </Pressable>
-            </View>
-          </Card>
+          {/* Step 1: Select Target Type (hidden if forced) */}
+          {!forcedTarget && (
+            <Card style={[styles.card, { backgroundColor: colors.surface }]}>
+              <Text style={[styles.sectionTitle, { color: colors.primary }]}>1. Select Target Type</Text>
+              <View style={styles.targetTypeButtons}>
+                <Pressable
+                  onPress={() => { setTargetType('course'); setSelectedTargetId(null); }}
+                  style={[styles.targetTypeButton, { backgroundColor: targetType === 'course' ? colors.accent + '20' : colors.surfaceAlt, borderColor: targetType === 'course' ? colors.accent : colors.borderSubtle }]}
+                >
+                  <Ionicons name="school" size={20} color={targetType === 'course' ? colors.accent : colors.textMuted} />
+                  <Text style={[styles.targetTypeText, { color: targetType === 'course' ? colors.accent : colors.textMuted }]}>Course</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => { setTargetType('event'); setSelectedTargetId(null); }}
+                  style={[styles.targetTypeButton, { backgroundColor: targetType === 'event' ? colors.accent + '20' : colors.surfaceAlt, borderColor: targetType === 'event' ? colors.accent : colors.borderSubtle }]}
+                >
+                  <Ionicons name="calendar" size={20} color={targetType === 'event' ? colors.accent : colors.textMuted} />
+                  <Text style={[styles.targetTypeText, { color: targetType === 'event' ? colors.accent : colors.textMuted }]}>Event</Text>
+                </Pressable>
+              </View>
+            </Card>
+          )}
 
           {/* Step 2: Select Specific Target */}
-          {targetType && (
+          {targetType && !forcedTarget && (
             <Card style={[styles.card, { backgroundColor: colors.surface }]}>
               <Text style={[styles.sectionTitle, { color: colors.primary }]}>
                 2. Select {targetType === 'course' ? 'Course' : 'Event'}
@@ -404,7 +389,7 @@ export default function ManualAttendanceForm({
           )}
 
           {/* Step 3: Select Students */}
-          {selectedTargetId && (
+          {(selectedTargetId || forcedTarget) && (
             <Card style={[styles.card, { backgroundColor: colors.surface }]}>
               <Text style={[styles.sectionTitle, { color: colors.primary }]}>
                 3. Select Students ({selectedStudents.size} selected)
@@ -496,7 +481,7 @@ export default function ManualAttendanceForm({
           )}
 
           {/* Summary */}
-          {selectedTargetId && selectedStudents.size > 0 && (
+          {(selectedTargetId || forcedTarget) && selectedStudents.size > 0 && (
             <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.accent }]}>
               <Text style={[styles.sectionTitle, { color: colors.accent }]}>
                 Summary
@@ -507,12 +492,15 @@ export default function ManualAttendanceForm({
               <Text style={[styles.summaryText, { color: colors.charcoal }]}>
                 Students: {selectedStudents.size} selected
               </Text>
+              {forcedTarget?.week_id ? (
+                <Text style={[styles.summaryText, { color: colors.charcoal }]}>Week: {forcedTarget.week_id}</Text>
+              ) : null}
             </Card>
           )}
         </ScrollView>
 
         {/* Submit Button */}
-        {selectedTargetId && selectedStudents.size > 0 && (
+        {(selectedTargetId || forcedTarget) && selectedStudents.size > 0 && (
           <View style={[styles.footer, { backgroundColor: colors.surface }]}>
             <Button
               title={submitting ? 'Marking Attendance...' : 'Mark Attendance'}

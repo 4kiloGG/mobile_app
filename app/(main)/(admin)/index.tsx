@@ -58,7 +58,7 @@ export default function AdminDashboard() {
             <Typography variant="bodySmMuted">Review and approve/cancel family leave requests.</Typography>
           </Card>
         </Pressable>
-        <Pressable onPress={() => router.push('/courses/admin-course-manager')}>
+        <Pressable onPress={() => router.push('/(main)/(admin)/courses')}>
           <Card>
             <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Course Manager</Typography>
             <Typography variant="bodySmMuted">Create courses, enroll students, upload & batch resources.</Typography>

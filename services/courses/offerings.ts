@@ -17,6 +17,8 @@ import type {
   SaveOfferingResponse,
   UpdateOfferingPayload,
 } from '@/schemas/courses';
+import { courseWeekDetailSchema } from '@/schemas/courses';
+import type { CourseWeekDetail } from '@/schemas/courses';
 
 const courseOfferingsListSchema = z.array(courseOfferingDetailSchema);
 function parseOrThrow<T>(schema: z.ZodType<T>, payload: unknown, context: string): T {
@@ -41,8 +43,11 @@ export async function fetchCurrentSessionWindow(offeringId: string, token: strin
 
 export async function createOffering(payload: CreateOfferingPayload, token: string): Promise<SaveOfferingResponse> {
   const body = createOfferingPayloadSchema.parse(payload);
-  const raw = await apiPost('/courses/offerings', body, token);
-  return parseOrThrow(saveOfferingResponseSchema, raw, 'createOffering');
+  const courseId = (body as any).course_id as string;
+  const raw = await apiPost(`/courses/${encodeURIComponent(courseId)}/offerings`, body, token);
+  // Backend may return the detail directly; normalize to { offering }
+  const detail = parseOrThrow(courseOfferingDetailSchema, (raw as any)?.offering ?? raw, 'createOfferingDetail');
+  return { offering: detail } as SaveOfferingResponse;
 }
 
 export async function updateOffering(
@@ -52,7 +57,8 @@ export async function updateOffering(
 ): Promise<SaveOfferingResponse> {
   const body = updateOfferingPayloadSchema.parse(payload);
   const raw = await apiPost(`/courses/offerings/${encodeURIComponent(offeringId)}`, body, token);
-  return parseOrThrow(saveOfferingResponseSchema, raw, 'updateOffering');
+  const detail = parseOrThrow(courseOfferingDetailSchema, (raw as any)?.offering ?? raw, 'updateOfferingDetail');
+  return { offering: detail } as SaveOfferingResponse;
 }
 
 
@@ -63,4 +69,9 @@ export async function fetchCourseOfferings(courseId: string, token: string): Pro
 export async function fetchOffering(offeringId: string, token: string): Promise<CourseOfferingDetail> {
   const raw = await apiGet(`/courses/offerings/${encodeURIComponent(offeringId)}`, token);
   return parseOrThrow(courseOfferingDetailSchema, raw?.offering ?? raw, 'offeringDetail');
+}
+
+export async function publishWeek(weekId: string, publish: boolean, token: string): Promise<CourseWeekDetail> {
+  const raw = await apiPost(`/courses/weeks/${encodeURIComponent(weekId)}/publish`, { publish }, token);
+  return parseOrThrow(courseWeekDetailSchema, raw, 'publishWeek');
 }

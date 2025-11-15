@@ -794,11 +794,12 @@ export default function EventDetailScreen() {
       )}
 
       {/* Manual Attendance Form */}
-      {token && (
+      {token && eventData && (
         <ManualAttendanceForm
           visible={showManualAttendance}
           onClose={() => setShowManualAttendance(false)}
           token={token}
+          forcedTarget={{ type: 'event', id: eventData.id }}
         />
       )}
     </View>

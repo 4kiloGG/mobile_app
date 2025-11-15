@@ -20,13 +20,13 @@ import * as MediaLibrary from 'expo-media-library';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import Button from '@/components/primitives/Button';
 import Card from '@/components/primitives/Card';
-import { generateCourseQR, generateEventQR } from '@/services/attendance';
+import { generateCourseQR, generateEventQR, generateOfferingQR } from '@/services/attendance';
 import type { QRCodeResponse } from '@/schemas/attendance';
 
 interface QRCodeGeneratorProps {
   visible: boolean;
   onClose: () => void;
-  targetType: 'course' | 'event';
+  targetType: 'course' | 'event' | 'offering';
   targetId: string;
   targetTitle: string;
   token: string;
@@ -55,8 +55,10 @@ export default function QRCodeGenerator({
       let response: QRCodeResponse;
       if (targetType === 'course') {
         response = await generateCourseQR(targetId, token);
-      } else {
+      } else if (targetType === 'event') {
         response = await generateEventQR(targetId, token);
+      } else {
+        response = await generateOfferingQR(targetId, token);
       }
       setQrData(response);
     } catch (err: any) {
@@ -160,7 +162,7 @@ export default function QRCodeGenerator({
           <View style={styles.headerContent}>
             <View style={styles.headerLeft}>
               <Ionicons 
-                name={targetType === 'course' ? 'school' : 'calendar'} 
+                name={targetType === 'course' ? 'school' : (targetType === 'event' ? 'calendar' : 'calendar-outline')} 
                 size={24} 
                 color={colors.surface} 
               />
@@ -181,14 +183,14 @@ export default function QRCodeGenerator({
             <View style={styles.targetHeader}>
               <View style={[styles.iconContainer, { backgroundColor: colors.accentBlue + '20' }]}>
                 <Ionicons 
-                  name={targetType === 'course' ? 'school' : 'calendar'} 
+                  name={targetType === 'course' ? 'school' : (targetType === 'event' ? 'calendar' : 'calendar-outline')} 
                   size={20} 
                   color={colors.accentBlue} 
                 />
               </View>
               <View style={styles.targetInfo}>
                 <Text style={[styles.targetType, { color: colors.primary }]}>
-                  {targetType === 'course' ? 'Course' : 'Event'}
+                  {targetType === 'course' ? 'Course' : targetType === 'event' ? 'Event' : 'Offering'}
                 </Text>
                 <Text style={[styles.targetTitle, { color: colors.charcoal }]}>
                   {targetTitle}
