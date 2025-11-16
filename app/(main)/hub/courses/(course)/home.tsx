@@ -104,6 +104,19 @@ export default function CourseHomeTab() {
     });
   }, [resolvedCourseId, resolvedOfferingId, router]);
 
+  const handleWeekQuizPress = useCallback((payload: { weekId: string; quizId: string; weekNumber: number }) => {
+    router.push({
+      pathname: '/(main)/hub/courses/week-quiz',
+      params: {
+        weekId: payload.weekId,
+        quizId: payload.quizId,
+        weekNumber: String(payload.weekNumber),
+        offeringId: resolvedOfferingId ?? undefined,
+        courseId: resolvedCourseId ?? undefined,
+      },
+    });
+  }, [resolvedCourseId, resolvedOfferingId, router]);
+
   const scheduleErrorMessage = scheduleError?.message ?? null;
   const screenTitle = useMemo(() => title ?? 'Course Overview', [title]);
   const isLoading = scheduleLoading || offeringLoading;
@@ -176,6 +189,7 @@ export default function CourseHomeTab() {
                 modules={weeklyModules}
                 onSessionPress={handleSessionPress}
                 onResourcePress={handleModuleResourcePress}
+                onQuizPress={handleWeekQuizPress}
                 isolateActiveWeek
               />
             ) : (

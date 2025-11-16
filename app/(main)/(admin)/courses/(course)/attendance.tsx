@@ -49,7 +49,11 @@ export default function AdminCourseAttendance() {
   if (!isAdmin) return <View style={{ flex:1, alignItems:'center', justifyContent:'center', backgroundColor: colors.bg }}><Text style={{ color: colors.textMuted }}>Admin only</Text></View>;
 
   return (
-    <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+    <ScrollView
+      style={{ flex:1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 12 }}
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={{ color: colors.charcoal, fontWeight:'700', fontSize: 18 }}>Attendance</Text>
       <Text style={{ color: colors.charcoal, fontWeight:'600' }}>Offering</Text>
       {offeringsLoading ? <ActivityIndicator /> : (

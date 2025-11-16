@@ -25,7 +25,11 @@ export default function AdminCourseResources() {
   }, [token, courseId]);
 
   return (
-    <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ padding:16 }}>
+    <ScrollView
+      style={{ flex:1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ padding:16, paddingBottom:24 }}
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={{ color: colors.charcoal, fontWeight:'700', fontSize:18, marginBottom:12 }}>Resources</Text>
       {loading ? <ActivityIndicator/> : null}
       {!loading && resources.length === 0 ? (

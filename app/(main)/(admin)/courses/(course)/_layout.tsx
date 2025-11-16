@@ -14,9 +14,13 @@ export default function AdminCourseTabsLayout() {
       <TopTabs
         screenOptions={{
           tabBarStyle: { backgroundColor: colors.bg },
-          tabBarIndicatorStyle: { backgroundColor: colors.primary },
+          tabBarIndicatorStyle: { backgroundColor: colors.primary, height: 2, borderRadius: 1 },
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textSubtle,
+          tabBarLabelStyle: { textTransform: 'none', fontSize: 12, fontWeight: '700' },
+          tabBarItemStyle: { width: 'auto', paddingHorizontal: 12 },
+          tabBarScrollEnabled: true,
+          tabBarPressColor: colors.surface,
           lazy: true,
           swipeEnabled: true,
         }}

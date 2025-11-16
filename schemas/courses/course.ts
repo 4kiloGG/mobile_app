@@ -124,15 +124,30 @@ export const resourceCommentsListSchema = z.object({
 });
 
 export const enrollmentListItemSchema = z.object({
-  id: z.string().optional(),
+  id: z.string().nullable().optional(),
   student_id: z.string(),
-  completed_at: isoDateTimeSchema.nullable().optional(),
   student_name: z.string().nullable().optional(),
+  department: z.string().nullable().optional(),
   academic_year: z.string().nullable().optional(),
+  gender: z.string().nullable().optional(),
+  enrolled_at: isoDateTimeSchema.nullable().optional(),
+  completed_at: isoDateTimeSchema.nullable().optional(),
 });
 
 export const enrollmentListSchema = z.object({
   items: z.array(enrollmentListItemSchema),
+});
+
+export const enrollmentCandidateSchema = z.object({
+  student_id: z.string(),
+  student_name: z.string().nullable().optional(),
+  department: z.string().nullable().optional(),
+  academic_year: z.string().nullable().optional(),
+  gender: z.string().nullable().optional(),
+});
+
+export const enrollmentCandidatesSchema = z.object({
+  items: z.array(enrollmentCandidateSchema),
 });
 
 export const courseOfferingSchema = z.object({
@@ -167,6 +182,8 @@ export type ResourceComment = z.infer<typeof resourceCommentSchema>;
 export type ResourceCommentsList = z.infer<typeof resourceCommentsListSchema>;
 export type EnrollmentListItem = z.infer<typeof enrollmentListItemSchema>;
 export type EnrollmentList = z.infer<typeof enrollmentListSchema>;
+export type EnrollmentCandidate = z.infer<typeof enrollmentCandidateSchema>;
+export type EnrollmentCandidates = z.infer<typeof enrollmentCandidatesSchema>;
 export type CourseOffering = z.infer<typeof courseOfferingSchema>;
 export type CourseOfferingDetail = z.infer<typeof courseOfferingDetailSchema>;
 export type AdminCoursesList = z.infer<typeof adminCoursesListSchema>;

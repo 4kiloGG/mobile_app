@@ -6,7 +6,20 @@ import {
   invalidateOfferingSchedule,
   invalidateAttendanceWindow,
 } from './courses/mutations';
-import { createCourse as createCourseAdmin, updateCourse as updateCourseAdmin, upsertEnrollments, fetchEnrollments, deleteEnrollment } from './courses/admin';
+import { createCourse as createCourseAdmin, updateCourse as updateCourseAdmin, upsertEnrollments, fetchEnrollments, deleteEnrollment, fetchEnrollmentCandidates } from './courses/admin';
+import {
+  fetchWeekQuizAdmin,
+  createWeekQuiz as apiCreateWeekQuiz,
+  updateWeekQuiz as apiUpdateWeekQuiz,
+  deleteWeekQuiz as apiDeleteWeekQuiz,
+  createQuizQuestion as apiCreateQuizQuestion,
+  updateQuizQuestion as apiUpdateQuizQuestion,
+  deleteQuizQuestion as apiDeleteQuizQuestion,
+  fetchWeekQuizLearner,
+  submitWeekQuizAttempt as apiSubmitWeekQuizAttempt,
+  listQuizAttempts as apiListQuizAttempts,
+} from './courses/quizzes';
+import type { EnrollmentFilterParams, EnrollmentCandidateFilterParams } from './courses/admin';
 import type {
   AdminCoursesList,
   Course,
@@ -22,6 +35,7 @@ import type {
   CreateResourceResponse,
   DeleteEnrollmentResponse,
   EnrollmentList,
+  EnrollmentCandidates,
   MyCoursesResponse,
   ResourceCommentsList,
   ResourceDetail,
@@ -33,8 +47,21 @@ import type {
   AttendanceWindowStatus,
   CourseCurriculumResponse,
   CourseWeekWithSessions,
+  CourseWeekQuiz,
+  CourseWeekQuizSummary,
+  QuizQuestion,
+  QuizQuestionAdminResponse,
+  QuizQuestionCreateRequest,
+  QuizQuestionUpdateRequest,
+  QuizAttemptSubmitRequest,
+  QuizAttemptSummary,
+  QuizAttemptListResponse,
   SessionResource,
   SessionWithChapter,
+  EnrollmentCandidate,
+  WeekQuizCreateRequest,
+  WeekQuizUpdateRequest,
+  WeekQuizLearnerResponse,
 } from '@/schemas/courses';
 import type { CourseWeekDetail } from '@/schemas/courses';
 
@@ -98,8 +125,20 @@ export async function enrollStudents(
   return upsertEnrollments(courseId, payload, token);
 }
 
-export async function listEnrollments(token: string, courseId: string): Promise<EnrollmentList> {
-  return fetchEnrollments(courseId, token);
+export async function listEnrollments(
+  token: string,
+  courseId: string,
+  filters: EnrollmentFilterParams = {},
+): Promise<EnrollmentList> {
+  return fetchEnrollments(courseId, token, filters);
+}
+
+export async function listEnrollmentCandidates(
+  token: string,
+  courseId: string,
+  filters: EnrollmentCandidateFilterParams = {},
+): Promise<EnrollmentCandidates> {
+  return fetchEnrollmentCandidates(courseId, token, filters);
 }
 
 export async function removeEnrollment(
@@ -171,6 +210,69 @@ export async function setWeekPublish(token: string, weekId: string, publish: boo
   return updated;
 }
 
+export async function getWeekQuizAdmin(token: string, weekId: string): Promise<QuizQuestionAdminResponse> {
+  return fetchWeekQuizAdmin(weekId, token);
+}
+
+export async function createWeekQuiz(
+  token: string,
+  weekId: string,
+  payload: WeekQuizCreateRequest,
+): Promise<QuizQuestionAdminResponse> {
+  return apiCreateWeekQuiz(weekId, payload, token);
+}
+
+export async function updateWeekQuiz(
+  token: string,
+  quizId: string,
+  payload: WeekQuizUpdateRequest,
+): Promise<QuizQuestionAdminResponse> {
+  return apiUpdateWeekQuiz(quizId, payload, token);
+}
+
+export async function deleteWeekQuiz(token: string, weekId: string): Promise<void> {
+  await apiDeleteWeekQuiz(weekId, token);
+}
+
+export async function createQuizQuestion(
+  token: string,
+  quizId: string,
+  payload: QuizQuestionCreateRequest,
+): Promise<QuizQuestion> {
+  return apiCreateQuizQuestion(quizId, payload, token);
+}
+
+export async function updateQuizQuestion(
+  token: string,
+  questionId: string,
+  payload: QuizQuestionUpdateRequest,
+): Promise<QuizQuestion> {
+  return apiUpdateQuizQuestion(questionId, payload, token);
+}
+
+export async function deleteQuizQuestion(token: string, questionId: string): Promise<void> {
+  await apiDeleteQuizQuestion(questionId, token);
+}
+
+export async function getWeekQuizLearner(token: string, weekId: string): Promise<WeekQuizLearnerResponse> {
+  return fetchWeekQuizLearner(weekId, token);
+}
+
+export async function submitWeekQuizAttempt(
+  token: string,
+  quizId: string,
+  payload: QuizAttemptSubmitRequest,
+): Promise<QuizAttemptSummary> {
+  return apiSubmitWeekQuizAttempt(quizId, payload, token);
+}
+
+export async function listWeekQuizAttempts(
+  token: string,
+  quizId: string,
+): Promise<QuizAttemptListResponse> {
+  return apiListQuizAttempts(quizId, token);
+}
+
 export async function uploadCourseMedia(
   token: string,
   file: { uri: string; name: string; type: string },
@@ -222,8 +324,24 @@ export type {
   AttendanceWindowStatus,
   CourseCurriculumResponse,
   CourseWeekWithSessions,
+  CourseWeekQuiz,
+  CourseWeekQuizSummary,
+  QuizQuestion,
+  QuizQuestionAdminResponse,
+  QuizQuestionCreateRequest,
+  QuizQuestionUpdateRequest,
+  QuizAttemptSubmitRequest,
+  QuizAttemptSummary,
+  QuizAttemptListResponse,
   SessionResource,
   SessionWithChapter,
+  EnrollmentFilterParams,
+  EnrollmentCandidate,
+  EnrollmentCandidates,
+  EnrollmentCandidateFilterParams,
+  WeekQuizCreateRequest,
+  WeekQuizUpdateRequest,
+  WeekQuizLearnerResponse,
 };
 
 export type MyCourseSummary = CourseSummary;
