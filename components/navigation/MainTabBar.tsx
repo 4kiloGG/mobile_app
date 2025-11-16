@@ -230,8 +230,7 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
                       width: 4,
                       height: 4,
                       borderRadius: 2,
-                      backgroundColor: activeColor,
-                      marginTop: 4,
+                      backgroundColor: color,
                       opacity: p,
                     }}
                   />
@@ -246,9 +245,8 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
             accessibilityRole="button"
             accessibilityLabel="Admin"
             onPress={() => {
-              console.log('Admin tab clicked, navigating to /(admin)');
-              // Use href to force a full navigation reset
-              router.push('/(admin)' as any);
+              console.log('Admin tab clicked, navigating to /(main)/(admin)');
+              router.push('/(main)/(admin)' as any);
             }}
             style={styles.tabButton}
             activeOpacity={0.7}

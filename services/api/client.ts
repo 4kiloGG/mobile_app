@@ -21,11 +21,28 @@ async function parseJSON(res: Response) {
   try { return JSON.parse(text); } catch { return text; }
 }
 
+function extractDetailMessage(detail: any): string | null {
+  // FastAPI validation errors come as { detail: [{ msg, loc, type, ... }, ...] }
+  try {
+    if (Array.isArray(detail) && detail.length) {
+      const msgs = detail.map((d: any) => (typeof d?.msg === 'string' ? d.msg : JSON.stringify(d?.msg))).filter(Boolean);
+      return msgs.join('\n');
+    }
+    if (typeof detail === 'string') return detail;
+    if (detail && typeof detail === 'object') {
+      // Some backends send { message }
+      if (typeof (detail as any).message === 'string') return (detail as any).message;
+      return JSON.stringify(detail);
+    }
+  } catch {}
+  return null;
+}
+
 function normalizeError(input: any, status?: number): ApiErrorShape {
   if (input && typeof input === 'object') {
     const envelopeErr = (input as any).error;
     const code = envelopeErr?.code || (input as any).code || 'API_ERROR';
-  let rawMessage = envelopeErr?.message || (input as any).message || (input as any).detail || 'Unknown error';
+    let rawMessage = envelopeErr?.message || (input as any).message || (input as any).detail || 'Unknown error';
     const friendlyMap: Record<string,string> = {
       '403': 'You do not have permission to perform this action.',
       '401': 'Please sign in again.',
@@ -33,9 +50,15 @@ function normalizeError(input: any, status?: number): ApiErrorShape {
       'announcement not found': 'Announcement no longer exists.',
       'rate_limited': 'Too many actions; try again shortly.'
     };
-  const lower = typeof rawMessage === 'string' ? rawMessage.toLowerCase() : '';
-  const friendly = friendlyMap[code] || (lower ? friendlyMap[lower] : undefined);
-    return { code, message: friendly || rawMessage, status };
+    const lower = typeof rawMessage === 'string' ? rawMessage.toLowerCase() : '';
+    const friendly = friendlyMap[code] || (lower ? friendlyMap[lower] : undefined);
+    let message: any = friendly || rawMessage;
+    // Coerce non-string messages (e.g., validation detail objects) to readable string
+    if (typeof message !== 'string') {
+      const extracted = extractDetailMessage((input as any).detail ?? message);
+      message = extracted || 'Unknown error';
+    }
+    return { code, message, status };
   }
   return { code: 'API_ERROR', message: String(input || 'Unknown error'), status };
 }

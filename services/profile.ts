@@ -1,4 +1,5 @@
 import { apiGet, apiRequest, apiUpload } from './api/client';
+import { Platform } from 'react-native';
 import { Profile, ProfileUpdateInput } from '../schemas/profile';
 
 export interface MeProfileResponse {
@@ -20,12 +21,25 @@ interface UploadParams {
   type?: string;
 }
 
-export function uploadProfilePhoto(token: string, params: UploadParams) {
+export async function uploadProfilePhoto(token: string, params: UploadParams) {
   const form = new FormData();
-  form.append('file', {
-    uri: params.uri,
-    name: params.name || 'profile.jpg',
-    type: params.type || 'image/jpeg',
-  } as any);
+  const name = params.name || 'profile.jpg';
+  const mime = params.type || 'image/jpeg';
+
+  if (Platform.OS === 'web') {
+    // On web, convert the URI (blob/object URL) to a File
+    const resp = await fetch(params.uri);
+    const blob = await resp.blob();
+    const file = new File([blob], name, { type: blob.type || mime });
+    form.append('file', file);
+  } else {
+    // Native RN fetch understands { uri, name, type }
+    form.append('file', { uri: params.uri, name, type: mime } as any);
+  }
+
   return apiUpload<MeProfileResponse>('/profile/me/photo', form, token);
+}
+
+export async function getProfilePhotoSignedUrl(token: string, expiresIn: number = 3600) {
+  return apiGet<{ url: string; expires_in: number }>(`/profile/me/photo/signed-url?expires_in=${expiresIn}`, token);
 }

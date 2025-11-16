@@ -22,7 +22,7 @@ export const AnnouncementImagePicker: React.FC<Props> = ({ value, onChange }) =>
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) { setError('Permission denied'); return; }
       const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images, // fallback for current installed version
+        mediaTypes: [ImagePicker.MediaType.Images],
         quality: 0.85,
         allowsMultipleSelection: false,
       });
@@ -52,7 +52,7 @@ export const AnnouncementImagePicker: React.FC<Props> = ({ value, onChange }) =>
         throw new Error('Network error during upload');
       }
       let data: any = null;
-      try { data = await uploadRes.json(); } catch {}
+      try { data = await uploadRes.json(); } catch { }
       if (!uploadRes.ok) {
         console.warn('upload failed status', uploadRes.status, data);
         throw new Error(data?.error?.message || `Upload failed (${uploadRes.status})`);
@@ -72,7 +72,7 @@ export const AnnouncementImagePicker: React.FC<Props> = ({ value, onChange }) =>
   return (
     <View className="gap-2">
       {value?.url ? (
-        <Image source={{ uri: value.url }} style={{ width: '100%', aspectRatio: 16/9, borderRadius: 8 }} />
+        <Image source={{ uri: value.url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 8 }} />
       ) : (
         <View className="w-full aspect-video bg-surface/60 rounded-md items-center justify-center">
           <Typography variant="bodySmMuted">No image selected</Typography>
