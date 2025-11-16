@@ -143,10 +143,12 @@ function RootLayoutNav() {
         </Animated.View>
       )}
       <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(auth)" />
-        <Stack.Screen name="(onboarding)" />
-        <Stack.Screen name="(main)" />
-        <Stack.Screen name="(admin)" />
+        {/**
+         * Note: Do not declare group routes like (auth), (onboarding), or (admin) here.
+         * Expo Router flattens group segments and they are not navigable by themselves.
+         * Declaring non-existent children can cause "No route named '(group)' exists" errors.
+         * Leaving the Stack empty allows Expo Router to auto-register leaf screens.
+         */}
       </Stack>
     </ThemeProvider>
   );
