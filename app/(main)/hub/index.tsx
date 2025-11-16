@@ -195,12 +195,12 @@ export default function HubScreen() {
               <Ionicons
                 name={user?.profileComplete ? "checkmark-circle" : "alert-circle-outline"}
                 size={18}
-                color={user?.profileComplete ? colors.success || colors.accent : colors.warning || colors.textMuted}
+                color={user?.profileComplete ? colors.successPressed || colors.accent : colors.warning || colors.textMuted}
               />
               <View style={{ flex: 1 }}>
                 <Typography variant="bodySmMuted" style={{ marginBottom: 2 }}>Profile Status</Typography>
                 <Typography variant="body" style={{
-                  color: user?.profileComplete ? colors.success || colors.accent : colors.warning || colors.textMuted
+                  color: user?.profileComplete ? colors.successPressed || colors.accent : colors.warning || colors.textMuted
                 }}>
                   {user?.profileComplete ? 'Complete' : 'Incomplete'}
                 </Typography>
