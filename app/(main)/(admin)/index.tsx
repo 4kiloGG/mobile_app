@@ -68,6 +68,14 @@ export default function AdminDashboard() {
             </Card>
           </Pressable>
         </View>
+        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+          <Pressable onPress={() => router.push('/(main)/(admin)/repeat-requests' as any)}>
+            <Card>
+              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Repeat Requests</Typography>
+              <Typography variant="bodySmMuted">Review student requests to repeat a year.</Typography>
+            </Card>
+          </Pressable>
+        </View>
       </View>
     </ScrollView>
   );

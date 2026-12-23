@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Alert, ScrollView } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Typography } from '@/components/primitives/Typography';
@@ -34,6 +35,7 @@ const languageOptions = languageEnum.options.map(option => ({
 export default function EditProfileScreen() {
   const { colors, spacing } = useThemeTokens();
   const { token } = useAuth();
+  const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [photo, setPhoto] = useState<ProfilePhotoValue | null>(null);
@@ -209,13 +211,20 @@ export default function EditProfileScreen() {
                 <Typography variant="bodySm" style={{ color: colors.textMuted }}>Batch & Year</Typography>
               </View>
               {profile?.batch_year != null ? (
-                <View style={{ gap: 4 }}>
+                <View style={{ gap: 6 }}>
                   <Typography variant="body">
                     {formatBatchAndYear(profile.batch_year, profile.year_of_study, profile.academic_year)}
                   </Typography>
                   <Typography variant="bodySmMuted">
                     Batch can only be changed by an admin or through a repeat request.
                   </Typography>
+                  <View style={{ alignSelf: 'flex-start', marginTop: 4 }}>
+                    <Button
+                      title="Request Repeat Year"
+                      variant="outline"
+                      onPress={() => router.push('/(main)/more/settings/repeat-request' as any)}
+                    />
+                  </View>
                 </View>
               ) : (
                 <Select
