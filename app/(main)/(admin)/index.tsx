@@ -100,6 +100,14 @@ export default function AdminDashboard() {
             </Card>
           </Pressable>
         </View>
+        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+          <Pressable onPress={() => router.push('/(main)/(admin)/family-change-requests' as any)}>
+            <Card>
+              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Family Change Requests</Typography>
+              <Typography variant="bodySmMuted">Review requests to change or join a family and assign one.</Typography>
+            </Card>
+          </Pressable>
+        </View>
       </View>
     </ScrollView>
   );
