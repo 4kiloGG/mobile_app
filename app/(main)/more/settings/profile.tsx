@@ -13,7 +13,7 @@ import TextField from '@/components/primitives/TextField';
 import Select from '@/components/primitives/Select';
 import { departmentEnum, genderEnum, languageEnum, profileUpdateSchema } from '@/schemas/profile';
 import type { Profile } from '@/schemas/profile';
-import { formatBatchAndYear, getBatchYearOptions } from '@/utils/ethiopian-calendar';
+import { formatMemberIdentity, getBatchYearOptions } from '@/utils/ethiopian-calendar';
 
 const batchYearOptions = getBatchYearOptions();
 
@@ -217,12 +217,12 @@ export default function EditProfileScreen() {
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginBottom: spacing[2] }}>
                 <Ionicons name="school-outline" size={20} color={colors.textMuted} />
-                <Typography variant="bodySm" style={{ color: colors.textMuted }}>Batch & Year</Typography>
+                <Typography variant="bodySm" style={{ color: colors.textMuted }}>Member ID & Batch</Typography>
               </View>
               {profile?.batch_year != null ? (
                 <View style={{ gap: 6 }}>
                   <Typography variant="body">
-                    {formatBatchAndYear(profile.batch_year, profile.year_of_study, profile.academic_year)}
+                    {formatMemberIdentity(profile.member_id, profile.batch_year, profile.year_of_study, profile.academic_year)}
                   </Typography>
                   <Typography variant="bodySmMuted">
                     Batch can only be changed by an admin or through a repeat request.

@@ -6,10 +6,11 @@ import { listStudents } from '@/services/families';
 import TextField from '@/components/primitives/TextField';
 import Button from '@/components/primitives/Button';
 import Card from '@/components/primitives/Card';
-import { formatBatchAndYear } from '@/utils/ethiopian-calendar';
+import { formatMemberIdentity } from '@/utils/ethiopian-calendar';
 
 type Row = {
   id: string;
+  member_id?: string | null;
   full_name?: string | null;
   department?: string | null;
   academic_year?: string | null;
@@ -88,10 +89,11 @@ export default function AdminStudentsScreen() {
   };
 
   const onExport = async () => {
-    const header = ['id', 'full_name', 'department', 'batch_year', 'joined_on', 'year_of_study'];
+    const header = ['id', 'member_id', 'full_name', 'department', 'batch_year', 'joined_on', 'year_of_study'];
     const body = filtered.map(r =>
       [
         r.id,
+        r.member_id || '',
         r.full_name || '',
         r.department || '',
         r.batch_year ?? '',
@@ -108,7 +110,7 @@ export default function AdminStudentsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ padding: 16 }}>
-        <TextField placeholder="Search name" value={search} onChangeText={setSearch} autoCapitalize="words" />
+        <TextField placeholder="Search name or member ID" value={search} onChangeText={setSearch} autoCapitalize="words" />
         <View style={{ height: 12 }} />
         <TextField
           placeholder="Batch year (E.C., e.g. 2016)"
@@ -164,7 +166,7 @@ export default function AdminStudentsScreen() {
             <Card padded style={{ marginBottom: 12, borderColor: colors.borderSubtle, borderWidth: 1 }}>
               <Text style={{ color: colors.charcoal, fontWeight: '600' }}>{item.full_name || item.id}</Text>
               <Text style={{ color: colors.textMuted }}>
-                {[item.department, formatBatchAndYear(item.batch_year, item.year_of_study, item.academic_year)]
+                {[item.department, formatMemberIdentity(item.member_id, item.batch_year, item.year_of_study, item.academic_year)]
                   .filter(Boolean)
                   .join(' • ')}
               </Text>

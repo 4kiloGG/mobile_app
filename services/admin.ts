@@ -22,6 +22,7 @@ export type PendingUser = z.infer<typeof pendingUserSchema>;
 
 export const approvalResponseSchema = z.object({
   message: z.string(),
+  member_id: z.string().nullable().optional(),
 });
 
 export type ApprovalResponse = z.infer<typeof approvalResponseSchema>;

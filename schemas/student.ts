@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const studentSummarySchema = z.object({
   id: z.string(),
+  member_id: z.string().nullable().optional(),
   full_name: z.string().nullable().optional(),
   department: z.string().nullable().optional(),
   academic_year: z.string().nullable().optional(),

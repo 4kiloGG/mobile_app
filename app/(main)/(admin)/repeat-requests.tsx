@@ -108,7 +108,7 @@ export default function AdminRepeatRequestsScreen() {
               </Typography>
             </View>
             <Typography variant="body">
-              Batch {item.from_batch_year} → Batch {item.to_batch_year}
+              {item.member_id ? `${item.member_id} · ` : ''}Batch {item.from_batch_year} → Batch {item.to_batch_year}
             </Typography>
             {item.reason ? (
               <Typography variant="bodySmMuted">{item.reason}</Typography>

@@ -8,6 +8,7 @@ export type GraduationSettings = z.infer<typeof graduationSettingsSchema>;
 
 export const graduationCandidateSchema = z.object({
   student_id: z.string(),
+  member_id: z.string().nullable().optional(),
   user_id: z.string().nullable().optional(),
   full_name: z.string().nullable().optional(),
   email: z.string().nullable().optional(),
@@ -86,6 +87,7 @@ export const yearlyWrapTotalsSchema = z.object({
 
 export const yearlyWrapResponseSchema = z.object({
   student_id: z.string(),
+  member_id: z.string().nullable().optional(),
   full_name: z.string().nullable().optional(),
   batch_year: z.number().int().nullable().optional(),
   joined_on: z.string().nullable().optional(),

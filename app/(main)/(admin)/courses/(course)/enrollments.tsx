@@ -5,7 +5,7 @@ import { useAdminCourse } from '@/contexts/AdminCourseContext';
 import { useAuth } from '@/contexts/AuthContext';
 import Button from '@/components/primitives/Button';
 import { listEnrollments, enrollStudents, removeEnrollment } from '@/services/courses';
-import { formatBatchAndYear } from '@/utils/ethiopian-calendar';
+import { formatMemberIdentity } from '@/utils/ethiopian-calendar';
 
 export default function AdminCourseEnrollments() {
   const { colors } = useThemeTokens();
@@ -39,7 +39,7 @@ export default function AdminCourseEnrollments() {
         <View key={e.id || e.student_id} style={{ paddingVertical:6, borderBottomColor: colors.borderSubtle, borderBottomWidth:1, flexDirection:'row', justifyContent:'space-between', alignItems:'center' }}>
           <View>
             <Text style={{ color: colors.charcoal }}>{e.student_name || e.student_id}</Text>
-            <Text style={{ color: colors.textMuted, fontSize:12 }}>{formatBatchAndYear(e.batch_year, e.year_of_study, e.academic_year) || '-'}</Text>
+            <Text style={{ color: colors.textMuted, fontSize:12 }}>{formatMemberIdentity(e.member_id, e.batch_year, e.year_of_study, e.academic_year) || '-'}</Text>
           </View>
           <Pressable onPress={async () => { if (!token || !courseId || !e.id) return; await removeEnrollment(token, courseId, e.id); await refresh(); }}>
             <Text style={{ color: colors.danger, fontSize:12 }}>Remove</Text>

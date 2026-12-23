@@ -15,6 +15,7 @@ import {
 import { listStudents } from '@/services/families';
 import type { GraduationCandidate } from '@/schemas/graduation';
 import type { StudentSummary } from '@/schemas/student';
+import { formatMemberIdentity } from '@/utils/ethiopian-calendar';
 
 export default function AdminGraduationScreen() {
   const { token } = useAuth();
@@ -166,8 +167,7 @@ export default function AdminGraduationScreen() {
                       <View style={{ flex: 1 }}>
                         <Typography variant="body">{cand.full_name || cand.student_id}</Typography>
                         <Typography variant="bodySmMuted">
-                          {cand.batch_year != null ? `Batch ${cand.batch_year}` : 'No batch'}
-                          {cand.year_of_study != null ? ` · Year ${cand.year_of_study}` : ''}
+                          {formatMemberIdentity(cand.member_id, cand.batch_year, cand.year_of_study) || 'No batch'}
                         </Typography>
                       </View>
                       <Typography variant="bodySm" style={{ color: checked ? colors.primary : colors.textMuted }}>
@@ -213,7 +213,7 @@ export default function AdminGraduationScreen() {
                   <View style={{ flex: 1 }}>
                     <Typography variant="body">{s.full_name || s.id}</Typography>
                     <Typography variant="bodySmMuted">
-                      {s.batch_year != null ? `Batch ${s.batch_year}` : 'No batch'}
+                      {formatMemberIdentity(s.member_id, s.batch_year, s.year_of_study) || 'No batch'}
                       {s.graduated_ec_year != null ? ` · Graduated ${s.graduated_ec_year} E.C.` : ''}
                     </Typography>
                   </View>

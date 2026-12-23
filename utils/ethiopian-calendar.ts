@@ -41,6 +41,23 @@ export function formatBatchAndYear(
   return '';
 }
 
+export function formatMemberIdentity(
+  memberId?: string | null,
+  batchYear?: number | null,
+  yearOfStudyVal?: number | null,
+  legacyAcademicYear?: string | null
+): string {
+  const parts: string[] = [];
+  if (memberId && memberId.trim()) {
+    parts.push(memberId.trim());
+  }
+  const batchAndYear = formatBatchAndYear(batchYear, yearOfStudyVal, legacyAcademicYear);
+  if (batchAndYear) {
+    parts.push(batchAndYear);
+  }
+  return parts.join(' · ');
+}
+
 export function getBatchYearOptions(
   count: number = 7,
   currentEcYear: number = ethiopianYear()

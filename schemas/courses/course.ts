@@ -126,6 +126,7 @@ export const resourceCommentsListSchema = z.object({
 export const enrollmentListItemSchema = z.object({
   id: z.string().nullable().optional(),
   student_id: z.string(),
+  member_id: z.string().nullable().optional(),
   completed_at: isoDateTimeSchema.nullable().optional(),
   student_name: z.string().nullable().optional(),
   department: z.string().nullable().optional(),
@@ -138,6 +139,7 @@ export const enrollmentListItemSchema = z.object({
 
 export const enrollmentCandidateSchema = z.object({
   student_id: z.string(),
+  member_id: z.string().nullable().optional(),
   student_name: z.string().nullable().optional(),
   department: z.string().nullable().optional(),
   academic_year: z.string().nullable().optional(),

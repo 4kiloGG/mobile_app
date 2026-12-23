@@ -2,6 +2,7 @@ import {
   ethiopianYear,
   yearOfStudy,
   formatBatchAndYear,
+  formatMemberIdentity,
   getBatchYearOptions,
 } from '@/utils/ethiopian-calendar';
 
@@ -26,6 +27,13 @@ describe('ethiopian-calendar utils', () => {
     expect(formatBatchAndYear(2016, 4, 'senior')).toBe('Batch 2016 · Year 4');
     expect(formatBatchAndYear(null, null, 'senior')).toBe('Senior');
     expect(formatBatchAndYear(null, null, null)).toBe('');
+  });
+
+  it('formats member identity with member_id, batch, and year', () => {
+    expect(formatMemberIdentity('GG-2016-0042', 2017, 4, 'senior')).toBe('GG-2016-0042 · Batch 2017 · Year 4');
+    expect(formatMemberIdentity('GG-2016-0042', null, null, null)).toBe('GG-2016-0042');
+    expect(formatMemberIdentity(null, 2017, 3, null)).toBe('Batch 2017 · Year 3');
+    expect(formatMemberIdentity(null, null, null, null)).toBe('');
   });
 
   it('builds descending batch year options', () => {

@@ -6,6 +6,7 @@ import Card from '@/components/primitives/Card';
 import { Typography } from '@/components/primitives/Typography';
 import { getMyYearlyWrap } from '@/services/graduation';
 import type { YearlyWrapResponse } from '@/schemas/graduation';
+import { formatMemberIdentity } from '@/utils/ethiopian-calendar';
 
 export default function YearlyWrapScreen() {
   const { token } = useAuth();
@@ -62,10 +63,9 @@ export default function YearlyWrapScreen() {
               Status: {data.account_status}
               {data.graduated_ec_year ? ` · Graduated ${data.graduated_ec_year} E.C.` : ''}
             </Typography>
-            {data.batch_year != null ? (
+            {data.member_id || data.batch_year != null ? (
               <Typography variant="bodySmMuted">
-                Batch {data.batch_year}
-                {data.year_of_study != null ? ` · Year ${data.year_of_study}` : ''}
+                {formatMemberIdentity(data.member_id, data.batch_year, data.year_of_study)}
               </Typography>
             ) : null}
           </Card>

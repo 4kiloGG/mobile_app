@@ -10,6 +10,7 @@ export const repeatRequestStatusEnum = z.enum([
 export const repeatRequestItemSchema = z.object({
   id: z.string(),
   student_id: z.string(),
+  member_id: z.string().nullable().optional(),
   student_name: z.string().nullable().optional(),
   from_batch_year: z.number().int(),
   to_batch_year: z.number().int(),

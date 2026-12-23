@@ -30,6 +30,7 @@ export type BatchHistoryEntry = z.infer<typeof batchHistoryEntrySchema>;
 export const profileSchema = z.object({
   id: z.string().optional().nullable(),
   user_id: z.string(),
+  member_id: z.string().optional().nullable(),
   first_name: z.string().optional().nullable(),
   last_name: z.string().optional().nullable(),
   email: z.email().optional().nullable(),

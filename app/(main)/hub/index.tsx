@@ -12,7 +12,7 @@ import ProfileHeader from '@/components/composite/ProfileHeader';
 import { getMyProfile, getProfilePhotoSignedUrl } from '@/services/profile';
 import { useFocusEffect } from '@react-navigation/native';
 import type { Profile } from '@/schemas/profile';
-import { formatBatchAndYear } from '@/utils/ethiopian-calendar';
+import { formatMemberIdentity } from '@/utils/ethiopian-calendar';
 
 // Helper function to format academic year
 function formatAcademicYear(year: string | null | undefined): string {
@@ -166,13 +166,13 @@ export default function HubScreen() {
               </View>
             )}
 
-            {/* Batch & Year */}
+            {/* Member ID, Batch & Year */}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
               <Ionicons name="school-outline" size={18} color={colors.textMuted} />
               <View style={{ flex: 1 }}>
-                <Typography variant="bodySmMuted" style={{ marginBottom: 2 }}>Batch & Year</Typography>
+                <Typography variant="bodySmMuted" style={{ marginBottom: 2 }}>Member ID & Batch</Typography>
                 <Typography variant="body">
-                  {formatBatchAndYear(profile?.batch_year, profile?.year_of_study, profile?.academic_year) || 'Not set — pick your batch in Edit Profile'}
+                  {formatMemberIdentity(profile?.member_id, profile?.batch_year, profile?.year_of_study, profile?.academic_year) || 'Not set — pick your batch in Edit Profile'}
                 </Typography>
               </View>
             </View>
