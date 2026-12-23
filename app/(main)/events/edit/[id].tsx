@@ -147,6 +147,8 @@ export default function EditEventScreen() {
               description: event.description,
               starts_at: event.starts_at,
               ends_at: event.ends_at,
+              qr_opens_at: event.qr_opens_at,
+              qr_closes_at: event.qr_closes_at,
               location: event.location,
               image_path: event.image_path,
               image_alt: event.image_alt,

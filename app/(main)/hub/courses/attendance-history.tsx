@@ -11,6 +11,7 @@ export default function CourseAttendanceHistoryScreen() {
   const { offeringId: offeringIdParam } = useLocalSearchParams<{ offeringId?: string }>();
   const { colors } = useThemeTokens();
   const {
+    offering,
     offeringId,
     setOffering,
     hydrated,
@@ -82,6 +83,8 @@ export default function CourseAttendanceHistoryScreen() {
         range={windowStatusRange}
         offeringId={resolvedOfferingId}
         weekId={windowStatus?.week?.week.id ?? null}
+        runId={offering?.run_id ?? null}
+        weekNumber={windowStatus?.week?.week.week_number ?? null}
       />
 
       <View style={{ gap: 12 }}>

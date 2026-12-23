@@ -138,6 +138,7 @@ export const enrollmentListSchema = z.object({
 export const courseOfferingSchema = z.object({
   id: z.string(),
   course_id: z.string(),
+  run_id: z.string().nullable().optional(),
   label: z.string().nullable().optional(),
   cohort: z.string().nullable().optional(),
   meeting_day: meetingDayEnum,

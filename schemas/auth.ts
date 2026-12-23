@@ -8,7 +8,7 @@ export const loginSchema = z.object({
 export type LoginInput = z.infer<typeof loginSchema>;
 
 // Account status enum for approval flow
-export const accountStatusSchema = z.enum(['active', 'pending', 'rejected']);
+export const accountStatusSchema = z.enum(['active', 'pending', 'rejected', 'disabled', 'inactive']);
 export type AccountStatus = z.infer<typeof accountStatusSchema>;
 
 export const loginResponseSchema = z.object({

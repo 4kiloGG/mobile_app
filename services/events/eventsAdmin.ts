@@ -6,7 +6,9 @@ export interface EventCreatePayload {
   title: string;
   description?: string | null;
   starts_at: string; // ISO
-  ends_at?: string | null;
+  ends_at: string; // ISO (required)
+  qr_opens_at?: string | null;
+  qr_closes_at?: string | null;
   location?: string | null;
   image_path?: string | null;
   image_alt?: string | null;
@@ -17,6 +19,8 @@ export interface EventUpdatePayload {
   description?: string | null;
   starts_at?: string; // ISO
   ends_at?: string | null;
+  qr_opens_at?: string | null;
+  qr_closes_at?: string | null;
   location?: string | null;
   image_path?: string | null;
   image_alt?: string | null;

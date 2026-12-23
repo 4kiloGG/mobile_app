@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { login } from '../services/auth';
 import { getMyProfile } from '../services/profile';
-import { _bindAuthAccess } from '../services/api/client';
+import { _bindAuthAccess, type InactiveAccountStatus } from '../services/api/client';
 import { LoginResponse, AccountStatus } from '../schemas/auth';
 
 
@@ -137,7 +137,22 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     run();
   }, [token, user, profileLoading, persistToken]);
 
-  // Bind auth accessor for API client (refresh flow)
+  // Bind auth accessor for API client (refresh flow & inactive account gating)
+  const accountNotActiveLock = useRef(false);
+  const handleAccountNotActive = useCallback((nextStatus: InactiveAccountStatus = 'inactive') => {
+    if (accountNotActiveLock.current) return;
+    accountNotActiveLock.current = true;
+    setUser(prev => {
+      if (!prev) return prev;
+      const keepSpecific =
+        nextStatus === 'inactive' &&
+        (prev.accountStatus === 'pending' || prev.accountStatus === 'rejected' || prev.accountStatus === 'disabled');
+      return { ...prev, accountStatus: keepSpecific ? prev.accountStatus : nextStatus };
+    });
+    try { router.replace('/(auth)/pending-approval' as any); } catch {}
+    setTimeout(() => { accountNotActiveLock.current = false; }, 1500);
+  }, [router]);
+
   useEffect(() => {
     _bindAuthAccess(() => {
       return {
@@ -149,10 +164,13 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
         },
         onInvalid: () => {
           handleSessionLost();
+        },
+        onAccountNotActive: (nextStatus) => {
+          handleAccountNotActive(nextStatus);
         }
       };
     });
-    }, [token, user, persistToken]);
+  }, [token, user, persistToken, handleAccountNotActive]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const res = await login({ email, password });
@@ -214,7 +232,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     status,
     loading: (status === 'initializing') || loading || profileLoading,
     isAuthenticated: status === 'authenticated' && !!user,
-    isAdmin: !!user && (user.role === 'admin' || user.role === 'superadmin'),
+    isAdmin: !!user && user.role === 'admin',
     signIn,
     signOut,
     markProfileComplete,

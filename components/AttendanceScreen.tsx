@@ -19,6 +19,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import QRScanner from './QRScanner';
 import { markAttendanceQR } from '@/services/attendance';
 import { AttendanceResponse } from '@/schemas/attendance';
+import { formatAttendanceError } from '@/utils/attendance-errors';
 
 interface AttendanceScreenProps {
   onBack?: () => void;
@@ -55,21 +56,8 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
       
     } catch (error: any) {
       setShowScanner(false);
-      
-      // Handle specific error cases
-      const errorMessage = error.message || 'Failed to mark attendance';
-      
-      if (errorMessage.includes('invalid_qr_payload')) {
-        Alert.alert('Invalid QR Code', 'This QR code is not valid for attendance tracking.');
-      } else if (errorMessage.includes('not_found')) {
-        Alert.alert('Not Found', 'The course or event associated with this QR code was not found.');
-      } else if (errorMessage.includes('student_profile_not_found')) {
-        Alert.alert('Profile Error', 'Student profile not found. Please complete your profile first.');
-      } else if (errorMessage.includes('duplicate')) {
-        Alert.alert('Already Marked', 'Your attendance has already been recorded for this session.');
-      } else {
-        Alert.alert('Error', errorMessage);
-      }
+      const { title, message } = formatAttendanceError(error);
+      Alert.alert(title, message);
     } finally {
       setIsProcessing(false);
     }

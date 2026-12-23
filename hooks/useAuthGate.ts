@@ -43,34 +43,25 @@ export function useAuthGate() {
 
     // Handle user account status and profile completion
     if (user) {
-      if (user.accountStatus === 'pending') {
-        // User is waiting for admin approval
+      const accountStatus = user.accountStatus ?? 'active';
+      if (accountStatus !== 'active') {
+        // Pending, rejected, disabled, or otherwise inactive accounts see the pending/blocked screen
         if (primary !== 'pending-approval') {
           router.replace('/(auth)/pending-approval');
         }
         return;
       }
 
-      if (user.accountStatus === 'rejected') {
-        // User was rejected, send back to login
-        if (!isAuthRoute) {
-          router.replace('/(auth)/login');
+      if (!user.profileComplete) {
+        // User needs to complete profile
+        if (!isOnboardingRoute) {
+          router.replace('/(onboarding)/complete-profile');
         }
         return;
-      }
-
-      if (user.accountStatus === 'active') {
-        if (!user.profileComplete) {
-          // User needs to complete profile
-          if (!isOnboardingRoute) {
-            router.replace('/(onboarding)/complete-profile');
-          }
-          return;
-        } else {
-          // User is fully set up, redirect away from auth screens
-          if (isAuthRoute || isOnboardingRoute || pathname === '/') {
-            router.replace('/(main)');
-          }
+      } else {
+        // User is fully set up, redirect away from auth screens
+        if (isAuthRoute || isOnboardingRoute || pathname === '/') {
+          router.replace('/(main)');
         }
       }
     }

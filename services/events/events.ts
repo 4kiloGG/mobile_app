@@ -6,10 +6,13 @@ export interface EventSummary {
   description?: string | null;
   starts_at: string;
   ends_at?: string | null;
+  qr_opens_at?: string | null;
+  qr_closes_at?: string | null;
   location?: string | null;
   created_at: string;
   image_path?: string | null;
   image_alt?: string | null;
+  attended?: boolean;
 }
 
 export interface UpcomingEventsResponse {

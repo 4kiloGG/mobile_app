@@ -44,40 +44,48 @@ describe('services/attendance cache invalidation', () => {
     const result = await markAttendanceQR('token', 'qr-code');
 
     expect(apiPost).toHaveBeenCalledWith('/attendance/qr', expect.any(Object), 'token');
-  expect(mockInvalidateOfferingSchedule).toHaveBeenCalledWith('off-123');
-  expect(mockInvalidateAttendanceWindow).toHaveBeenCalledWith('off-123');
+    expect(mockInvalidateOfferingSchedule).toHaveBeenCalledWith('off-123');
+    expect(mockInvalidateAttendanceWindow).toHaveBeenCalledWith('off-123');
     const expectedResponse = { ...rawResponse, timestamp: new Date(timestamp) };
     expect(result).toEqual(expectedResponse);
   });
 
-  it('invalidates caches for each manual attendance record', async () => {
+  it('invalidates caches once per offering for manual attendance outcomes', async () => {
     const payload = {
-      moderator_id: 'mod-1',
       course_offering_id: 'off-456',
+      week_id: 'wk-1',
       student_ids: ['student-1', 'student-2'],
     };
 
     const timestampManual = new Date().toISOString();
     const rawResponses = [
       {
-        id: 'att-1',
         student_id: 'student-1',
-        course_id: null,
-        course_offering_id: 'off-456',
-        event_id: null,
-        timestamp: timestampManual,
-        method: 'manual' as const,
-        recorded_by: 'mod-1',
+        outcome: 'marked' as const,
+        record: {
+          id: 'att-1',
+          student_id: 'student-1',
+          course_id: null,
+          course_offering_id: 'off-456',
+          event_id: null,
+          timestamp: timestampManual,
+          method: 'manual' as const,
+          recorded_by: 'mod-1',
+        },
       },
       {
-        id: 'att-2',
         student_id: 'student-2',
-        course_id: null,
-        course_offering_id: 'off-456',
-        event_id: null,
-        timestamp: timestampManual,
-        method: 'manual' as const,
-        recorded_by: 'mod-1',
+        outcome: 'already_marked' as const,
+        record: {
+          id: 'att-2',
+          student_id: 'student-2',
+          course_id: null,
+          course_offering_id: 'off-456',
+          event_id: null,
+          timestamp: timestampManual,
+          method: 'manual' as const,
+          recorded_by: 'mod-1',
+        },
       },
     ];
 
@@ -86,30 +94,28 @@ describe('services/attendance cache invalidation', () => {
     const result = await markAttendanceManual('token', payload);
 
     expect(apiPost).toHaveBeenCalledWith('/attendance/manual', payload, 'token');
-    expect(mockInvalidateOfferingSchedule).toHaveBeenCalledTimes(2);
+    expect(mockInvalidateOfferingSchedule).toHaveBeenCalledTimes(1);
     expect(mockInvalidateOfferingSchedule).toHaveBeenCalledWith('off-456');
-    expect(mockInvalidateAttendanceWindow).toHaveBeenCalledTimes(2);
-    const expectedResponses = rawResponses.map(item => ({ ...item, timestamp: new Date(item.timestamp) }));
+    expect(mockInvalidateAttendanceWindow).toHaveBeenCalledTimes(1);
+    const expectedResponses = rawResponses.map(item => ({
+      ...item,
+      record: { ...item.record, timestamp: new Date(item.record.timestamp) },
+    }));
     expect(result).toEqual(expectedResponses);
   });
 
-  it('falls back to payload offering id when response omits it', async () => {
+  it('falls back to payload offering id when response omits record offering id', async () => {
     const payload = {
-      moderator_id: 'mod-2',
       course_offering_id: 'off-789',
+      week_id: 'wk-2',
       student_ids: ['student-3'],
     };
 
     const responses = [
       {
-        id: 'att-3',
         student_id: 'student-3',
-        course_id: null,
-        course_offering_id: null,
-        event_id: null,
-        timestamp: new Date().toISOString(),
-        method: 'manual' as const,
-        recorded_by: 'mod-2',
+        outcome: 'not_registered' as const,
+        record: null,
       },
     ];
 
@@ -117,7 +123,7 @@ describe('services/attendance cache invalidation', () => {
 
     await markAttendanceManual('token', payload);
 
-  expect(mockInvalidateOfferingSchedule).toHaveBeenCalledWith('off-789');
-  expect(mockInvalidateAttendanceWindow).toHaveBeenCalledWith('off-789');
+    expect(mockInvalidateOfferingSchedule).toHaveBeenCalledWith('off-789');
+    expect(mockInvalidateAttendanceWindow).toHaveBeenCalledWith('off-789');
   });
 });

@@ -93,7 +93,7 @@ export default function ForumDetailScreen() {
           fadeAnim={fadeAnim}
           slideAnim={slideAnim}
           categoryIcon={categoryIcon}
-          commentCount={0} // Will be updated when we integrate CommentSystem
+          commentCount={post.comment_count ?? 0}
         />
       </DetailPageHeader>
 
@@ -109,7 +109,7 @@ export default function ForumDetailScreen() {
           fadeAnim={fadeAnim}
           slideAnim={slideAnim}
           categoryIcon={categoryIcon}
-          commentCount={0} // Will be updated when we integrate CommentSystem
+          commentCount={post.comment_count ?? 0}
         />
 
         {/* Enhanced Comments Section */}
