@@ -92,6 +92,14 @@ export default function AdminDashboard() {
             </Card>
           </Pressable>
         </View>
+        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+          <Pressable onPress={() => router.push('/(main)/(admin)/attendance-analytics' as any)}>
+            <Card>
+              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Attendance Analytics</Typography>
+              <Typography variant="bodySmMuted">Separate course and event attendance figures by year and batch.</Typography>
+            </Card>
+          </Pressable>
+        </View>
       </View>
     </ScrollView>
   );
