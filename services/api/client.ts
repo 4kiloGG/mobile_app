@@ -78,6 +78,15 @@ function normalizeError(input: any, status?: number): ApiErrorShape {
       };
     }
 
+    if (lower === 'account_graduated') {
+      return {
+        code: 'account_graduated',
+        message: 'Your account is graduated and read-only.',
+        status,
+        meta: { rawMessage: trimmed },
+      };
+    }
+
     if (lower === 'event_qr_not_live') {
       return {
         code: 'event_qr_not_live',

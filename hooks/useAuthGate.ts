@@ -44,10 +44,18 @@ export function useAuthGate() {
     // Handle user account status and profile completion
     if (user) {
       const accountStatus = user.accountStatus ?? 'active';
-      if (accountStatus !== 'active') {
+      if (accountStatus !== 'active' && accountStatus !== 'graduated') {
         // Pending, rejected, disabled, or otherwise inactive accounts see the pending/blocked screen
         if (primary !== 'pending-approval') {
           router.replace('/(auth)/pending-approval');
+        }
+        return;
+      }
+
+      if (accountStatus === 'graduated') {
+        // Graduated accounts are read-only and skip onboarding.
+        if (isAuthRoute || isOnboardingRoute || pathname === '/') {
+          router.replace('/(main)');
         }
         return;
       }

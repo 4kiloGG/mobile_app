@@ -8,6 +8,8 @@ export const studentSummarySchema = z.object({
   batch_year: z.number().int().nullable().optional(),
   joined_on: z.string().nullable().optional(),
   year_of_study: z.number().int().nullable().optional(),
+  account_status: z.string().nullable().optional(),
+  graduated_ec_year: z.number().int().nullable().optional(),
 });
 export type StudentSummary = z.infer<typeof studentSummarySchema>;
 

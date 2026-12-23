@@ -34,13 +34,14 @@ const languageOptions = languageEnum.options.map(option => ({
 
 export default function EditProfileScreen() {
   const { colors, spacing } = useThemeTokens();
-  const { token } = useAuth();
+  const { token, isGraduated: authGraduated } = useAuth();
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [photo, setPhoto] = useState<ProfilePhotoValue | null>(null);
   const [initialUrl, setInitialUrl] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const isGraduated = authGraduated || profile?.account_verified === 'graduated';
 
   // Form fields
   const [firstName, setFirstName] = useState('');
@@ -147,6 +148,14 @@ export default function EditProfileScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: spacing[6] }}
       >
+        {isGraduated ? (
+          <Card className="mb-4" style={{ marginHorizontal: 20 }}>
+            <Typography variant="headingSm" style={{ marginBottom: 4 }}>Graduated · Read-Only</Typography>
+            <Typography variant="bodySmMuted">
+              Graduated accounts cannot edit profile details or request a repeat year.
+            </Typography>
+          </Card>
+        ) : null}
         <Card className="mb-4" style={{ marginHorizontal: 20 }}>
           <Typography variant="body" className="font-inter-semibold text-base mb-3">Profile Photo</Typography>
           <ProfilePhotoPicker
@@ -218,13 +227,15 @@ export default function EditProfileScreen() {
                   <Typography variant="bodySmMuted">
                     Batch can only be changed by an admin or through a repeat request.
                   </Typography>
-                  <View style={{ alignSelf: 'flex-start', marginTop: 4 }}>
-                    <Button
-                      title="Request Repeat Year"
-                      variant="outline"
-                      onPress={() => router.push('/(main)/more/settings/repeat-request' as any)}
-                    />
-                  </View>
+                  {!isGraduated ? (
+                    <View style={{ alignSelf: 'flex-start', marginTop: 4 }}>
+                      <Button
+                        title="Request Repeat Year"
+                        variant="outline"
+                        onPress={() => router.push('/(main)/more/settings/repeat-request' as any)}
+                      />
+                    </View>
+                  ) : null}
                 </View>
               ) : (
                 <Select
@@ -299,14 +310,16 @@ export default function EditProfileScreen() {
           </View>
         </Card>
 
-        <View style={{ marginHorizontal: 20, marginTop: spacing[2] }}>
-          <Button
-            title={saving ? 'Saving…' : 'Save Changes'}
-            disabled={saving}
-            onPress={handleSave}
-            variant="solid"
-          />
-        </View>
+        {!isGraduated ? (
+          <View style={{ marginHorizontal: 20, marginTop: spacing[2] }}>
+            <Button
+              title={saving ? 'Saving…' : 'Save Changes'}
+              disabled={saving}
+              onPress={handleSave}
+              variant="solid"
+            />
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );

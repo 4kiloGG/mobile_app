@@ -39,6 +39,8 @@ export const profileSchema = z.object({
   joined_on: z.string().optional().nullable(),
   year_of_study: z.number().int().optional().nullable(),
   account_verified: z.string().optional().nullable(),
+  graduated_at: z.string().optional().nullable(),
+  graduated_ec_year: z.number().int().optional().nullable(),
   department: departmentEnum.optional().nullable(),
   role: z.string().optional().nullable(),
   gender: genderEnum.optional().nullable(),

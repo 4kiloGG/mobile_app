@@ -36,12 +36,13 @@ function getFullName(profile: Profile | null): string {
 }
 
 export default function HubScreen() {
-  const { user, token, signOut } = useAuth();
+  const { user, token, signOut, isGraduated: authGraduated } = useAuth();
   const { colors, spacing } = useThemeTokens();
   const router = useRouter();
   const [showAttendance, setShowAttendance] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
+  const isGraduated = authGraduated || profile?.account_verified === 'graduated';
 
   const loadProfile = useCallback(async () => {
     if (!token) return;
@@ -95,30 +96,45 @@ export default function HubScreen() {
         paddingBottom: 16
       }}>
         <Typography variant="headingLg">My Hub</Typography>
-        <Pressable
-          onPress={() => setShowAttendance(true)}
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 22,
-            backgroundColor: colors.accent,
-            alignItems: 'center',
-            justifyContent: 'center',
-            shadowColor: colors.shadowTint,
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.1,
-            shadowRadius: 4,
-            elevation: 3,
-          }}
-        >
-          <Ionicons name="qr-code" size={24} color={colors.surface} />
-        </Pressable>
+        {!isGraduated ? (
+          <Pressable
+            accessibilityLabel="Open QR scanner"
+            onPress={() => setShowAttendance(true)}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              backgroundColor: colors.accent,
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: colors.shadowTint,
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.1,
+              shadowRadius: 4,
+              elevation: 3,
+            }}
+          >
+            <Ionicons name="qr-code" size={24} color={colors.surface} />
+          </Pressable>
+        ) : null}
       </View>
 
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 72 }}
       >
+        {isGraduated ? (
+          <Card className="mb-4" style={{ borderColor: colors.borderSubtle, borderWidth: 1 }}>
+            <Typography variant="headingSm" style={{ marginBottom: 4 }}>
+              Graduated · Read-Only
+            </Typography>
+            <Typography variant="bodySmMuted">
+              {profile?.graduated_ec_year
+                ? `Graduated in ${profile.graduated_ec_year} E.C. Your history and yearly wraps stay available; registration, check-in, and posting are disabled.`
+                : 'Your history and yearly wraps stay available; registration, check-in, and posting are disabled.'}
+            </Typography>
+          </Card>
+        ) : null}
         <Card className="mb-4">
           <ProfileHeader
             title={getFullName(profile)}
@@ -210,13 +226,22 @@ export default function HubScreen() {
           </View>
 
           <View style={{ marginTop: spacing[4], gap: spacing[2] }}>
-            <Button
-              title="Edit Profile"
-              variant="solid"
-              onPress={() => router.push('/(main)/more/settings/profile' as any)}
-            />
+            {!isGraduated ? (
+              <Button
+                title="Edit Profile"
+                variant="solid"
+                onPress={() => router.push('/(main)/more/settings/profile' as any)}
+              />
+            ) : null}
             <Button title="Logout" variant="outline" onPress={() => signOut()} />
           </View>
+        </Card>
+        <Card className="mb-4">
+          <Typography variant="body" className="font-inter-semibold text-base mb-1">Yearly Wrap & History</Typography>
+          <Typography variant="bodySmMuted" className="mb-2">Review your courses, attendance, events, family, and batch history by year.</Typography>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/yearly-wrap' as any)}>
+            <Typography variant="body" className="text-primary">Open</Typography>
+          </Pressable>
         </Card>
         <Card className="mb-4">
           <Typography variant="body" className="font-inter-semibold text-base mb-1">My Family</Typography>

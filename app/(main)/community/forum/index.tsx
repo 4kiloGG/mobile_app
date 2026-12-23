@@ -12,7 +12,7 @@ import { listen, AppEvents } from '@/utils/appEvents';
 
 export default function ForumListScreen() {
   const { colors } = useThemeTokens();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isGraduated } = useAuth();
   const router = useRouter();
   const [items, setItems] = useState<ForumPost[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -52,7 +52,7 @@ export default function ForumListScreen() {
         ListHeaderComponent={
           <View className="px-1 mb-4 flex-row items-center justify-between">
             <Typography variant="headingLg">Forum</Typography>
-            {isAuthenticated && (
+            {isAuthenticated && !isGraduated && (
               <TouchableOpacity onPress={()=> router.push('/(main)/community/forum/create')} className="px-3 py-1 rounded-md bg-primary">
                 <Typography className="text-white" variant="bodySm">New</Typography>
               </TouchableOpacity>

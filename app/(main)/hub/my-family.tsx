@@ -9,7 +9,7 @@ import Button from '@/components/primitives/Button';
 import TextField from '@/components/primitives/TextField';
 
 export default function MyFamilyScreen() {
-  const { token } = useAuth();
+  const { token, isGraduated } = useAuth();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -118,7 +118,7 @@ export default function MyFamilyScreen() {
     <View style={{ flex:1, padding:16, backgroundColor: colors.bg }}>
       <Text style={{ fontSize:20, fontWeight:'600', marginBottom:8, color: colors.charcoal }}>{family.code} {family.name ? `– ${family.name}` : ''}</Text>
       {/* Leave request banner / action */}
-      {leaveLoading ? null : (
+      {isGraduated || leaveLoading ? null : (
         openReq ? (
           <Card padded style={{ marginBottom: 12, borderColor: colors.borderSubtle, borderWidth: 1 }}>
             <Text style={{ color: colors.charcoal, fontWeight: '600', marginBottom: 4 }}>Leave request pending</Text>
