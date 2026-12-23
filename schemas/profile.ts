@@ -48,6 +48,7 @@ export const profileSchema = z.object({
   language: languageEnum.optional().nullable(),
   profile_image_path: z.string().optional().nullable(),
   profile_image_url: z.string().url().optional().nullable(),
+  telegram_username: z.string().optional().nullable(),
 });
 
 export type Profile = z.infer<typeof profileSchema>;
@@ -63,6 +64,7 @@ export const profileUpdateSchema = z
     gender: genderEnum.optional(),
     language: languageEnum.optional(),
     profile_image_path: z.string().min(1, 'Profile photo required').optional(),
+    telegram_username: z.string().max(40).optional(),
   })
   .refine(data => Object.keys(data).length > 0, { message: 'No changes provided' });
 

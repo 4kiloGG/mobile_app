@@ -1,0 +1,114 @@
+import { apiGet, apiPost, apiRequest } from './api/client';
+import {
+  CourseRegistrationRequestItem,
+  CourseRun,
+  CourseRunDispatchResponse,
+  DispatchChannel,
+  DispatchMode,
+  RegistrationRequestStatus,
+  RespondRegistrationRequestResponse,
+  courseRegistrationRequestListResponseSchema,
+  courseRunDispatchResponseSchema,
+  courseRunListResponseSchema,
+  courseRunSchema,
+  respondRegistrationRequestResponseSchema,
+} from '@/schemas/course-runs';
+
+export async function listCourseRuns(token: string, courseId: string): Promise<CourseRun[]> {
+  const raw = await apiGet(`/courses/${encodeURIComponent(courseId)}/runs`, token);
+  const parsed = courseRunListResponseSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Malformed course runs response');
+  return parsed.data.items;
+}
+
+export async function createCourseRun(
+  token: string,
+  courseId: string,
+  payload: {
+    ec_year?: number;
+    batch_year?: number | null;
+    semester_id?: string | null;
+    spans_full_year?: boolean;
+    starts_on?: string | null;
+    ends_on?: string | null;
+  }
+): Promise<CourseRun> {
+  const raw = await apiPost(`/courses/${encodeURIComponent(courseId)}/runs`, payload, token);
+  const parsed = courseRunSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Malformed course run response');
+  return parsed.data;
+}
+
+export async function updateCourseRun(
+  token: string,
+  runId: string,
+  payload: {
+    status?: 'open' | 'closed' | 'completed';
+    starts_on?: string;
+    ends_on?: string;
+    extended_until?: string;
+  }
+): Promise<CourseRun> {
+  const raw = await apiRequest(`/course-runs/${encodeURIComponent(runId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+    token,
+  });
+  const parsed = courseRunSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Malformed course run response');
+  return parsed.data;
+}
+
+export async function dispatchCourseRun(
+  token: string,
+  runId: string,
+  payload: {
+    mode: DispatchMode;
+    student_ids?: string[];
+    channels?: DispatchChannel[];
+    note?: string;
+  }
+): Promise<CourseRunDispatchResponse> {
+  const raw = await apiPost(`/course-runs/${encodeURIComponent(runId)}/dispatch`, payload, token);
+  const parsed = courseRunDispatchResponseSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Malformed dispatch response');
+  return parsed.data;
+}
+
+export async function listRunRegistrationRequests(
+  token: string,
+  runId: string,
+  status?: RegistrationRequestStatus
+): Promise<CourseRegistrationRequestItem[]> {
+  const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+  const raw = await apiGet(`/course-runs/${encodeURIComponent(runId)}/registration-requests${qs}`, token);
+  const parsed = courseRegistrationRequestListResponseSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Malformed registration requests response');
+  return parsed.data.items;
+}
+
+export async function listMyRegistrationRequests(
+  token: string,
+  status?: RegistrationRequestStatus
+): Promise<CourseRegistrationRequestItem[]> {
+  const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+  const raw = await apiGet(`/course-runs/registration-requests/me${qs}`, token);
+  const parsed = courseRegistrationRequestListResponseSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Malformed registration requests response');
+  return parsed.data.items;
+}
+
+export async function respondToRegistrationRequest(
+  token: string,
+  requestId: string,
+  decision: 'accept' | 'decline'
+): Promise<RespondRegistrationRequestResponse> {
+  const raw = await apiPost(
+    `/course-runs/registration-requests/${encodeURIComponent(requestId)}/respond`,
+    { decision },
+    token
+  );
+  const parsed = respondRegistrationRequestResponseSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Malformed respond registration request response');
+  return parsed.data;
+}

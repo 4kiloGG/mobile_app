@@ -47,6 +47,7 @@ export default function EditProfileScreen() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
+  const [telegramUsername, setTelegramUsername] = useState('');
   const [batchYear, setBatchYear] = useState<string | null>(null);
   const [department, setDepartment] = useState<string | null>(null);
   const [gender, setGender] = useState<string | null>(null);
@@ -66,6 +67,7 @@ export default function EditProfileScreen() {
         setFirstName(profileData.first_name || '');
         setLastName(profileData.last_name || '');
         setPhone(profileData.phone || '');
+        setTelegramUsername(profileData.telegram_username || '');
         setBatchYear(profileData.batch_year != null ? String(profileData.batch_year) : null);
         setDepartment(profileData.department || null);
         setGender(profileData.gender || null);
@@ -89,6 +91,9 @@ export default function EditProfileScreen() {
     if (firstName.trim() !== (profile?.first_name || '')) updates.first_name = firstName.trim() || undefined;
     if (lastName.trim() !== (profile?.last_name || '')) updates.last_name = lastName.trim() || undefined;
     if (phone.trim() !== (profile?.phone || '')) updates.phone = phone.trim() || undefined;
+    if (telegramUsername.trim() !== (profile?.telegram_username || '')) {
+      updates.telegram_username = telegramUsername.trim();
+    }
     if (profile?.batch_year == null && batchYear) {
       updates.batch_year = Number(batchYear);
     }
@@ -206,6 +211,20 @@ export default function EditProfileScreen() {
               keyboardType="phone-pad"
               leftIcon={<Ionicons name="call-outline" size={20} color={colors.textMuted} />}
               error={errors.phone}
+            />
+
+            <TextField
+              variant="floating"
+              label="Telegram Username"
+              value={telegramUsername}
+              onChangeText={(val) => {
+                setTelegramUsername(val);
+                setErrors(prev => ({ ...prev, telegram_username: undefined }));
+              }}
+              placeholder="e.g. @username"
+              autoCapitalize="none"
+              leftIcon={<Ionicons name="paper-plane-outline" size={20} color={colors.textMuted} />}
+              error={errors.telegram_username}
             />
           </View>
         </Card>
