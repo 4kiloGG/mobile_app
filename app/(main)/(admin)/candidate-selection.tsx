@@ -155,9 +155,15 @@ export default function CandidateSelectionScreen() {
       if (activeRole === 'apostle' && (selected.mother.has(id) || selected.father.has(id))) return false;
       // Gender filter for mother
       if (activeRole === 'mother' && s.gender && s.gender.toLowerCase() !== 'female') return false;
-      // Year filter
+      // Year filter (supports computed year_of_study and legacy academic_year)
       const year = yearFilter[activeRole];
-      if (year !== 'all' && s.academic_year && s.academic_year !== year) return false;
+      if (year !== 'all') {
+        if (s.year_of_study != null) {
+          if (String(s.year_of_study) !== year) return false;
+        } else if (s.academic_year && s.academic_year !== year) {
+          return false;
+        }
+      }
       return true;
     });
   }, [students, selected, activeRole, yearFilter]);

@@ -1,6 +1,11 @@
 import { apiGet, apiRequest, apiUpload } from './api/client';
 import { Platform } from 'react-native';
-import { Profile, ProfileUpdateInput } from '../schemas/profile';
+import { Profile, ProfileUpdateInput, BatchHistoryEntry, batchHistoryEntrySchema } from '../schemas/profile';
+import { z } from 'zod';
+
+const batchHistoryListSchema = z.object({
+  items: z.array(batchHistoryEntrySchema),
+});
 
 export interface MeProfileResponse {
   profile: Profile;
@@ -42,4 +47,13 @@ export async function uploadProfilePhoto(token: string, params: UploadParams) {
 
 export async function getProfilePhotoSignedUrl(token: string, expiresIn: number = 3600) {
   return apiGet<{ url: string; expires_in: number }>(`/profile/me/photo/signed-url?expires_in=${expiresIn}`, token);
+}
+
+export async function getMyBatchHistory(token: string): Promise<BatchHistoryEntry[]> {
+  const raw = await apiGet('/profile/me/batch-history', token);
+  const parsed = batchHistoryListSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error('Malformed batch history response');
+  }
+  return parsed.data.items;
 }

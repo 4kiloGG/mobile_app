@@ -10,13 +10,11 @@ import ProfilePhotoPicker, { ProfilePhotoValue } from '@/components/forms/Profil
 import { getMyProfile, updateMyProfile } from '@/services/profile';
 import TextField from '@/components/primitives/TextField';
 import Select from '@/components/primitives/Select';
-import { academicYearEnum, departmentEnum, genderEnum, languageEnum, profileUpdateSchema } from '@/schemas/profile';
+import { departmentEnum, genderEnum, languageEnum, profileUpdateSchema } from '@/schemas/profile';
 import type { Profile } from '@/schemas/profile';
+import { formatBatchAndYear, getBatchYearOptions } from '@/utils/ethiopian-calendar';
 
-const academicYearOptions = academicYearEnum.options.map(year => ({
-  label: year.charAt(0).toUpperCase() + year.slice(1).replace(/_/g, ' '),
-  value: year
-}));
+const batchYearOptions = getBatchYearOptions();
 
 const departmentOptions = departmentEnum.options.map(dept => ({
   label: dept.charAt(0).toUpperCase() + dept.slice(1).replace(/_/g, ' '),
@@ -46,7 +44,7 @@ export default function EditProfileScreen() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
-  const [academicYear, setAcademicYear] = useState<string | null>(null);
+  const [batchYear, setBatchYear] = useState<string | null>(null);
   const [department, setDepartment] = useState<string | null>(null);
   const [gender, setGender] = useState<string | null>(null);
   const [language, setLanguage] = useState<string | null>(null);
@@ -65,7 +63,7 @@ export default function EditProfileScreen() {
         setFirstName(profileData.first_name || '');
         setLastName(profileData.last_name || '');
         setPhone(profileData.phone || '');
-        setAcademicYear(profileData.academic_year || null);
+        setBatchYear(profileData.batch_year != null ? String(profileData.batch_year) : null);
         setDepartment(profileData.department || null);
         setGender(profileData.gender || null);
         setLanguage(profileData.language || null);
@@ -88,7 +86,9 @@ export default function EditProfileScreen() {
     if (firstName.trim() !== (profile?.first_name || '')) updates.first_name = firstName.trim() || undefined;
     if (lastName.trim() !== (profile?.last_name || '')) updates.last_name = lastName.trim() || undefined;
     if (phone.trim() !== (profile?.phone || '')) updates.phone = phone.trim() || undefined;
-    if (academicYear !== profile?.academic_year) updates.academic_year = academicYear || undefined;
+    if (profile?.batch_year == null && batchYear) {
+      updates.batch_year = Number(batchYear);
+    }
     if (department !== profile?.department) updates.department = department || undefined;
     if (gender !== profile?.gender) updates.gender = gender || undefined;
     if (language !== profile?.language) updates.language = language || undefined;
@@ -115,7 +115,11 @@ export default function EditProfileScreen() {
     try {
       setSaving(true);
       setErrors({});
-      await updateMyProfile(token, parsed.data);
+      const updated = await updateMyProfile(token, parsed.data);
+      if (updated?.profile) {
+        setProfile(updated.profile);
+        setBatchYear(updated.profile.batch_year != null ? String(updated.profile.batch_year) : null);
+      }
       Alert.alert('Profile Updated', 'Your profile has been updated successfully.');
     } catch (e: any) {
       Alert.alert('Update Failed', e?.message || 'Please try again.');
@@ -202,18 +206,29 @@ export default function EditProfileScreen() {
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginBottom: spacing[2] }}>
                 <Ionicons name="school-outline" size={20} color={colors.textMuted} />
-                <Typography variant="bodySm" style={{ color: colors.textMuted }}>Academic Year</Typography>
+                <Typography variant="bodySm" style={{ color: colors.textMuted }}>Batch & Year</Typography>
               </View>
-              <Select
-                value={academicYear}
-                options={academicYearOptions}
-                onChange={(val) => {
-                  setAcademicYear(val);
-                  setErrors(prev => ({ ...prev, academic_year: undefined }));
-                }}
-                error={errors.academic_year}
-                placeholder="Select your academic year"
-              />
+              {profile?.batch_year != null ? (
+                <View style={{ gap: 4 }}>
+                  <Typography variant="body">
+                    {formatBatchAndYear(profile.batch_year, profile.year_of_study, profile.academic_year)}
+                  </Typography>
+                  <Typography variant="bodySmMuted">
+                    Batch can only be changed by an admin or through a repeat request.
+                  </Typography>
+                </View>
+              ) : (
+                <Select
+                  value={batchYear}
+                  options={batchYearOptions}
+                  onChange={(val) => {
+                    setBatchYear(val);
+                    setErrors(prev => ({ ...prev, batch_year: undefined }));
+                  }}
+                  error={errors.batch_year}
+                  placeholder="Select your batch (E.C. year joined)"
+                />
+              )}
             </View>
 
             <View>

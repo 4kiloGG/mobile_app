@@ -41,11 +41,24 @@ export async function getFamilyMembers(token: string, familyId: string) {
   try { return apiFamilyMembersResponseSchema.parse(raw); } catch { return raw; }
 }
 
-export async function listStudents(token: string, params: { search?: string; department?: string; academic_year?: string; limit?: number; cursor?: string } = {}) {
+export async function listStudents(
+  token: string,
+  params: {
+    search?: string;
+    department?: string;
+    academic_year?: string;
+    batch_year?: number;
+    unassigned_only?: boolean;
+    limit?: number;
+    cursor?: string;
+  } = {}
+) {
   const q: string[] = [];
   if (params.search) q.push(`search=${encodeURIComponent(params.search)}`);
   if (params.department) q.push(`department=${encodeURIComponent(params.department)}`);
   if (params.academic_year) q.push(`academic_year=${encodeURIComponent(params.academic_year)}`);
+  if (params.batch_year != null) q.push(`batch_year=${encodeURIComponent(String(params.batch_year))}`);
+  if (params.unassigned_only) q.push('unassigned_only=true');
   if (params.limit) q.push(`limit=${params.limit}`);
   if (params.cursor) q.push(`cursor=${encodeURIComponent(params.cursor)}`);
   const qs = q.length ? `?${q.join('&')}` : '';

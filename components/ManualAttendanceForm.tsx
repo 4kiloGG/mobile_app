@@ -20,6 +20,7 @@ import { getCourseOfferings, getOfferingSchedule } from '@/services/courses';
 import { listUpcomingEvents } from '@/services/events/events';
 import { apiGet } from '@/services/api/client';
 import type { ManualMarkResult, ManualOutcome } from '@/schemas/attendance';
+import { formatBatchAndYear } from '@/utils/ethiopian-calendar';
 
 interface Course {
   id: string;
@@ -51,6 +52,8 @@ interface Student {
   id: string;
   full_name: string;
   academic_year?: string;
+  batch_year?: number | null;
+  year_of_study?: number | null;
   email?: string;
 }
 
@@ -220,6 +223,19 @@ export default function ManualAttendanceForm({
     };
   }, [visible, token, selectedOfferingId, forcedTarget]);
 
+  const batchFilterOptions = useMemo(() => {
+    const batches = Array.from(
+      new Set(students.map(s => s.batch_year).filter((b): b is number => typeof b === 'number'))
+    ).sort((a, b) => b - a);
+    if (batches.length > 0) {
+      return batches.map(b => ({ key: `batch:${b}`, label: `Batch ${b}`, batchYear: b }));
+    }
+    const years = Array.from(
+      new Set(students.map(s => s.academic_year).filter((y): y is string => Boolean(y && y.trim())))
+    );
+    return years.map(y => ({ key: `year:${y}`, label: y, legacyYear: y }));
+  }, [students]);
+
   // Filter students based on search
   useEffect(() => {
     if (!studentSearch.trim()) {
@@ -231,6 +247,7 @@ export default function ManualAttendanceForm({
           student =>
             student.full_name.toLowerCase().includes(q) ||
             student.id.toLowerCase().includes(q) ||
+            (student.batch_year != null && String(student.batch_year).includes(q)) ||
             (student.academic_year && student.academic_year.toLowerCase().includes(q))
         )
       );
@@ -297,10 +314,12 @@ export default function ManualAttendanceForm({
     setSelectedStudents(new Set());
   };
 
-  const selectByYear = (year: string) => {
+  const selectByBatchOption = (opt: { batchYear?: number; legacyYear?: string }) => {
     const next = new Set(selectedStudents);
     students
-      .filter(student => student.academic_year === year)
+      .filter(student =>
+        opt.batchYear != null ? student.batch_year === opt.batchYear : student.academic_year === opt.legacyYear
+      )
       .forEach(student => next.add(student.id));
     setSelectedStudents(next);
   };
@@ -664,14 +683,14 @@ export default function ManualAttendanceForm({
                   </View>
 
                   <View style={styles.yearFilters}>
-                    {['freshman', 'sophomore', 'junior', 'senior'].map(year => (
+                    {batchFilterOptions.map(opt => (
                       <Pressable
-                        key={year}
-                        onPress={() => selectByYear(year)}
+                        key={opt.key}
+                        onPress={() => selectByBatchOption(opt)}
                         style={[styles.yearButton, { backgroundColor: colors.accent + '20' }]}
                       >
                         <Text style={[styles.yearButtonText, { color: colors.accent }]}>
-                          {year}
+                          {opt.label}
                         </Text>
                       </Pressable>
                     ))}
@@ -698,7 +717,7 @@ export default function ManualAttendanceForm({
                               {student.full_name}
                             </Text>
                             <Text style={[styles.studentDetails, { color: colors.textMuted }]}>
-                              {student.academic_year || 'No year'} • {student.id}
+                              {formatBatchAndYear(student.batch_year, student.year_of_study, student.academic_year) || 'No batch'} • {student.id}
                             </Text>
                           </View>
                           <View

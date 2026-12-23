@@ -4,6 +4,7 @@ import { Typography } from '@/components/primitives/Typography';
 import Card from '@/components/primitives/Card';
 import { spacing } from '@/theme/spacing';
 import { StudentSummary } from '@/schemas/student';
+import { formatBatchAndYear } from '@/utils/ethiopian-calendar';
 
 export type RoleCategory = 'mother' | 'father' | 'apostle';
 
@@ -32,7 +33,7 @@ export const CandidateSelectionList: React.FC<Props> = ({ students, selected, ac
       >
         <View style={{ flex:1 }}>
           <Typography variant="bodySm" style={{ marginBottom: 2 }}>{item.full_name || item.id}</Typography>
-          <Typography variant="bodyXs" style={{ opacity: 0.7 }}>{[item.department, item.academic_year].filter(Boolean).join(' • ')}</Typography>
+          <Typography variant="bodyXs" style={{ opacity: 0.7 }}>{[item.department, formatBatchAndYear(item.batch_year, item.year_of_study, item.academic_year)].filter(Boolean).join(' • ')}</Typography>
         </View>
         {isSelected && <RoleBadge role={activeRole} />}
       </Pressable>

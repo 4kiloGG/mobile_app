@@ -9,6 +9,7 @@ import { spacing } from '@/theme/spacing';
 import { useToast } from '@/components/primitives/Toast';
 import Card from '@/components/primitives/Card';
 import { StudentSummary } from '@/schemas/student';
+import { formatBatchAndYear } from '@/utils/ethiopian-calendar';
 
 // Minimal scaffolding screen (Phase 3 start)
 export default function AllocationPreviewScreen(){
@@ -30,8 +31,17 @@ export default function AllocationPreviewScreen(){
   const [allowNewFamilies, setAllowNewFamilies] = useState(true);
   const [replaceApostles, setReplaceApostles] = useState(true);
 
-  // Only show unassigned freshmen
-  const freshmen = useMemo(() => students.filter(s => (s.academic_year === '1' || s.academic_year === 'freshman') && !assignedIds.has(s.id)), [students, assignedIds]);
+  // Only show unassigned Year-1 students (by computed year_of_study or legacy academic_year)
+  const freshmen = useMemo(
+    () =>
+      students.filter(
+        s =>
+          (s.year_of_study === 1 ||
+            (s.year_of_study == null && (s.academic_year === '1' || s.academic_year === 'freshman'))) &&
+          !assignedIds.has(s.id)
+      ),
+    [students, assignedIds]
+  );
 
   const load = useCallback(async () => {
     if(!token) return;
@@ -159,7 +169,7 @@ export default function AllocationPreviewScreen(){
                   <Pressable key={f.id} onPress={() => toggleFreshman(f.id)} style={{ paddingVertical: 8, paddingHorizontal: 8, flexDirection:'row', alignItems:'center', backgroundColor: sel ? colors.primary + '22' : 'transparent', borderRadius: 8 }}>
                     <View style={{ flex:1 }}>
                       <Typography variant="bodySm" numberOfLines={1}>{f.full_name || f.id}</Typography>
-                      <Typography variant="bodyXs" style={{ opacity:0.6 }}>{[f.department, f.academic_year].filter(Boolean).join(' • ')}</Typography>
+                      <Typography variant="bodyXs" style={{ opacity:0.6 }}>{[f.department, formatBatchAndYear(f.batch_year, f.year_of_study, f.academic_year)].filter(Boolean).join(' • ')}</Typography>
                     </View>
                     <Typography variant="bodyXs" style={{ color: sel ? colors.primary : colors.textSubtle }}>{sel ? 'Selected' : 'Tap'}</Typography>
                   </Pressable>
