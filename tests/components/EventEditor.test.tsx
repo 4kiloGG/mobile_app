@@ -111,6 +111,55 @@ describe('EventEditor', () => {
           ends_at: '2026-12-25T20:00:00Z',
           qr_opens_at: '2026-12-25T17:00:00Z',
           qr_closes_at: '2026-12-25T19:30:00Z',
+          reminder_offsets_minutes: [1440],
+        })
+      );
+    });
+  });
+
+  it('allows toggling multiple reminder presets', async () => {
+    const onSubmit = jest.fn().mockResolvedValue(undefined);
+    const { getByText } = render(
+      <EventEditor
+        initial={{
+          title: 'Conference',
+          starts_at: '2026-12-25T18:00:00Z',
+          ends_at: '2026-12-25T20:00:00Z',
+        }}
+        onSubmit={onSubmit}
+      />
+    );
+
+    fireEvent.press(getByText('1 hour before'));
+    fireEvent.press(getByText('Save'));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          reminder_offsets_minutes: [1440, 60],
+        })
+      );
+    });
+  });
+
+  it('allows disabling reminders completely', async () => {
+    const onSubmit = jest.fn().mockResolvedValue(undefined);
+    const { getByText } = render(
+      <EventEditor
+        initial={{
+          title: 'Quiet Gathering',
+          starts_at: '2026-12-25T18:00:00Z',
+          ends_at: '2026-12-25T20:00:00Z',
+        }}
+        onSubmit={onSubmit}
+      />
+    );
+
+    fireEvent.press(getByText('No reminders'));
+    fireEvent.press(getByText('Save'));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          reminder_offsets_minutes: [],
         })
       );
     });

@@ -151,6 +151,7 @@ export default function EditEventScreen() {
               qr_opens_at: event.qr_opens_at,
               qr_closes_at: event.qr_closes_at,
               location: event.location,
+              reminder_offsets_minutes: event.reminder_offsets_minutes,
               image_path: event.image_path,
               image_alt: event.image_alt,
             }}

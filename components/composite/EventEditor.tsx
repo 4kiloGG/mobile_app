@@ -12,6 +12,13 @@ import { useToast } from '@/components/primitives/Toast';
 import { listEventTypes, type EventType } from '@/services/events/events';
 
 const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+const REMINDER_PRESETS: { label: string; minutes: number }[] = [
+  { label: '1 hour before', minutes: 60 },
+  { label: '3 hours before', minutes: 180 },
+  { label: '1 day before', minutes: 1440 },
+  { label: '2 days before', minutes: 2880 },
+  { label: '1 week before', minutes: 10080 },
+];
 
 interface EventInitial {
   title?: string;
@@ -22,6 +29,7 @@ interface EventInitial {
   qr_opens_at?: string | null;
   qr_closes_at?: string | null;
   location?: string | null;
+  reminder_offsets_minutes?: number[];
   image_path?: string | null;
   image_alt?: string | null;
 }
@@ -40,6 +48,7 @@ interface Props {
     qr_opens_at?: string | null;
     qr_closes_at?: string | null;
     location?: string | null;
+    reminder_offsets_minutes: number[];
     image_path?: string | null;
     image_alt?: string | null;
   }) => Promise<void>;
@@ -66,6 +75,16 @@ export default function EventEditor({ initial, eventTypes: eventTypesProp, loadi
   const [endsAt, setEndsAt] = useState(initial?.ends_at || '');
   const [qrOpensAt, setQrOpensAt] = useState(initial?.qr_opens_at || '');
   const [qrClosesAt, setQrClosesAt] = useState(initial?.qr_closes_at || '');
+  const [reminderOffsets, setReminderOffsets] = useState<number[]>(
+    initial?.reminder_offsets_minutes !== undefined ? initial.reminder_offsets_minutes : [1440]
+  );
+
+  const toggleReminderOffset = (minutes: number) => {
+    setReminderOffsets(prev => {
+      const next = prev.includes(minutes) ? prev.filter(m => m !== minutes) : [...prev, minutes];
+      return next.sort((a, b) => b - a);
+    });
+  };
   const [image, setImage] = useState<{ path: string; url: string; alt?: string | null } | null>(initial?.image_path ? { path: initial.image_path, url: initial.image_path, alt: initial.image_alt } : null);
   const [alt, setAlt] = useState(initial?.image_alt || '');
   const [error, setError] = useState<string | null>(null);
@@ -222,6 +241,7 @@ export default function EventEditor({ initial, eventTypes: eventTypesProp, loadi
         qr_opens_at: qrOpensAt.trim() || null,
         qr_closes_at: qrClosesAt.trim() || null,
         location: location.trim() || null,
+        reminder_offsets_minutes: reminderOffsets,
         image_path: image?.path,
         image_alt: alt || null,
       });
@@ -388,6 +408,58 @@ export default function EventEditor({ initial, eventTypes: eventTypesProp, loadi
         editable={!submitting && !loading}
         style={[baseInputStyle, { marginBottom: 14 }]}
       />
+
+      <View style={{ marginBottom: 14 }}>
+        <Typography variant="bodySmMuted" style={{ color: textMuted, marginBottom: 8 }}>
+          Scheduled Reminders
+        </Typography>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Pressable
+            onPress={() => setReminderOffsets([])}
+            disabled={submitting || loading}
+            style={{
+              paddingVertical: 6,
+              paddingHorizontal: 12,
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: reminderOffsets.length === 0 ? primaryColor : borderColor,
+              backgroundColor: reminderOffsets.length === 0 ? primaryColor : bgSurface,
+            }}
+          >
+            <Typography
+              variant="bodySm"
+              style={{ color: reminderOffsets.length === 0 ? colors.primaryContrast : textColor }}
+            >
+              No reminders
+            </Typography>
+          </Pressable>
+          {REMINDER_PRESETS.map(preset => {
+            const selected = reminderOffsets.includes(preset.minutes);
+            return (
+              <Pressable
+                key={preset.minutes}
+                onPress={() => toggleReminderOffset(preset.minutes)}
+                disabled={submitting || loading}
+                style={{
+                  paddingVertical: 6,
+                  paddingHorizontal: 12,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: selected ? primaryColor : borderColor,
+                  backgroundColor: selected ? primaryColor : bgSurface,
+                }}
+              >
+                <Typography
+                  variant="bodySm"
+                  style={{ color: selected ? colors.primaryContrast : textColor }}
+                >
+                  {preset.label}
+                </Typography>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
       <View style={{ marginBottom: 14 }}>
         <MarkdownToolbar onAction={onAction} previewing={preview} />
       </View>
