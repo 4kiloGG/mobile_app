@@ -116,6 +116,14 @@ export default function AdminDashboard() {
             </Card>
           </Pressable>
         </View>
+        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+          <Pressable onPress={() => router.push('/(main)/(admin)/reports' as any)}>
+            <Card>
+              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Reports</Typography>
+              <Typography variant="bodySmMuted">Generate & archive PDF, CSV, and Excel reports with Amharic support and stamp footers.</Typography>
+            </Card>
+          </Pressable>
+        </View>
       </View>
     </ScrollView>
   );
