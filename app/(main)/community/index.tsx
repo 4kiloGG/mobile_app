@@ -56,14 +56,14 @@ export default function CommunityScreen() {
     if (forumLoading) return;
     setForumLoading(true);
     try {
-      const res = await fetchForumPosts({ limit: 20 });
+      const res = await fetchForumPosts({ limit: 20 }, token ?? undefined);
       setForumPosts(res.items);
     } catch (e) { 
       console.warn('Failed to load forum posts:', e); 
     } finally { 
       setForumLoading(false); 
     }
-  }, [forumLoading]);
+  }, [forumLoading, token]);
 
   useEffect(() => {
     loadBlogPosts(true);

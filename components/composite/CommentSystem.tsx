@@ -30,7 +30,7 @@ interface CommentWithReplies {
 
 export function CommentSystem({ postId, type, title }: CommentSystemProps) {
   const { colors } = useThemeTokens();
-  const { token, isAuthenticated, user, isAdmin } = useAuth();
+  const { token, isAuthenticated, user, isAdmin, isGraduated } = useAuth();
   const { show } = useToast();
 
   const [commentsWithReplies, setCommentsWithReplies] = useState<CommentWithReplies[]>([]);
@@ -128,7 +128,8 @@ export function CommentSystem({ postId, type, title }: CommentSystemProps) {
             parent_id: commentId,
             limit: 10,
             cursor: currentComment?.repliesCursor
-          }
+          },
+          token || undefined
         );
       }
 
@@ -364,7 +365,20 @@ export function CommentSystem({ postId, type, title }: CommentSystemProps) {
         </View>
 
         {/* Comment input */}
-        {isAuthenticated && (
+        {isAuthenticated && isGraduated && (
+          <View style={{
+            backgroundColor: colors.surfaceAlt,
+            borderRadius: 12,
+            padding: 12,
+            borderWidth: 1,
+            borderColor: colors.borderSubtle,
+          }}>
+            <Typography variant="bodySmMuted">
+              Graduated accounts have read-only access.
+            </Typography>
+          </View>
+        )}
+        {isAuthenticated && !isGraduated && (
           <View style={{
             backgroundColor: colors.surface,
             borderRadius: 16,

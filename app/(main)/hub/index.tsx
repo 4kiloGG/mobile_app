@@ -12,6 +12,7 @@ import ProfileHeader from '@/components/composite/ProfileHeader';
 import { getMyProfile, getProfilePhotoSignedUrl } from '@/services/profile';
 import { useFocusEffect } from '@react-navigation/native';
 import type { Profile } from '@/schemas/profile';
+import { formatMemberIdentity } from '@/utils/ethiopian-calendar';
 
 // Helper function to format academic year
 function formatAcademicYear(year: string | null | undefined): string {
@@ -35,12 +36,13 @@ function getFullName(profile: Profile | null): string {
 }
 
 export default function HubScreen() {
-  const { user, token, signOut } = useAuth();
+  const { user, token, signOut, isGraduated: authGraduated } = useAuth();
   const { colors, spacing } = useThemeTokens();
   const router = useRouter();
   const [showAttendance, setShowAttendance] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
+  const isGraduated = authGraduated || profile?.account_verified === 'graduated';
 
   const loadProfile = useCallback(async () => {
     if (!token) return;
@@ -94,30 +96,45 @@ export default function HubScreen() {
         paddingBottom: 16
       }}>
         <Typography variant="headingLg">My Hub</Typography>
-        <Pressable
-          onPress={() => setShowAttendance(true)}
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 22,
-            backgroundColor: colors.accent,
-            alignItems: 'center',
-            justifyContent: 'center',
-            shadowColor: colors.shadowTint,
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.1,
-            shadowRadius: 4,
-            elevation: 3,
-          }}
-        >
-          <Ionicons name="qr-code" size={24} color={colors.surface} />
-        </Pressable>
+        {!isGraduated ? (
+          <Pressable
+            accessibilityLabel="Open QR scanner"
+            onPress={() => setShowAttendance(true)}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              backgroundColor: colors.accent,
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: colors.shadowTint,
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.1,
+              shadowRadius: 4,
+              elevation: 3,
+            }}
+          >
+            <Ionicons name="qr-code" size={24} color={colors.surface} />
+          </Pressable>
+        ) : null}
       </View>
 
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 72 }}
       >
+        {isGraduated ? (
+          <Card className="mb-4" style={{ borderColor: colors.borderSubtle, borderWidth: 1 }}>
+            <Typography variant="headingSm" style={{ marginBottom: 4 }}>
+              Graduated · Read-Only
+            </Typography>
+            <Typography variant="bodySmMuted">
+              {profile?.graduated_ec_year
+                ? `Graduated in ${profile.graduated_ec_year} E.C. Your history and yearly wraps stay available; registration, check-in, and posting are disabled.`
+                : 'Your history and yearly wraps stay available; registration, check-in, and posting are disabled.'}
+            </Typography>
+          </Card>
+        ) : null}
         <Card className="mb-4">
           <ProfileHeader
             title={getFullName(profile)}
@@ -149,16 +166,16 @@ export default function HubScreen() {
               </View>
             )}
 
-            {/* Academic Year */}
-            {profile?.academic_year && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
-                <Ionicons name="school-outline" size={18} color={colors.textMuted} />
-                <View style={{ flex: 1 }}>
-                  <Typography variant="bodySmMuted" style={{ marginBottom: 2 }}>Academic Year</Typography>
-                  <Typography variant="body">{formatAcademicYear(profile.academic_year)}</Typography>
-                </View>
+            {/* Member ID, Batch & Year */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
+              <Ionicons name="school-outline" size={18} color={colors.textMuted} />
+              <View style={{ flex: 1 }}>
+                <Typography variant="bodySmMuted" style={{ marginBottom: 2 }}>Member ID & Batch</Typography>
+                <Typography variant="body">
+                  {formatMemberIdentity(profile?.member_id, profile?.batch_year, profile?.year_of_study, profile?.academic_year) || 'Not set — pick your batch in Edit Profile'}
+                </Typography>
               </View>
-            )}
+            </View>
 
             {/* Department */}
             {profile?.department && (
@@ -209,13 +226,22 @@ export default function HubScreen() {
           </View>
 
           <View style={{ marginTop: spacing[4], gap: spacing[2] }}>
-            <Button
-              title="Edit Profile"
-              variant="solid"
-              onPress={() => router.push('/(main)/more/settings/profile' as any)}
-            />
+            {!isGraduated ? (
+              <Button
+                title="Edit Profile"
+                variant="solid"
+                onPress={() => router.push('/(main)/more/settings/profile' as any)}
+              />
+            ) : null}
             <Button title="Logout" variant="outline" onPress={() => signOut()} />
           </View>
+        </Card>
+        <Card className="mb-4">
+          <Typography variant="body" className="font-inter-semibold text-base mb-1">Yearly Wrap & History</Typography>
+          <Typography variant="bodySmMuted" className="mb-2">Review your courses, attendance, events, family, and batch history by year.</Typography>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/yearly-wrap' as any)}>
+            <Typography variant="body" className="text-primary">Open</Typography>
+          </Pressable>
         </Card>
         <Card className="mb-4">
           <Typography variant="body" className="font-inter-semibold text-base mb-1">My Family</Typography>
@@ -231,9 +257,21 @@ export default function HubScreen() {
             <Typography variant="body" className="text-primary">Open</Typography>
           </Pressable>
         </Card>
+        {!isGraduated ? (
+          <Card className="mb-4">
+            <Typography variant="body" className="font-inter-semibold text-base mb-1">Course Invitations</Typography>
+            <Typography variant="bodySmMuted" className="mb-2">Accept or decline course registration requests for your batch.</Typography>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/course-invitations' as any)}>
+              <Typography variant="body" className="text-primary">Open</Typography>
+            </Pressable>
+          </Card>
+        ) : null}
         <Card>
-          <Typography variant="body" className="font-inter-semibold text-base mb-2">Coming Soon</Typography>
-          <Typography variant="bodySmMuted">Grades, family points, attendance metrics and more.</Typography>
+          <Typography variant="body" className="font-inter-semibold text-base mb-1">Attendance Scorecard</Typography>
+          <Typography variant="bodySmMuted" className="mb-2">Separate figures for your course sessions and events attended.</Typography>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/scorecard' as any)}>
+            <Typography variant="body" className="text-primary">Open</Typography>
+          </Pressable>
         </Card>
       </ScrollView>
     </View>

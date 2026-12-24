@@ -1,14 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  View, 
-  Text, 
-  Modal, 
-  ScrollView, 
-  Pressable, 
-  Alert, 
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  View,
+  Text,
+  Modal,
+  ScrollView,
+  Pressable,
+  Alert,
   TextInput,
   ActivityIndicator,
-  StyleSheet 
+  StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -16,7 +16,11 @@ import { useThemeTokens } from '@/contexts/ThemeContext';
 import Button from '@/components/primitives/Button';
 import Card from '@/components/primitives/Card';
 import { markAttendanceManual } from '@/services/attendance';
-import type { AttendanceResponse } from '@/schemas/attendance';
+import { getCourseOfferings, getOfferingSchedule } from '@/services/courses';
+import { listUpcomingEvents } from '@/services/events/events';
+import { apiGet } from '@/services/api/client';
+import type { ManualMarkResult, ManualOutcome } from '@/schemas/attendance';
+import { formatBatchAndYear } from '@/utils/ethiopian-calendar';
 
 interface Course {
   id: string;
@@ -25,25 +29,37 @@ interface Course {
   status: string;
 }
 
-interface Event {
+interface OfferingOption {
+  id: string;
+  label?: string | null;
+  cohort?: string | null;
+}
+
+interface WeekOption {
+  id: string;
+  week_number: number;
+  title?: string | null;
+}
+
+interface EventOption {
   id: string;
   title: string;
   starts_at: string;
-  location?: string;
+  location?: string | null;
 }
 
 interface Student {
   id: string;
   full_name: string;
   academic_year?: string;
+  batch_year?: number | null;
+  year_of_study?: number | null;
   email?: string;
 }
 
-interface ForcedTarget {
-  type: 'course' | 'event' | 'offering';
-  id: string;
-  week_id?: string;
-}
+export type ForcedTarget =
+  | { type: 'offering'; id: string; week_id?: string }
+  | { type: 'event'; id: string };
 
 interface ManualAttendanceFormProps {
   visible: boolean;
@@ -52,214 +68,331 @@ interface ManualAttendanceFormProps {
   forcedTarget?: ForcedTarget;
 }
 
-export default function ManualAttendanceForm({ 
-  visible, 
-  onClose, 
+const OUTCOME_META: Record<ManualOutcome, { label: string; colorKey: 'accentGreen' | 'accentBlue' | 'danger' | 'textMuted' }> = {
+  marked: { label: 'Marked', colorKey: 'accentGreen' },
+  already_marked: { label: 'Already marked', colorKey: 'accentBlue' },
+  not_registered: { label: 'Not registered', colorKey: 'danger' },
+  student_not_found: { label: 'Student not found', colorKey: 'textMuted' },
+};
+
+export default function ManualAttendanceForm({
+  visible,
+  onClose,
   token,
   forcedTarget,
 }: ManualAttendanceFormProps) {
   const { colors } = useThemeTokens();
-  
-  // Form state
-  const [targetType, setTargetType] = useState<'course' | 'event' | 'offering' | null>(forcedTarget ? forcedTarget.type : null);
-  const [selectedTargetId, setSelectedTargetId] = useState<string | null>(forcedTarget ? forcedTarget.id : null);
+
+  const [targetType, setTargetType] = useState<'offering' | 'event' | null>(
+    forcedTarget ? forcedTarget.type : null
+  );
+  const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
+  const [selectedOfferingId, setSelectedOfferingId] = useState<string | null>(
+    forcedTarget?.type === 'offering' ? forcedTarget.id : null
+  );
+  const [selectedWeekId, setSelectedWeekId] = useState<string | null>(
+    forcedTarget?.type === 'offering' ? (forcedTarget.week_id ?? null) : null
+  );
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(
+    forcedTarget?.type === 'event' ? forcedTarget.id : null
+  );
   const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
-  
-  // Data state
+
   const [courses, setCourses] = useState<Course[]>([]);
-  const [events, setEvents] = useState<Event[]>([]);
+  const [offerings, setOfferings] = useState<OfferingOption[]>([]);
+  const [weeks, setWeeks] = useState<WeekOption[]>([]);
+  const [events, setEvents] = useState<EventOption[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
-  
-  // UI state
-  const [loading, setLoading] = useState(false);
+  const [results, setResults] = useState<ManualMarkResult[] | null>(null);
+
   const [loadingCourses, setLoadingCourses] = useState(false);
+  const [loadingOfferings, setLoadingOfferings] = useState(false);
+  const [loadingWeeks, setLoadingWeeks] = useState(false);
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  
-  // Search state
+
   const [studentSearch, setStudentSearch] = useState('');
   const [filteredStudents, setFilteredStudents] = useState<Student[]>([]);
 
-  // Load courses
+  const studentNameById = useMemo(() => {
+    const map: Record<string, string> = {};
+    students.forEach(s => {
+      map[s.id] = s.full_name;
+    });
+    return map;
+  }, [students]);
+
   const loadCourses = async () => {
     if (!token) return;
     setLoadingCourses(true);
     try {
-      const response = await fetch(`${process.env.EXPO_PUBLIC_API_BASE_URL}/courses/`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!response.ok) throw new Error('Failed to load courses');
-      const data = await response.json();
+      const data = await apiGet<{ items?: Course[] }>('/courses/', token);
       setCourses(data.items || []);
     } catch (error: any) {
       console.error('Failed to load courses:', error);
-      Alert.alert('Error', 'Failed to load courses');
+      Alert.alert('Error', error?.message || 'Failed to load courses');
     } finally {
       setLoadingCourses(false);
     }
   };
 
-  // Load events
   const loadEvents = async () => {
     if (!token) return;
     setLoadingEvents(true);
     try {
-      const response = await fetch(`${process.env.EXPO_PUBLIC_API_BASE_URL}/events/upcoming?days=30&limit=50`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!response.ok) throw new Error('Failed to load events');
-      const data = await response.json();
+      const data = await listUpcomingEvents({ days: 30, limit: 50 });
       setEvents(data.items || []);
     } catch (error: any) {
       console.error('Failed to load events:', error);
-      Alert.alert('Error', 'Failed to load events');
+      Alert.alert('Error', error?.message || 'Failed to load events');
     } finally {
       setLoadingEvents(false);
     }
   };
 
-  // Load students
   const loadStudents = async () => {
     if (!token) return;
     setLoadingStudents(true);
     try {
-      const response = await fetch(`${process.env.EXPO_PUBLIC_API_BASE_URL}/students/?limit=200`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!response.ok) throw new Error('Failed to load students');
-      const data = await response.json();
+      const data = await apiGet<{ items?: Student[] }>('/students/?limit=200', token);
       setStudents(data.items || []);
       setFilteredStudents(data.items || []);
     } catch (error: any) {
       console.error('Failed to load students:', error);
-      Alert.alert('Error', 'Failed to load students');
+      Alert.alert('Error', error?.message || 'Failed to load students');
     } finally {
       setLoadingStudents(false);
     }
   };
+
+  // Load offerings when a course is selected in standalone mode
+  useEffect(() => {
+    if (!visible || forcedTarget || !token || !selectedCourseId) {
+      if (!forcedTarget) setOfferings([]);
+      return;
+    }
+    let active = true;
+    setLoadingOfferings(true);
+    getCourseOfferings(selectedCourseId, token)
+      .then(list => {
+        if (!active) return;
+        setOfferings(list || []);
+        setSelectedOfferingId(list?.[0]?.id ?? null);
+        setSelectedWeekId(null);
+      })
+      .catch(() => {
+        if (active) setOfferings([]);
+      })
+      .finally(() => {
+        if (active) setLoadingOfferings(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [visible, forcedTarget, token, selectedCourseId]);
+
+  // Load weeks whenever an offering is chosen and no week is forced
+  useEffect(() => {
+    if (!visible || !token || !selectedOfferingId) return;
+    if (forcedTarget?.type === 'offering' && forcedTarget.week_id) {
+      setSelectedWeekId(forcedTarget.week_id);
+      return;
+    }
+    let active = true;
+    setLoadingWeeks(true);
+    getOfferingSchedule(selectedOfferingId, token)
+      .then(schedule => {
+        if (!active) return;
+        const wk = (schedule.weeks || []).map(w => ({
+          id: w.week.id,
+          week_number: w.week.week_number,
+          title: w.week.title,
+        }));
+        setWeeks(wk);
+        setSelectedWeekId(prev => (prev && wk.some(w => w.id === prev) ? prev : (wk[0]?.id ?? null)));
+      })
+      .catch(() => {
+        if (active) setWeeks([]);
+      })
+      .finally(() => {
+        if (active) setLoadingWeeks(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [visible, token, selectedOfferingId, forcedTarget]);
+
+  const batchFilterOptions = useMemo(() => {
+    const batches = Array.from(
+      new Set(students.map(s => s.batch_year).filter((b): b is number => typeof b === 'number'))
+    ).sort((a, b) => b - a);
+    if (batches.length > 0) {
+      return batches.map(b => ({ key: `batch:${b}`, label: `Batch ${b}`, batchYear: b }));
+    }
+    const years = Array.from(
+      new Set(students.map(s => s.academic_year).filter((y): y is string => Boolean(y && y.trim())))
+    );
+    return years.map(y => ({ key: `year:${y}`, label: y, legacyYear: y }));
+  }, [students]);
 
   // Filter students based on search
   useEffect(() => {
     if (!studentSearch.trim()) {
       setFilteredStudents(students);
     } else {
-      const filtered = students.filter(student =>
-        student.full_name.toLowerCase().includes(studentSearch.toLowerCase()) ||
-        student.id.toLowerCase().includes(studentSearch.toLowerCase()) ||
-        (student.academic_year && student.academic_year.toLowerCase().includes(studentSearch.toLowerCase()))
+      const q = studentSearch.toLowerCase();
+      setFilteredStudents(
+        students.filter(
+          student =>
+            student.full_name.toLowerCase().includes(q) ||
+            student.id.toLowerCase().includes(q) ||
+            (student.batch_year != null && String(student.batch_year).includes(q)) ||
+            (student.academic_year && student.academic_year.toLowerCase().includes(q))
+        )
       );
-      setFilteredStudents(filtered);
     }
   }, [studentSearch, students]);
 
-  // Load data when modal opens
+  // Sync forced target and load catalogs on open
   useEffect(() => {
-    if (visible) {
-      // When target is forced (e.g., offering + week from admin tab), skip loading course/event catalogs
-      if (!forcedTarget) {
-        loadCourses();
-        loadEvents();
+    if (!visible) return;
+    setResults(null);
+    if (forcedTarget) {
+      setTargetType(forcedTarget.type);
+      if (forcedTarget.type === 'offering') {
+        setSelectedOfferingId(forcedTarget.id);
+        setSelectedWeekId(forcedTarget.week_id ?? null);
+        setSelectedEventId(null);
+      } else {
+        setSelectedEventId(forcedTarget.id);
+        setSelectedOfferingId(null);
+        setSelectedWeekId(null);
       }
-      loadStudents();
+    } else {
+      void loadCourses();
+      void loadEvents();
     }
+    void loadStudents();
   }, [visible, forcedTarget]);
 
-  const handleClose = () => {
+  const resetSelection = () => {
     setTargetType(forcedTarget ? forcedTarget.type : null);
-    setSelectedTargetId(forcedTarget ? forcedTarget.id : null);
+    setSelectedCourseId(null);
+    setSelectedOfferingId(forcedTarget?.type === 'offering' ? forcedTarget.id : null);
+    setSelectedWeekId(forcedTarget?.type === 'offering' ? (forcedTarget.week_id ?? null) : null);
+    setSelectedEventId(forcedTarget?.type === 'event' ? forcedTarget.id : null);
     setSelectedStudents(new Set());
     setStudentSearch('');
+    setResults(null);
+  };
+
+  const handleClose = () => {
+    resetSelection();
     onClose();
   };
 
+  const handleMarkMore = () => {
+    setSelectedStudents(new Set());
+    setResults(null);
+  };
+
   const toggleStudent = (studentId: string) => {
-    const newSelected = new Set(selectedStudents);
-    if (newSelected.has(studentId)) {
-      newSelected.delete(studentId);
-    } else {
-      newSelected.add(studentId);
-    }
-    setSelectedStudents(newSelected);
+    const next = new Set(selectedStudents);
+    if (next.has(studentId)) next.delete(studentId);
+    else next.add(studentId);
+    setSelectedStudents(next);
   };
 
   const selectAllVisibleStudents = () => {
-    const newSelected = new Set(selectedStudents);
-    filteredStudents.forEach(student => {
-      newSelected.add(student.id);
-    });
-    setSelectedStudents(newSelected);
+    const next = new Set(selectedStudents);
+    filteredStudents.forEach(student => next.add(student.id));
+    setSelectedStudents(next);
   };
 
   const clearAllStudents = () => {
     setSelectedStudents(new Set());
   };
 
-  const selectByYear = (year: string) => {
-    const newSelected = new Set(selectedStudents);
+  const selectByBatchOption = (opt: { batchYear?: number; legacyYear?: string }) => {
+    const next = new Set(selectedStudents);
     students
-      .filter(student => student.academic_year === year)
-      .forEach(student => newSelected.add(student.id));
-    setSelectedStudents(newSelected);
+      .filter(student =>
+        opt.batchYear != null ? student.batch_year === opt.batchYear : student.academic_year === opt.legacyYear
+      )
+      .forEach(student => next.add(student.id));
+    setSelectedStudents(next);
   };
 
+  const hasValidTarget =
+    (targetType === 'event' && Boolean(selectedEventId)) ||
+    (targetType === 'offering' && Boolean(selectedOfferingId) && Boolean(selectedWeekId));
+
   const handleSubmit = async () => {
-    if (!token || !targetType || !selectedTargetId || selectedStudents.size === 0) {
+    if (!token || selectedStudents.size === 0) {
       Alert.alert('Error', 'Please select a target and at least one student');
+      return;
+    }
+
+    let payload:
+      | { course_offering_id: string; week_id: string; student_ids: string[] }
+      | { event_id: string; student_ids: string[] };
+
+    if (targetType === 'event' && selectedEventId) {
+      payload = {
+        event_id: selectedEventId,
+        student_ids: Array.from(selectedStudents),
+      };
+    } else if (targetType === 'offering' && selectedOfferingId && selectedWeekId) {
+      payload = {
+        course_offering_id: selectedOfferingId,
+        week_id: selectedWeekId,
+        student_ids: Array.from(selectedStudents),
+      };
+    } else {
+      Alert.alert(
+        'Select Target',
+        targetType === 'offering'
+          ? 'Please select an offering and week before marking attendance.'
+          : 'Please select a target before marking attendance.'
+      );
       return;
     }
 
     setSubmitting(true);
     try {
-      const payload: any = {
-        moderator_id: '', // Backend resolves from token
-        student_ids: Array.from(selectedStudents),
-      };
-      if (targetType === 'course') {
-        payload.course_id = selectedTargetId;
-      } else if (targetType === 'event') {
-        payload.event_id = selectedTargetId;
-      } else if (targetType === 'offering') {
-        payload.course_offering_id = selectedTargetId;
-      }
-      if (forcedTarget?.week_id) {
-        payload.week_id = forcedTarget.week_id;
-      }
-
-      const result = await markAttendanceManual(token, payload);
-      
-      Alert.alert(
-        'Success', 
-        `Successfully marked attendance for ${result.length} student(s)`,
-        [{ text: 'OK', onPress: handleClose }]
-      );
+      const outcomes = await markAttendanceManual(token, payload);
+      setResults(outcomes);
     } catch (error: any) {
       console.error('Failed to mark attendance:', error);
-      Alert.alert('Error', error.message || 'Failed to mark attendance');
+      Alert.alert('Error', error?.message || 'Failed to mark attendance');
     } finally {
       setSubmitting(false);
     }
   };
 
   const getSelectedTargetTitle = () => {
-    if (!selectedTargetId || !targetType) return '';
-    
-    if (targetType === 'course') {
-      const course = courses.find(c => c.id === selectedTargetId);
-      return course ? `${course.code} - ${course.title}` : '';
-    } else if (targetType === 'event') {
-      const event = events.find(e => e.id === selectedTargetId);
-      return event ? event.title : '';
-    } else {
-      return `Offering ${selectedTargetId}`;
+    if (targetType === 'event' && selectedEventId) {
+      const event = events.find(e => e.id === selectedEventId);
+      return event ? event.title : `Event ${selectedEventId}`;
     }
+    if (targetType === 'offering' && selectedOfferingId) {
+      const offering = offerings.find(o => o.id === selectedOfferingId);
+      const label = offering?.label || offering?.cohort || `Offering ${selectedOfferingId}`;
+      const wk = weeks.find(w => w.id === selectedWeekId);
+      return wk ? `${label} · Week ${wk.week_number}` : label;
+    }
+    return '';
   };
+
+  const needsWeekPicker =
+    targetType === 'offering' &&
+    Boolean(selectedOfferingId) &&
+    !(forcedTarget?.type === 'offering' && forcedTarget.week_id);
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
       <View style={[styles.container, { backgroundColor: colors.bg }]}>
-        
-        {/* Header */}
         <LinearGradient
           colors={[colors.accent, colors.primaryHover]}
           style={styles.header}
@@ -278,39 +411,94 @@ export default function ManualAttendanceForm({
         </LinearGradient>
 
         <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
-          
-          {/* Step 1: Select Target Type (hidden if forced) */}
-          {!forcedTarget && (
-            <Card style={[styles.card, { backgroundColor: colors.surface }]}>
-              <Text style={[styles.sectionTitle, { color: colors.primary }]}>1. Select Target Type</Text>
-              <View style={styles.targetTypeButtons}>
-                <Pressable
-                  onPress={() => { setTargetType('course'); setSelectedTargetId(null); }}
-                  style={[styles.targetTypeButton, { backgroundColor: targetType === 'course' ? colors.accent + '20' : colors.surfaceAlt, borderColor: targetType === 'course' ? colors.accent : colors.borderSubtle }]}
-                >
-                  <Ionicons name="school" size={20} color={targetType === 'course' ? colors.accent : colors.textMuted} />
-                  <Text style={[styles.targetTypeText, { color: targetType === 'course' ? colors.accent : colors.textMuted }]}>Course</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => { setTargetType('event'); setSelectedTargetId(null); }}
-                  style={[styles.targetTypeButton, { backgroundColor: targetType === 'event' ? colors.accent + '20' : colors.surfaceAlt, borderColor: targetType === 'event' ? colors.accent : colors.borderSubtle }]}
-                >
-                  <Ionicons name="calendar" size={20} color={targetType === 'event' ? colors.accent : colors.textMuted} />
-                  <Text style={[styles.targetTypeText, { color: targetType === 'event' ? colors.accent : colors.textMuted }]}>Event</Text>
-                </Pressable>
+          {results ? (
+            <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
+              <Text style={[styles.sectionTitle, { color: colors.primary }]}>
+                Attendance Results ({results.length})
+              </Text>
+              <View style={styles.resultsList}>
+                {results.map((item, idx) => {
+                  const meta = OUTCOME_META[item.outcome];
+                  const badgeColor = colors[meta.colorKey];
+                  const name = studentNameById[item.student_id] || item.student_id;
+                  return (
+                    <View
+                      key={`${item.student_id}-${idx}`}
+                      style={[styles.resultRow, { borderColor: colors.borderSubtle }]}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.studentName, { color: colors.charcoal }]}>
+                          {name}
+                        </Text>
+                        <Text style={[styles.studentDetails, { color: colors.textMuted }]}>
+                          {item.student_id}
+                        </Text>
+                      </View>
+                      <View style={[styles.outcomeBadge, { backgroundColor: badgeColor + '20' }]}>
+                        <Text style={[styles.outcomeBadgeText, { color: badgeColor }]}>
+                          {meta.label}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+              <View style={styles.resultActions}>
+                <Button title="Mark More" variant="outline" onPress={handleMarkMore} style={{ flex: 1 }} />
+                <Button title="Done" onPress={handleClose} style={{ flex: 1 }} />
               </View>
             </Card>
-          )}
+          ) : (
+            <>
+              {!forcedTarget && (
+                <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
+                  <Text style={[styles.sectionTitle, { color: colors.primary }]}>1. Select Target Type</Text>
+                  <View style={styles.targetTypeButtons}>
+                    <Pressable
+                      onPress={() => {
+                        setTargetType('offering');
+                        setSelectedEventId(null);
+                      }}
+                      style={[
+                        styles.targetTypeButton,
+                        {
+                          backgroundColor: targetType === 'offering' ? colors.accent + '20' : colors.surfaceAlt,
+                          borderColor: targetType === 'offering' ? colors.accent : colors.borderSubtle,
+                        },
+                      ]}
+                    >
+                      <Ionicons name="school" size={20} color={targetType === 'offering' ? colors.accent : colors.textMuted} />
+                      <Text style={[styles.targetTypeText, { color: targetType === 'offering' ? colors.accent : colors.textMuted }]}>
+                        Course Week
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        setTargetType('event');
+                        setSelectedCourseId(null);
+                        setSelectedOfferingId(null);
+                        setSelectedWeekId(null);
+                      }}
+                      style={[
+                        styles.targetTypeButton,
+                        {
+                          backgroundColor: targetType === 'event' ? colors.accent + '20' : colors.surfaceAlt,
+                          borderColor: targetType === 'event' ? colors.accent : colors.borderSubtle,
+                        },
+                      ]}
+                    >
+                      <Ionicons name="calendar" size={20} color={targetType === 'event' ? colors.accent : colors.textMuted} />
+                      <Text style={[styles.targetTypeText, { color: targetType === 'event' ? colors.accent : colors.textMuted }]}>
+                        Event
+                      </Text>
+                    </Pressable>
+                  </View>
+                </Card>
+              )}
 
-          {/* Step 2: Select Specific Target */}
-          {targetType && !forcedTarget && (
-            <Card style={[styles.card, { backgroundColor: colors.surface }]}>
-              <Text style={[styles.sectionTitle, { color: colors.primary }]}>
-                2. Select {targetType === 'course' ? 'Course' : 'Event'}
-              </Text>
-              
-              {targetType === 'course' && (
-                <>
+              {targetType === 'offering' && !forcedTarget && (
+                <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
+                  <Text style={[styles.sectionTitle, { color: colors.primary }]}>2. Select Course & Offering</Text>
                   {loadingCourses ? (
                     <ActivityIndicator size="small" color={colors.accent} />
                   ) : (
@@ -318,13 +506,17 @@ export default function ManualAttendanceForm({
                       {courses.map(course => (
                         <Pressable
                           key={course.id}
-                          onPress={() => setSelectedTargetId(course.id)}
+                          onPress={() => {
+                            setSelectedCourseId(course.id);
+                            setSelectedOfferingId(null);
+                            setSelectedWeekId(null);
+                          }}
                           style={[
                             styles.targetItem,
-                            { 
-                              backgroundColor: selectedTargetId === course.id ? colors.accent + '10' : 'transparent',
-                              borderColor: selectedTargetId === course.id ? colors.accent : colors.borderSubtle
-                            }
+                            {
+                              backgroundColor: selectedCourseId === course.id ? colors.accent + '10' : 'transparent',
+                              borderColor: selectedCourseId === course.id ? colors.accent : colors.borderSubtle,
+                            },
                           ]}
                         >
                           <View style={styles.targetItemContent}>
@@ -335,18 +527,88 @@ export default function ManualAttendanceForm({
                               {course.title}
                             </Text>
                           </View>
-                          {selectedTargetId === course.id && (
+                          {selectedCourseId === course.id && (
                             <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
                           )}
                         </Pressable>
                       ))}
                     </ScrollView>
                   )}
-                </>
+
+                  {selectedCourseId && (
+                    <View style={{ marginTop: 12 }}>
+                      <Text style={[styles.subLabel, { color: colors.charcoal }]}>Offering</Text>
+                      {loadingOfferings ? (
+                        <ActivityIndicator size="small" color={colors.accent} />
+                      ) : offerings.length === 0 ? (
+                        <Text style={[styles.studentDetails, { color: colors.textMuted }]}>
+                          No offerings found for this course.
+                        </Text>
+                      ) : (
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                          {offerings.map(o => (
+                            <Pressable
+                              key={o.id}
+                              onPress={() => {
+                                setSelectedOfferingId(o.id);
+                                setSelectedWeekId(null);
+                              }}
+                              style={[
+                                styles.chip,
+                                {
+                                  borderColor: o.id === selectedOfferingId ? colors.accent : colors.borderSubtle,
+                                  backgroundColor: o.id === selectedOfferingId ? colors.accent : colors.surfaceAlt,
+                                },
+                              ]}
+                            >
+                              <Text style={{ color: o.id === selectedOfferingId ? colors.bg : colors.charcoal, fontWeight: '600' }}>
+                                {o.label || o.cohort || o.id.slice(0, 6)}
+                              </Text>
+                            </Pressable>
+                          ))}
+                        </ScrollView>
+                      )}
+                    </View>
+                  )}
+                </Card>
               )}
 
-              {targetType === 'event' && (
-                <>
+              {needsWeekPicker && (
+                <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
+                  <Text style={[styles.sectionTitle, { color: colors.primary }]}>Select Week (required)</Text>
+                  {loadingWeeks ? (
+                    <ActivityIndicator size="small" color={colors.accent} />
+                  ) : weeks.length === 0 ? (
+                    <Text style={[styles.studentDetails, { color: colors.danger }]}>
+                      No weeks published for this offering yet.
+                    </Text>
+                  ) : (
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                      {weeks.map(w => (
+                        <Pressable
+                          key={w.id}
+                          onPress={() => setSelectedWeekId(w.id)}
+                          style={[
+                            styles.chip,
+                            {
+                              borderColor: w.id === selectedWeekId ? colors.accent : colors.borderSubtle,
+                              backgroundColor: w.id === selectedWeekId ? colors.accent : colors.surfaceAlt,
+                            },
+                          ]}
+                        >
+                          <Text style={{ color: w.id === selectedWeekId ? colors.bg : colors.charcoal, fontWeight: '600' }}>
+                            Week {w.week_number}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </ScrollView>
+                  )}
+                </Card>
+              )}
+
+              {targetType === 'event' && !forcedTarget && (
+                <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
+                  <Text style={[styles.sectionTitle, { color: colors.primary }]}>2. Select Event</Text>
                   {loadingEvents ? (
                     <ActivityIndicator size="small" color={colors.accent} />
                   ) : (
@@ -354,13 +616,13 @@ export default function ManualAttendanceForm({
                       {events.map(event => (
                         <Pressable
                           key={event.id}
-                          onPress={() => setSelectedTargetId(event.id)}
+                          onPress={() => setSelectedEventId(event.id)}
                           style={[
                             styles.targetItem,
-                            { 
-                              backgroundColor: selectedTargetId === event.id ? colors.accent + '10' : 'transparent',
-                              borderColor: selectedTargetId === event.id ? colors.accent : colors.borderSubtle
-                            }
+                            {
+                              backgroundColor: selectedEventId === event.id ? colors.accent + '10' : 'transparent',
+                              borderColor: selectedEventId === event.id ? colors.accent : colors.borderSubtle,
+                            },
                           ]}
                         >
                           <View style={styles.targetItemContent}>
@@ -376,131 +638,126 @@ export default function ManualAttendanceForm({
                               </Text>
                             )}
                           </View>
-                          {selectedTargetId === event.id && (
+                          {selectedEventId === event.id && (
                             <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
                           )}
                         </Pressable>
                       ))}
                     </ScrollView>
                   )}
-                </>
+                </Card>
               )}
-            </Card>
-          )}
 
-          {/* Step 3: Select Students */}
-          {(selectedTargetId || forcedTarget) && (
-            <Card style={[styles.card, { backgroundColor: colors.surface }]}>
-              <Text style={[styles.sectionTitle, { color: colors.primary }]}>
-                3. Select Students ({selectedStudents.size} selected)
-              </Text>
-              
-              {/* Search */}
-              <TextInput
-                placeholder="Search students..."
-                value={studentSearch}
-                onChangeText={setStudentSearch}
-                style={[styles.searchInput, { 
-                  backgroundColor: colors.surfaceAlt, 
-                  borderColor: colors.borderSubtle,
-                  color: colors.charcoal 
-                }]}
-                placeholderTextColor={colors.textMuted}
-              />
-
-              {/* Bulk Actions */}
-              <View style={styles.bulkActions}>
-                <Pressable onPress={selectAllVisibleStudents} style={styles.bulkButton}>
-                  <Text style={[styles.bulkButtonText, { color: colors.accent }]}>
-                    Select All Visible
+              {hasValidTarget && (
+                <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
+                  <Text style={[styles.sectionTitle, { color: colors.primary }]}>
+                    3. Select Students ({selectedStudents.size} selected)
                   </Text>
-                </Pressable>
-                <Pressable onPress={clearAllStudents} style={styles.bulkButton}>
-                  <Text style={[styles.bulkButtonText, { color: colors.danger }]}>
-                    Clear All
-                  </Text>
-                </Pressable>
-              </View>
 
-              {/* Year Filters */}
-              <View style={styles.yearFilters}>
-                {['freshman', 'sophomore', 'junior', 'senior'].map(year => (
-                  <Pressable 
-                    key={year}
-                    onPress={() => selectByYear(year)}
-                    style={[styles.yearButton, { backgroundColor: colors.accent + '20' }]}
-                  >
-                    <Text style={[styles.yearButtonText, { color: colors.accent }]}>
-                      {year}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
+                  <TextInput
+                    placeholder="Search students..."
+                    value={studentSearch}
+                    onChangeText={setStudentSearch}
+                    style={[
+                      styles.searchInput,
+                      {
+                        backgroundColor: colors.surfaceAlt,
+                        borderColor: colors.borderSubtle,
+                        color: colors.charcoal,
+                      },
+                    ]}
+                    placeholderTextColor={colors.textMuted}
+                  />
 
-              {/* Students List */}
-              {loadingStudents ? (
-                <ActivityIndicator size="small" color={colors.accent} />
-              ) : (
-                <ScrollView style={styles.studentsList} nestedScrollEnabled>
-                  {filteredStudents.map(student => (
-                    <Pressable
-                      key={student.id}
-                      onPress={() => toggleStudent(student.id)}
-                      style={[
-                        styles.studentItem,
-                        { 
-                          backgroundColor: selectedStudents.has(student.id) ? colors.accent + '10' : 'transparent',
-                          borderColor: selectedStudents.has(student.id) ? colors.accent : colors.borderSubtle
-                        }
-                      ]}
-                    >
-                      <View style={styles.studentItemContent}>
-                        <Text style={[styles.studentName, { color: colors.charcoal }]}>
-                          {student.full_name}
-                        </Text>
-                        <Text style={[styles.studentDetails, { color: colors.textMuted }]}>
-                          {student.academic_year || 'No year'} • {student.id}
-                        </Text>
-                      </View>
-                      <View style={[
-                        styles.checkbox,
-                        { 
-                          backgroundColor: selectedStudents.has(student.id) ? colors.accent : 'transparent',
-                          borderColor: colors.accent
-                        }
-                      ]}>
-                        {selectedStudents.has(student.id) && (
-                          <Ionicons name="checkmark" size={16} color={colors.surface} />
-                        )}
-                      </View>
+                  <View style={styles.bulkActions}>
+                    <Pressable onPress={selectAllVisibleStudents} style={styles.bulkButton}>
+                      <Text style={[styles.bulkButtonText, { color: colors.accent }]}>
+                        Select All Visible
+                      </Text>
                     </Pressable>
-                  ))}
-                </ScrollView>
-              )}
-            </Card>
-          )}
+                    <Pressable onPress={clearAllStudents} style={styles.bulkButton}>
+                      <Text style={[styles.bulkButtonText, { color: colors.danger }]}>
+                        Clear All
+                      </Text>
+                    </Pressable>
+                  </View>
 
-          {/* Summary */}
-          {(selectedTargetId || forcedTarget) && selectedStudents.size > 0 && (
-            <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.accent }]}>
-              <Text style={[styles.sectionTitle, { color: colors.accent }]}>
-                Summary
-              </Text>
-              <Text style={[styles.summaryText, { color: colors.charcoal }]}>
-                Target: {getSelectedTargetTitle()}
-              </Text>
-              <Text style={[styles.summaryText, { color: colors.charcoal }]}>
-                Students: {selectedStudents.size} selected
-              </Text>
-              {forcedTarget?.week_id ? (
-                <Text style={[styles.summaryText, { color: colors.charcoal }]}>Week: {forcedTarget.week_id}</Text>
-              ) : null}
-            </Card>
+                  <View style={styles.yearFilters}>
+                    {batchFilterOptions.map(opt => (
+                      <Pressable
+                        key={opt.key}
+                        onPress={() => selectByBatchOption(opt)}
+                        style={[styles.yearButton, { backgroundColor: colors.accent + '20' }]}
+                      >
+                        <Text style={[styles.yearButtonText, { color: colors.accent }]}>
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+
+                  {loadingStudents ? (
+                    <ActivityIndicator size="small" color={colors.accent} />
+                  ) : (
+                    <ScrollView style={styles.studentsList} nestedScrollEnabled>
+                      {filteredStudents.map(student => (
+                        <Pressable
+                          key={student.id}
+                          onPress={() => toggleStudent(student.id)}
+                          style={[
+                            styles.studentItem,
+                            {
+                              backgroundColor: selectedStudents.has(student.id) ? colors.accent + '10' : 'transparent',
+                              borderColor: selectedStudents.has(student.id) ? colors.accent : colors.borderSubtle,
+                            },
+                          ]}
+                        >
+                          <View style={styles.studentItemContent}>
+                            <Text style={[styles.studentName, { color: colors.charcoal }]}>
+                              {student.full_name}
+                            </Text>
+                            <Text style={[styles.studentDetails, { color: colors.textMuted }]}>
+                              {formatBatchAndYear(student.batch_year, student.year_of_study, student.academic_year) || 'No batch'} • {student.id}
+                            </Text>
+                          </View>
+                          <View
+                            style={[
+                              styles.checkbox,
+                              {
+                                backgroundColor: selectedStudents.has(student.id) ? colors.accent : 'transparent',
+                                borderColor: colors.accent,
+                              },
+                            ]}
+                          >
+                            {selectedStudents.has(student.id) && (
+                              <Ionicons name="checkmark" size={16} color={colors.surface} />
+                            )}
+                          </View>
+                        </Pressable>
+                      ))}
+                    </ScrollView>
+                  )}
+                </Card>
+              )}
+
+              {hasValidTarget && selectedStudents.size > 0 && (
+                <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.accent }]}>
+                  <Text style={[styles.sectionTitle, { color: colors.accent }]}>
+                    Summary
+                  </Text>
+                  <Text style={[styles.summaryText, { color: colors.charcoal }]}>
+                    Target: {getSelectedTargetTitle()}
+                  </Text>
+                  <Text style={[styles.summaryText, { color: colors.charcoal }]}>
+                    Students: {selectedStudents.size} selected
+                  </Text>
+                </Card>
+              )}
+            </>
           )}
         </ScrollView>
 
-        {/* Submit Button */}
-        {(selectedTargetId || forcedTarget) && selectedStudents.size > 0 && (
+        {!results && hasValidTarget && selectedStudents.size > 0 && (
           <View style={[styles.footer, { backgroundColor: colors.surface }]}>
             <Button
               title={submitting ? 'Marking Attendance...' : 'Mark Attendance'}
@@ -517,53 +774,19 @@ export default function ManualAttendanceForm({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    paddingTop: 60,
-    paddingBottom: 20,
-    paddingHorizontal: 20,
-  },
-  headerContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    marginLeft: 12,
-  },
-  closeButton: {
-    padding: 8,
-  },
-  content: {
-    flex: 1,
-  },
-  contentContainer: {
-    padding: 20,
-  },
-  card: {
-    marginBottom: 20,
-    padding: 20,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 16,
-  },
-  targetTypeButtons: {
-    flexDirection: 'row',
-    gap: 12,
-  },
+  container: { flex: 1 },
+  header: { paddingTop: 60, paddingBottom: 20, paddingHorizontal: 20 },
+  headerContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
+  headerTitle: { fontSize: 20, fontWeight: '600', marginLeft: 12 },
+  closeButton: { padding: 8 },
+  content: { flex: 1 },
+  contentContainer: { padding: 20 },
+  card: { marginBottom: 20, padding: 20, borderRadius: 16, borderWidth: 1 },
+  sectionTitle: { fontSize: 18, fontWeight: '600', marginBottom: 16 },
+  subLabel: { fontSize: 14, fontWeight: '600', marginBottom: 8 },
+  chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1 },
+  targetTypeButtons: { flexDirection: 'row', gap: 12 },
   targetTypeButton: {
     flex: 1,
     flexDirection: 'row',
@@ -574,13 +797,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     gap: 8,
   },
-  targetTypeText: {
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  targetList: {
-    maxHeight: 200,
-  },
+  targetTypeText: { fontSize: 16, fontWeight: '500' },
+  targetList: { maxHeight: 200 },
   targetItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -589,59 +807,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 8,
   },
-  targetItemContent: {
-    flex: 1,
-  },
-  targetItemTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  targetItemSubtitle: {
-    fontSize: 14,
-  },
-  targetItemLocation: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  searchInput: {
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    marginBottom: 16,
-  },
-  bulkActions: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 12,
-  },
-  bulkButton: {
-    padding: 8,
-  },
-  bulkButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  yearFilters: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 16,
-    flexWrap: 'wrap',
-  },
-  yearButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  yearButtonText: {
-    fontSize: 12,
-    fontWeight: '500',
-    textTransform: 'capitalize',
-  },
-  studentsList: {
-    maxHeight: 300,
-  },
+  targetItemContent: { flex: 1 },
+  targetItemTitle: { fontSize: 16, fontWeight: '600', marginBottom: 4 },
+  targetItemSubtitle: { fontSize: 14 },
+  targetItemLocation: { fontSize: 12, marginTop: 2 },
+  searchInput: { borderWidth: 1, borderRadius: 8, padding: 12, fontSize: 16, marginBottom: 16 },
+  bulkActions: { flexDirection: 'row', gap: 12, marginBottom: 12 },
+  bulkButton: { padding: 8 },
+  bulkButtonText: { fontSize: 14, fontWeight: '500' },
+  yearFilters: { flexDirection: 'row', gap: 8, marginBottom: 16, flexWrap: 'wrap' },
+  yearButton: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
+  yearButtonText: { fontSize: 12, fontWeight: '500', textTransform: 'capitalize' },
+  studentsList: { maxHeight: 300 },
   studentItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -650,17 +827,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 8,
   },
-  studentItemContent: {
-    flex: 1,
-  },
-  studentName: {
-    fontSize: 16,
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  studentDetails: {
-    fontSize: 12,
-  },
+  studentItemContent: { flex: 1 },
+  studentName: { fontSize: 16, fontWeight: '500', marginBottom: 2 },
+  studentDetails: { fontSize: 12 },
   checkbox: {
     width: 24,
     height: 24,
@@ -669,16 +838,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  summaryText: {
-    fontSize: 14,
-    marginBottom: 4,
+  resultsList: { gap: 10, marginBottom: 16 },
+  resultRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    gap: 8,
   },
-  footer: {
-    padding: 20,
-    borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
-  },
-  submitButton: {
-    borderRadius: 12,
-  },
+  outcomeBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
+  outcomeBadgeText: { fontSize: 12, fontWeight: '600' },
+  resultActions: { flexDirection: 'row', gap: 12 },
+  summaryText: { fontSize: 14, marginBottom: 4 },
+  footer: { padding: 20, borderTopWidth: 1, borderTopColor: '#E5E7EB' },
+  submitButton: { borderRadius: 12 },
 });

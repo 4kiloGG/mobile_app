@@ -1,0 +1,277 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { useAuth } from '@/contexts/AuthContext';
+import { useAdminCourse } from '@/contexts/AdminCourseContext';
+import { useThemeTokens } from '@/contexts/ThemeContext';
+import Card from '@/components/primitives/Card';
+import Button from '@/components/primitives/Button';
+import { Typography } from '@/components/primitives/Typography';
+import {
+  createCourseRun,
+  dispatchCourseRun,
+  listCourseRuns,
+  updateCourseRun,
+} from '@/services/course-runs';
+import { listSemesters } from '@/services/semesters';
+import type { CourseRun, DispatchMode } from '@/schemas/course-runs';
+import type { Semester } from '@/schemas/semesters';
+import { ethiopianYear } from '@/utils/ethiopian-calendar';
+
+export default function AdminCourseRunsScreen() {
+  const { token } = useAuth();
+  const { courseId } = useAdminCourse();
+  const { colors, spacing } = useThemeTokens();
+  const [runs, setRuns] = useState<CourseRun[]>([]);
+  const [semesters, setSemesters] = useState<Semester[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  // Create form
+  const [ecYearInput, setEcYearInput] = useState(String(ethiopianYear()));
+  const [batchInput, setBatchInput] = useState('');
+  const [selectedSemId, setSelectedSemId] = useState<string | null>(null);
+  const [spansFullYear, setSpansFullYear] = useState(false);
+
+  // Per-run extension / dispatch
+  const [extendInputs, setExtendInputs] = useState<Record<string, string>>({});
+  const [studentIdsInputs, setStudentIdsInputs] = useState<Record<string, string>>({});
+  const [noteInputs, setNoteInputs] = useState<Record<string, string>>({});
+
+  const load = useCallback(async () => {
+    if (!token || !courseId) return;
+    setLoading(true);
+    try {
+      const [runList, semList] = await Promise.all([
+        listCourseRuns(token, courseId),
+        listSemesters(token),
+      ]);
+      setRuns(runList);
+      setSemesters(semList);
+    } catch (e: any) {
+      Alert.alert('Error', e?.message || 'Failed to load course runs');
+    } finally {
+      setLoading(false);
+    }
+  }, [token, courseId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleCreate = async () => {
+    if (!token || !courseId) return;
+    setBusy(true);
+    try {
+      await createCourseRun(token, courseId, {
+        ec_year: Number(ecYearInput.trim()) || undefined,
+        batch_year: batchInput.trim() ? Number(batchInput.trim()) : null,
+        semester_id: spansFullYear ? null : selectedSemId,
+        spans_full_year: spansFullYear,
+      });
+      setBatchInput('');
+      setSelectedSemId(null);
+      setSpansFullYear(false);
+      await load();
+      Alert.alert('Created', 'Course run created.');
+    } catch (e: any) {
+      Alert.alert('Error', e?.message || 'Failed to create course run');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExtend = async (runId: string) => {
+    if (!token) return;
+    const extended_until = (extendInputs[runId] || '').trim();
+    if (!extended_until) {
+      Alert.alert('Date required', 'Enter an extension date (YYYY-MM-DD).');
+      return;
+    }
+    setBusy(true);
+    try {
+      await updateCourseRun(token, runId, { extended_until });
+      await load();
+      Alert.alert('Extended', `Run extended until ${extended_until}.`);
+    } catch (e: any) {
+      Alert.alert('Error', e?.message || 'Failed to extend run');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDispatch = async (runId: string, mode: DispatchMode) => {
+    if (!token) return;
+    const rawIds = (studentIdsInputs[runId] || '')
+      .split(/[\s,]+/)
+      .map(s => s.trim())
+      .filter(Boolean);
+    if (mode === 'request_students' && rawIds.length === 0) {
+      Alert.alert('Students required', 'Enter one or more student IDs.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await dispatchCourseRun(token, runId, {
+        mode,
+        student_ids: mode === 'request_students' ? rawIds : undefined,
+        note: (noteInputs[runId] || '').trim() || undefined,
+      });
+      Alert.alert(
+        'Done',
+        mode === 'auto_register_batch'
+          ? `Enrolled ${res.enrolled_count} student(s).`
+          : `Sent ${res.invited_count} registration request(s).`
+      );
+      await load();
+    } catch (e: any) {
+      Alert.alert('Error', e?.message || 'Failed to dispatch registration');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const inputStyle = {
+    borderColor: colors.borderSubtle,
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 10,
+    backgroundColor: colors.surfaceAlt,
+    color: colors.charcoal,
+  };
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ padding: 16, gap: spacing[4], paddingBottom: 72 }}
+    >
+      <Card padded style={{ gap: 10 }}>
+        <Typography variant="headingSm">Create Course Run</Typography>
+        <TextInput
+          placeholder="E.C. year (e.g. 2019)"
+          placeholderTextColor={colors.textMuted}
+          value={ecYearInput}
+          onChangeText={setEcYearInput}
+          keyboardType="number-pad"
+          style={inputStyle}
+        />
+        <TextInput
+          placeholder="Batch year (optional, blank = everyone)"
+          placeholderTextColor={colors.textMuted}
+          value={batchInput}
+          onChangeText={setBatchInput}
+          keyboardType="number-pad"
+          style={inputStyle}
+        />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Typography variant="bodySm">Spans full year (both semesters)</Typography>
+          <Switch value={spansFullYear} onValueChange={setSpansFullYear} />
+        </View>
+        {!spansFullYear && semesters.length > 0 ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {semesters.map(sem => {
+              const active = selectedSemId === sem.id;
+              return (
+                <Pressable
+                  key={sem.id}
+                  onPress={() => setSelectedSemId(active ? null : sem.id)}
+                  style={{
+                    paddingVertical: 6,
+                    paddingHorizontal: 12,
+                    borderRadius: 16,
+                    borderWidth: 1,
+                    borderColor: active ? colors.primary : colors.borderSubtle,
+                    backgroundColor: active ? colors.primary : colors.surface,
+                  }}
+                >
+                  <Typography
+                    variant="bodySm"
+                    style={{ color: active ? colors.primaryContrast : colors.charcoal }}
+                  >
+                    {sem.ec_year} · Sem {sem.semester_number}
+                  </Typography>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+        <Button title="Create Run" onPress={() => void handleCreate()} disabled={busy} />
+      </Card>
+
+      {loading ? (
+        <ActivityIndicator />
+      ) : runs.length === 0 ? (
+        <Card padded>
+          <Typography variant="bodySmMuted">No runs created for this course yet.</Typography>
+        </Card>
+      ) : (
+        runs.map(run => (
+          <Card key={run.id} padded style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Typography variant="headingSm">
+                {run.ec_year} E.C. · {run.batch_year != null ? `Batch ${run.batch_year}` : 'All Batches'}
+              </Typography>
+              <Typography variant="bodySmMuted" style={{ textTransform: 'capitalize' }}>
+                {run.status}
+              </Typography>
+            </View>
+            {(run.starts_on || run.ends_on) ? (
+              <Typography variant="bodySmMuted">
+                {run.starts_on || '?'} → {run.ends_on || '?'}
+                {run.extended_until ? ` (extended to ${run.extended_until})` : ''}
+              </Typography>
+            ) : null}
+            {run.status !== 'completed' ? (
+              <View style={{ gap: 8, marginTop: 4 }}>
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                  <TextInput
+                    placeholder="Extend until (YYYY-MM-DD)"
+                    placeholderTextColor={colors.textMuted}
+                    value={extendInputs[run.id] || ''}
+                    onChangeText={t => setExtendInputs(prev => ({ ...prev, [run.id]: t }))}
+                    style={[inputStyle, { flex: 1 }]}
+                  />
+                  <Button title="Extend" variant="outline" disabled={busy} onPress={() => void handleExtend(run.id)} />
+                </View>
+                <TextInput
+                  placeholder="Optional note for invitations"
+                  placeholderTextColor={colors.textMuted}
+                  value={noteInputs[run.id] || ''}
+                  onChangeText={t => setNoteInputs(prev => ({ ...prev, [run.id]: t }))}
+                  style={inputStyle}
+                />
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  <Button
+                    title="Auto-register batch"
+                    disabled={busy}
+                    onPress={() => void handleDispatch(run.id, 'auto_register_batch')}
+                  />
+                  <Button
+                    title="Request whole batch"
+                    variant="outline"
+                    disabled={busy}
+                    onPress={() => void handleDispatch(run.id, 'request_batch')}
+                  />
+                </View>
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                  <TextInput
+                    placeholder="Student IDs (comma/space)"
+                    placeholderTextColor={colors.textMuted}
+                    value={studentIdsInputs[run.id] || ''}
+                    onChangeText={t => setStudentIdsInputs(prev => ({ ...prev, [run.id]: t }))}
+                    style={[inputStyle, { flex: 1 }]}
+                  />
+                  <Button
+                    title="Invite Selected"
+                    variant="outline"
+                    disabled={busy}
+                    onPress={() => void handleDispatch(run.id, 'request_students')}
+                  />
+                </View>
+              </View>
+            ) : null}
+          </Card>
+        ))
+      )}
+    </ScrollView>
+  );
+}

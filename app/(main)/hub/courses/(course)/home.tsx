@@ -190,6 +190,8 @@ export default function CourseHomeTab() {
           range={windowStatusRange}
           offeringId={resolvedOfferingId}
           weekId={windowStatus?.week?.week.id ?? null}
+          runId={offering?.run_id ?? null}
+          weekNumber={windowStatus?.week?.week.week_number ?? null}
         />
       </View>
 

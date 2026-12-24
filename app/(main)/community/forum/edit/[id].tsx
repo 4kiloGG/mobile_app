@@ -28,7 +28,7 @@ export default function ForumEditScreen() {
     
     const loadPost = async () => {
       try {
-        const forumPost = await fetchForumPost(id);
+        const forumPost = await fetchForumPost(id, token || undefined);
         if (isAuthenticated && user && user.id !== forumPost.author_user_id) {
           setError('You can only edit your own posts');
           return;
@@ -43,7 +43,7 @@ export default function ForumEditScreen() {
     };
 
     loadPost();
-  }, [id, isAuthenticated, user]);
+  }, [id, isAuthenticated, user, token]);
 
   const handlePostSaved = (savedPost: ForumPost) => {
     emit(AppEvents.FORUM_CHANGED);

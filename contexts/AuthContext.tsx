@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { login } from '../services/auth';
 import { getMyProfile } from '../services/profile';
-import { _bindAuthAccess } from '../services/api/client';
+import { _bindAuthAccess, type InactiveAccountStatus } from '../services/api/client';
 import { LoginResponse, AccountStatus } from '../schemas/auth';
 
 
@@ -26,6 +26,7 @@ interface AuthContextType {
   loading: boolean;   // retained for backward compatibility (true while initializing or profile loading)
   isAuthenticated: boolean;
   isAdmin: boolean;
+  isGraduated: boolean;
   signIn: (email: string, password: string) => Promise<LoginResponse>;
   signOut: () => Promise<void>;
   markProfileComplete: () => void;
@@ -121,7 +122,14 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
           setStatus('unauthenticated');
           return;
         }
-        setUser({ id: res.profile.user_id, token, role: (res.profile.role || undefined), profileComplete: !!res.profile_complete, refreshToken: undefined, accountStatus: 'active' });
+        setUser({
+          id: res.profile.user_id,
+          token,
+          role: (res.profile.role || undefined),
+          profileComplete: !!res.profile_complete,
+          refreshToken: undefined,
+          accountStatus: (res.profile.account_verified as AccountStatus) || 'active',
+        });
         setStatus('authenticated');
       } catch (e: any) {
         if (e?.status === 401) { // invalid token
@@ -137,7 +145,22 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     run();
   }, [token, user, profileLoading, persistToken]);
 
-  // Bind auth accessor for API client (refresh flow)
+  // Bind auth accessor for API client (refresh flow & inactive account gating)
+  const accountNotActiveLock = useRef(false);
+  const handleAccountNotActive = useCallback((nextStatus: InactiveAccountStatus = 'inactive') => {
+    if (accountNotActiveLock.current) return;
+    accountNotActiveLock.current = true;
+    setUser(prev => {
+      if (!prev) return prev;
+      const keepSpecific =
+        nextStatus === 'inactive' &&
+        (prev.accountStatus === 'pending' || prev.accountStatus === 'rejected' || prev.accountStatus === 'disabled');
+      return { ...prev, accountStatus: keepSpecific ? prev.accountStatus : nextStatus };
+    });
+    try { router.replace('/(auth)/pending-approval' as any); } catch {}
+    setTimeout(() => { accountNotActiveLock.current = false; }, 1500);
+  }, [router]);
+
   useEffect(() => {
     _bindAuthAccess(() => {
       return {
@@ -149,10 +172,13 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
         },
         onInvalid: () => {
           handleSessionLost();
+        },
+        onAccountNotActive: (nextStatus) => {
+          handleAccountNotActive(nextStatus);
         }
       };
     });
-    }, [token, user, persistToken]);
+  }, [token, user, persistToken, handleAccountNotActive]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const res = await login({ email, password });
@@ -167,7 +193,12 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     setStatus('authenticated');
     // Fire-and-forget profile fetch to sync any latest fields
     getMyProfile(accessToken).then(p => {
-      setUser(prev => prev ? { ...prev, role: (p.profile.role || prev.role), profileComplete: p.profile_complete } : prev);
+      setUser(prev => prev ? {
+        ...prev,
+        role: (p.profile.role || prev.role),
+        profileComplete: p.profile_complete,
+        accountStatus: (p.profile.account_verified as AccountStatus) || prev.accountStatus,
+      } : prev);
     }).catch(()=>{});
     return res;
   }, [persistToken]);
@@ -214,7 +245,8 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     status,
     loading: (status === 'initializing') || loading || profileLoading,
     isAuthenticated: status === 'authenticated' && !!user,
-    isAdmin: !!user && (user.role === 'admin' || user.role === 'superadmin'),
+    isAdmin: !!user && user.role === 'admin',
+    isGraduated: !!user && user.accountStatus === 'graduated',
     signIn,
     signOut,
     markProfileComplete,

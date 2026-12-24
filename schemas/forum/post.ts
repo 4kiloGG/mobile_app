@@ -15,6 +15,7 @@ export const forumPostSchema = z.object({
   tags: z.array(z.string()).default([]),
   author_user_id: z.string(),
   locked: z.boolean().default(false),
+  comment_count: z.number().int().nonnegative().default(0),
   created_at: z.string().datetime(),
   updated_at: z.string().datetime()
 });

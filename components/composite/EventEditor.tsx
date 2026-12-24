@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, TextInput, Pressable, ScrollView, NativeSyntheticEvent, TextInputSelectionChangeEventData, Keyboard, Platform } from 'react-native';
 import { Typography } from '../primitives/Typography';
 import MediaImagePicker from '../forms/MediaImagePicker';
@@ -9,12 +9,18 @@ import { useColor } from '@/hooks/useColor';
 import DateTimeField from '@/components/forms/DateTimeField';
 import { isValidISODateTime } from '@/utils/datetime';
 import { useToast } from '@/components/primitives/Toast';
+import { listEventTypes, type EventType } from '@/services/events/events';
+
+const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 
 interface EventInitial {
   title?: string;
   description?: string | null;
+  event_type_id?: string | null;
   starts_at?: string; // ISO
   ends_at?: string | null;
+  qr_opens_at?: string | null;
+  qr_closes_at?: string | null;
   location?: string | null;
   image_path?: string | null;
   image_alt?: string | null;
@@ -22,24 +28,51 @@ interface EventInitial {
 
 interface Props {
   initial?: EventInitial;
+  eventTypes?: EventType[];
   loading?: boolean;
   submitLabel?: string;
-  onSubmit: (data: { title: string; description: string; starts_at: string; ends_at?: string | null; location?: string | null; image_path?: string | null; image_alt?: string | null; }) => Promise<void>;
+  onSubmit: (data: {
+    title: string;
+    description: string;
+    event_type_id?: string | null;
+    starts_at: string;
+    ends_at: string;
+    qr_opens_at?: string | null;
+    qr_closes_at?: string | null;
+    location?: string | null;
+    image_path?: string | null;
+    image_alt?: string | null;
+  }) => Promise<void>;
   onCancel?: () => void;
 }
 
 // Event editor reuses markdown for description (optional rich formatting).
-export default function EventEditor({ initial, loading, submitLabel = 'Save', onSubmit, onCancel }: Props) {
+export default function EventEditor({ initial, eventTypes: eventTypesProp, loading, submitLabel = 'Save', onSubmit, onCancel }: Props) {
   const [title, setTitle] = useState(initial?.title || '');
   const [description, setDescription] = useState(initial?.description || '');
+  const [eventTypeId, setEventTypeId] = useState<string | null>(initial?.event_type_id ?? null);
+  const [loadedEventTypes, setLoadedEventTypes] = useState<EventType[]>(eventTypesProp ?? []);
+  const eventTypes = eventTypesProp ?? loadedEventTypes;
+  useEffect(() => {
+    if (eventTypesProp) return;
+    let active = true;
+    listEventTypes(false)
+      .then(items => { if (active) setLoadedEventTypes(items); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [eventTypesProp]);
   const [location, setLocation] = useState(initial?.location || '');
   const [startsAt, setStartsAt] = useState(initial?.starts_at || '');
   const [endsAt, setEndsAt] = useState(initial?.ends_at || '');
+  const [qrOpensAt, setQrOpensAt] = useState(initial?.qr_opens_at || '');
+  const [qrClosesAt, setQrClosesAt] = useState(initial?.qr_closes_at || '');
   const [image, setImage] = useState<{ path: string; url: string; alt?: string | null } | null>(initial?.image_path ? { path: initial.image_path, url: initial.image_path, alt: initial.image_alt } : null);
   const [alt, setAlt] = useState(initial?.image_alt || '');
   const [error, setError] = useState<string | null>(null);
   const [startsError, setStartsError] = useState<string | null>(null);
   const [endsError, setEndsError] = useState<string | null>(null);
+  const [qrOpensError, setQrOpensError] = useState<string | null>(null);
+  const [qrClosesError, setQrClosesError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [preview, setPreview] = useState(false);
   const descRef = useRef<TextInput | null>(null);
@@ -108,18 +141,86 @@ export default function EventEditor({ initial, loading, submitLabel = 'Save', on
 
   const handleSubmit = async () => {
     setError(null);
-    if (!title.trim()) { setError('Title required'); show('Title required', 'error'); return; }
-    if (!startsAt.trim()) { setError('Start time required'); setStartsError('Required'); show('Start time required', 'error'); return; }
-    if (!isValidISODateTime(startsAt.trim())) { setStartsError('Invalid datetime'); show('Invalid start datetime', 'error'); return; }
-    if (endsAt && !isValidISODateTime(endsAt.trim())) { setEndsError('Invalid datetime'); show('Invalid end datetime', 'error'); return; }
-    if (endsAt && isValidISODateTime(endsAt) && isValidISODateTime(startsAt) && new Date(endsAt) < new Date(startsAt)) { setEndsError('End before start'); show('End time must be after start', 'error'); return; }
+    setStartsError(null);
+    setEndsError(null);
+    setQrOpensError(null);
+    setQrClosesError(null);
+
+    if (!title.trim()) {
+      setError('Title required');
+      show('Title required', 'error');
+      return;
+    }
+    if (!startsAt.trim()) {
+      setError('Start time required');
+      setStartsError('Required');
+      show('Start time required', 'error');
+      return;
+    }
+    if (!isValidISODateTime(startsAt.trim())) {
+      setStartsError('Invalid datetime');
+      show('Invalid start datetime', 'error');
+      return;
+    }
+    if (!endsAt.trim()) {
+      setError('End time required');
+      setEndsError('Required');
+      show('End time required', 'error');
+      return;
+    }
+    if (!isValidISODateTime(endsAt.trim())) {
+      setEndsError('Invalid datetime');
+      show('Invalid end datetime', 'error');
+      return;
+    }
+
+    const startDate = new Date(startsAt.trim());
+    const endDate = new Date(endsAt.trim());
+    if (endDate <= startDate) {
+      setEndsError('End must be after start');
+      show('End time must be after start', 'error');
+      return;
+    }
+
+    if (qrOpensAt.trim() && !isValidISODateTime(qrOpensAt.trim())) {
+      setQrOpensError('Invalid datetime');
+      show('Invalid QR open datetime', 'error');
+      return;
+    }
+    if (qrClosesAt.trim() && !isValidISODateTime(qrClosesAt.trim())) {
+      setQrClosesError('Invalid datetime');
+      show('Invalid QR close datetime', 'error');
+      return;
+    }
+
+    const effectiveQrOpens = qrOpensAt.trim()
+      ? new Date(qrOpensAt.trim())
+      : new Date(startDate.getTime() - TWELVE_HOURS_MS);
+    const effectiveQrCloses = qrClosesAt.trim()
+      ? new Date(qrClosesAt.trim())
+      : endDate;
+
+    if (effectiveQrCloses > endDate) {
+      setQrClosesError('QR close time must be on or before event end');
+      show('QR close time must be on or before event end', 'error');
+      return;
+    }
+    if (effectiveQrOpens >= effectiveQrCloses) {
+      setQrOpensError('QR open time must be before QR close time');
+      show('QR open time must be before QR close time', 'error');
+      return;
+    }
+
     setSubmitting(true);
     try {
       await onSubmit({
         title: title.trim(),
         description: description.trim(),
+        event_type_id: eventTypeId,
         starts_at: startsAt.trim(),
-        ends_at: endsAt ? endsAt.trim() : null,
+        ends_at: endsAt.trim(),
+        qr_opens_at: qrOpensAt.trim() || null,
+        qr_closes_at: qrClosesAt.trim() || null,
         location: location.trim() || null,
         image_path: image?.path,
         image_alt: alt || null,
@@ -149,7 +250,7 @@ export default function EventEditor({ initial, loading, submitLabel = 'Save', on
   return (
     <View style={{ paddingBottom: 8 }}>
       {error && <Typography style={{ color: dangerColor }} className="mb-2">{error}</Typography>}
-  <MediaImagePicker entity="event" value={image} onChange={(v) => { setImage(v); if (!alt && v?.alt) setAlt(v.alt); }} />
+      <MediaImagePicker entity="event" value={image} onChange={(v) => { setImage(v); if (!alt && v?.alt) setAlt(v.alt); }} />
       {image && (
         <TextInput
           placeholder="Image alt text (accessibility)"
@@ -167,8 +268,55 @@ export default function EventEditor({ initial, loading, submitLabel = 'Save', on
         editable={!submitting && !loading}
         style={[baseInputStyle, { marginBottom: 14 }]}
       />
+      {eventTypes.length > 0 ? (
+        <View style={{ marginBottom: 14 }}>
+          <Typography variant="bodySmMuted" style={{ color: textMuted, marginBottom: 8 }}>
+            Event Type (optional)
+          </Typography>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Pressable
+              onPress={() => setEventTypeId(null)}
+              disabled={submitting || loading}
+              style={{
+                paddingVertical: 6,
+                paddingHorizontal: 12,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: eventTypeId === null ? primaryColor : borderColor,
+                backgroundColor: eventTypeId === null ? primaryColor : bgSurface,
+              }}
+            >
+              <Typography variant="bodySm" style={{ color: eventTypeId === null ? colors.primaryContrast : textColor }}>
+                None
+              </Typography>
+            </Pressable>
+            {eventTypes.map(et => {
+              const selected = eventTypeId === et.id;
+              return (
+                <Pressable
+                  key={et.id}
+                  onPress={() => setEventTypeId(et.id)}
+                  disabled={submitting || loading}
+                  style={{
+                    paddingVertical: 6,
+                    paddingHorizontal: 12,
+                    borderRadius: 16,
+                    borderWidth: 1,
+                    borderColor: selected ? primaryColor : borderColor,
+                    backgroundColor: selected ? primaryColor : bgSurface,
+                  }}
+                >
+                  <Typography variant="bodySm" style={{ color: selected ? colors.primaryContrast : textColor }}>
+                    {et.name}
+                  </Typography>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
       <View style={{ flexDirection: Platform.OS === 'web' ? 'row' : 'column', gap: 12, marginBottom: 4 }}>
-        <View style={{ flex:1 }}>
+        <View style={{ flex: 1 }}>
           <DateTimeField
             label="Starts"
             value={startsAt}
@@ -178,16 +326,60 @@ export default function EventEditor({ initial, loading, submitLabel = 'Save', on
             disabled={submitting || loading}
           />
         </View>
-        <View style={{ flex:1 }}>
+        <View style={{ flex: 1 }}>
           <DateTimeField
             label="Ends"
             value={endsAt}
             onChange={(iso) => { setEndsAt(iso); setEndsError(null); }}
+            required
             error={endsError}
             disabled={submitting || loading}
           />
         </View>
       </View>
+
+      <Typography variant="bodySmMuted" style={{ color: textMuted, marginBottom: 8 }}>
+        QR check-in window (optional — defaults to 12 hours before start until event end)
+      </Typography>
+      <View style={{ flexDirection: Platform.OS === 'web' ? 'row' : 'column', gap: 12, marginBottom: 4 }}>
+        <View style={{ flex: 1 }}>
+          <DateTimeField
+            label="QR Opens (optional)"
+            value={qrOpensAt}
+            onChange={(iso) => { setQrOpensAt(iso); setQrOpensError(null); }}
+            error={qrOpensError}
+            disabled={submitting || loading}
+          />
+          {qrOpensAt ? (
+            <Pressable
+              onPress={() => { setQrOpensAt(''); setQrOpensError(null); }}
+              disabled={submitting || loading}
+              style={{ marginTop: -8, marginBottom: 10, alignSelf: 'flex-start' }}
+            >
+              <Typography variant="bodySm" style={{ color: textMuted }}>Clear QR open time</Typography>
+            </Pressable>
+          ) : null}
+        </View>
+        <View style={{ flex: 1 }}>
+          <DateTimeField
+            label="QR Closes (optional)"
+            value={qrClosesAt}
+            onChange={(iso) => { setQrClosesAt(iso); setQrClosesError(null); }}
+            error={qrClosesError}
+            disabled={submitting || loading}
+          />
+          {qrClosesAt ? (
+            <Pressable
+              onPress={() => { setQrClosesAt(''); setQrClosesError(null); }}
+              disabled={submitting || loading}
+              style={{ marginTop: -8, marginBottom: 10, alignSelf: 'flex-start' }}
+            >
+              <Typography variant="bodySm" style={{ color: textMuted }}>Clear QR close time</Typography>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+
       <TextInput
         placeholder="Location (optional)"
         placeholderTextColor={textMuted}
@@ -200,7 +392,7 @@ export default function EventEditor({ initial, loading, submitLabel = 'Save', on
         <MarkdownToolbar onAction={onAction} previewing={preview} />
       </View>
       {preview ? (
-        <View style={{ borderWidth:1, borderColor, backgroundColor: bgSurfaceAlt, padding:16, borderRadius:18, marginBottom:16, maxHeight:420 }}>
+        <View style={{ borderWidth: 1, borderColor, backgroundColor: bgSurfaceAlt, padding: 16, borderRadius: 18, marginBottom: 16, maxHeight: 420 }}>
           <ScrollView>
             <MarkdownRenderer content={description || '*Nothing to preview*'} />
           </ScrollView>
@@ -223,7 +415,7 @@ export default function EventEditor({ initial, loading, submitLabel = 'Save', on
           <Pressable
             onPress={onCancel}
             disabled={submitting}
-            style={{ paddingHorizontal:20, paddingVertical:14, borderRadius:16, backgroundColor: bgSurfaceAlt, borderWidth:1, borderColor, marginRight:14 }}
+            style={{ paddingHorizontal: 20, paddingVertical: 14, borderRadius: 16, backgroundColor: bgSurfaceAlt, borderWidth: 1, borderColor, marginRight: 14 }}
           >
             <Typography style={{ color: textColor }}>Cancel</Typography>
           </Pressable>
@@ -231,7 +423,7 @@ export default function EventEditor({ initial, loading, submitLabel = 'Save', on
         <Pressable
           onPress={handleSubmit}
           disabled={submitting}
-          style={{ paddingHorizontal:26, paddingVertical:14, borderRadius:16, backgroundColor: primaryColor, opacity: submitting ? 0.75 : 1 }}
+          style={{ paddingHorizontal: 26, paddingVertical: 14, borderRadius: 16, backgroundColor: primaryColor, opacity: submitting ? 0.75 : 1 }}
         >
           <Typography style={{ color: colors.primaryContrast, fontWeight: '600' }}>{submitting ? 'Saving…' : submitLabel}</Typography>
         </Pressable>

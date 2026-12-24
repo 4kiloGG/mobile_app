@@ -73,20 +73,19 @@ export default function AdminCourseAttendance() {
       ) : null}
 
       <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
-        <Button title='Generate Course QR' variant='outline' onPress={() => setShowQR(true)} />
         {offeringId ? <Button title='Generate Offering QR' variant='outline' onPress={() => setShowQR(true)} /> : null}
-        <Button title='Manual Attendance' variant='outline' onPress={() => setShowManual(true)} />
+        <Button title='Manual Attendance' variant='outline' onPress={() => setShowManual(true)} disabled={!offeringId} />
       </View>
 
       {scheduleLoading ? <ActivityIndicator/> : null}
 
-      {token && (
+      {token && offeringId && (
         <QRCodeGenerator
           visible={showQR}
           onClose={() => setShowQR(false)}
-          targetType={offeringId ? 'offering' : 'course'}
-          targetId={offeringId || courseId || ''}
-          targetTitle={''}
+          targetType='offering'
+          targetId={offeringId}
+          targetTitle={offerings.find(o => o.id === offeringId)?.label || offerings.find(o => o.id === offeringId)?.cohort || offeringId}
           token={token}
         />
       )}

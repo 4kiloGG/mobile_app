@@ -1,12 +1,15 @@
 import { apiPost, apiRequest, apiDelete } from '../api/client';
-import type { EventSummary } from './events';
+import type { EventSummary, EventType } from './events';
 import { emitEventCreated, emitEventUpdated, emitEventDeleted } from './eventsLive';
 
 export interface EventCreatePayload {
   title: string;
   description?: string | null;
+  event_type_id?: string | null;
   starts_at: string; // ISO
-  ends_at?: string | null;
+  ends_at: string; // ISO (required)
+  qr_opens_at?: string | null;
+  qr_closes_at?: string | null;
   location?: string | null;
   image_path?: string | null;
   image_alt?: string | null;
@@ -15,8 +18,11 @@ export interface EventCreatePayload {
 export interface EventUpdatePayload {
   title?: string;
   description?: string | null;
+  event_type_id?: string | null;
   starts_at?: string; // ISO
   ends_at?: string | null;
+  qr_opens_at?: string | null;
+  qr_closes_at?: string | null;
   location?: string | null;
   image_path?: string | null;
   image_alt?: string | null;
@@ -37,4 +43,23 @@ export async function updateEvent(id: string, patch: EventUpdatePayload, token: 
 export async function deleteEvent(id: string, token: string): Promise<void> {
   await apiDelete(`/events/${id}`, token);
   emitEventDeleted(id);
+}
+
+export async function createEventType(
+  payload: { name: string; description?: string | null; sort_order?: number },
+  token: string
+): Promise<EventType> {
+  return apiPost<EventType>('/events/types', payload, token);
+}
+
+export async function updateEventType(
+  id: string,
+  payload: { name?: string; description?: string | null; active?: boolean; sort_order?: number },
+  token: string
+): Promise<EventType> {
+  return apiRequest<EventType>(`/events/types/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+    token,
+  });
 }

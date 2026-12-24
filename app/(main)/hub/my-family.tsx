@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, FlatList, Modal, Pressable, Alert } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import Card from '@/components/primitives/Card';
 import TagChip from '@/components/primitives/TagChip';
@@ -9,7 +10,8 @@ import Button from '@/components/primitives/Button';
 import TextField from '@/components/primitives/TextField';
 
 export default function MyFamilyScreen() {
-  const { token } = useAuth();
+  const { token, isGraduated } = useAuth();
+  const router = useRouter();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -73,9 +75,15 @@ export default function MyFamilyScreen() {
   if (!family) {
     return (
       <View style={{ flex:1, alignItems:'center', justifyContent:'center', backgroundColor: colors.bg, padding: 16 }}>
-        <Card padded style={{ width: '90%', borderColor: colors.borderSubtle, borderWidth: 1 }}>
-          <Text style={{ color: colors.textMuted, textAlign: 'center', marginBottom: 8 }}>You are not assigned to a family yet.</Text>
+        <Card padded style={{ width: '90%', borderColor: colors.borderSubtle, borderWidth: 1, gap: 10 }}>
+          <Text style={{ color: colors.textMuted, textAlign: 'center' }}>You are not assigned to a family yet.</Text>
           <Text style={{ color: colors.charcoal, textAlign: 'center', fontWeight: '600' }}>No family yet</Text>
+          {!isGraduated ? (
+            <Button
+              title="Request a Family"
+              onPress={() => router.push('/(main)/hub/family-change-request' as any)}
+            />
+          ) : null}
         </Card>
       </View>
     );
@@ -118,7 +126,7 @@ export default function MyFamilyScreen() {
     <View style={{ flex:1, padding:16, backgroundColor: colors.bg }}>
       <Text style={{ fontSize:20, fontWeight:'600', marginBottom:8, color: colors.charcoal }}>{family.code} {family.name ? `– ${family.name}` : ''}</Text>
       {/* Leave request banner / action */}
-      {leaveLoading ? null : (
+      {isGraduated || leaveLoading ? null : (
         openReq ? (
           <Card padded style={{ marginBottom: 12, borderColor: colors.borderSubtle, borderWidth: 1 }}>
             <Text style={{ color: colors.charcoal, fontWeight: '600', marginBottom: 4 }}>Leave request pending</Text>
@@ -136,9 +144,10 @@ export default function MyFamilyScreen() {
             />
           </Card>
         ) : (
-          <Card padded style={{ marginBottom: 12, borderColor: colors.borderSubtle, borderWidth: 1 }}>
-            <Text style={{ color: colors.textMuted, marginBottom: 8 }}>Need to leave your family? Submit a request for approval.</Text>
-            <Button title="Request to leave" onPress={() => setModalOpen(true)} />
+          <Card padded style={{ marginBottom: 12, borderColor: colors.borderSubtle, borderWidth: 1, gap: 8 }}>
+            <Text style={{ color: colors.textMuted }}>Need to change or leave your family? Submit a request for approval.</Text>
+            <Button title="Request Family Change" onPress={() => router.push('/(main)/hub/family-change-request' as any)} />
+            <Button title="Request to leave" variant="outline" onPress={() => setModalOpen(true)} />
           </Card>
         )
       )}

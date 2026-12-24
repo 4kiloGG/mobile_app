@@ -14,7 +14,7 @@ jest.mock('expo-router', () => {
     ...actual,
     useRouter: () => ({ replace: mockReplace }),
     useSegments: () => mockSegments,
-    usePathname: () => mockPathname
+    usePathname: () => mockPathname,
   };
 });
 
@@ -27,34 +27,44 @@ const baseAuth = { signIn: jest.fn(), signOut: jest.fn(), markProfileComplete: j
 
 function renderWithAuth(ctx: any) {
   return render(
-    <AuthContext.Provider value={{ ...ctx }}>{/* gate only */}<GateInvoker /></AuthContext.Provider>
+    <AuthContext.Provider value={{ ...ctx }}>
+      <GateInvoker />
+    </AuthContext.Provider>
   );
 }
 
 describe('useAuthGate', () => {
-  test('unauthenticated user on main route should redirect to login', () => {
+  beforeEach(() => {
     mockSegments = ['(main)', 'dashboard'];
     mockPathname = '/dashboard';
     mockReplace.mockClear();
+  });
+
+  test('unauthenticated user on main route should redirect to login', () => {
     renderWithAuth({ token: null, user: null, loading: false, ...baseAuth });
     expect(mockReplace).toHaveBeenCalledWith('/(auth)/login');
   });
 
   test('incomplete profile user on main route should redirect to onboarding', () => {
-  mockSegments = ['(main)', 'dashboard'];
-  mockPathname = '/dashboard';
-  mockReplace.mockClear();
-  renderWithAuth({ token: 't', user: { id: 'u', token: 't', profileComplete: false }, loading: false, ...baseAuth });
-  expect(mockReplace).toHaveBeenCalledWith('/(onboarding)/complete-profile');
+    renderWithAuth({ token: 't', user: { id: 'u', token: 't', profileComplete: false }, loading: false, ...baseAuth });
+    expect(mockReplace).toHaveBeenCalledWith('/(onboarding)/complete-profile');
   });
 
   test('complete profile user on main route stays (no redirect)', () => {
-    mockSegments = ['(main)', 'dashboard'];
-    mockPathname = '/dashboard';
-    mockReplace.mockClear();
     renderWithAuth({ token: 't', user: { id: 'u', token: 't', profileComplete: true }, loading: false, ...baseAuth });
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  // Removed welcome screen specific tests since unauth now always routes to login
+  test.each(['pending', 'rejected', 'disabled', 'inactive'])(
+    '%s account redirects to pending-approval screen',
+    (accountStatus) => {
+      renderWithAuth({
+        token: 't',
+        user: { id: 'u', token: 't', profileComplete: true, accountStatus },
+        loading: false,
+        ...baseAuth,
+      });
+      expect(mockReplace).toHaveBeenCalledWith('/(auth)/pending-approval');
+    }
+  );
 });

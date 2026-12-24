@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Alert, ScrollView } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Typography } from '@/components/primitives/Typography';
@@ -10,13 +11,11 @@ import ProfilePhotoPicker, { ProfilePhotoValue } from '@/components/forms/Profil
 import { getMyProfile, updateMyProfile } from '@/services/profile';
 import TextField from '@/components/primitives/TextField';
 import Select from '@/components/primitives/Select';
-import { academicYearEnum, departmentEnum, genderEnum, languageEnum, profileUpdateSchema } from '@/schemas/profile';
+import { departmentEnum, genderEnum, languageEnum, profileUpdateSchema } from '@/schemas/profile';
 import type { Profile } from '@/schemas/profile';
+import { formatMemberIdentity, getBatchYearOptions } from '@/utils/ethiopian-calendar';
 
-const academicYearOptions = academicYearEnum.options.map(year => ({
-  label: year.charAt(0).toUpperCase() + year.slice(1).replace(/_/g, ' '),
-  value: year
-}));
+const batchYearOptions = getBatchYearOptions();
 
 const departmentOptions = departmentEnum.options.map(dept => ({
   label: dept.charAt(0).toUpperCase() + dept.slice(1).replace(/_/g, ' '),
@@ -35,18 +34,21 @@ const languageOptions = languageEnum.options.map(option => ({
 
 export default function EditProfileScreen() {
   const { colors, spacing } = useThemeTokens();
-  const { token } = useAuth();
+  const { token, isGraduated: authGraduated } = useAuth();
+  const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [photo, setPhoto] = useState<ProfilePhotoValue | null>(null);
   const [initialUrl, setInitialUrl] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const isGraduated = authGraduated || profile?.account_verified === 'graduated';
 
   // Form fields
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
-  const [academicYear, setAcademicYear] = useState<string | null>(null);
+  const [telegramUsername, setTelegramUsername] = useState('');
+  const [batchYear, setBatchYear] = useState<string | null>(null);
   const [department, setDepartment] = useState<string | null>(null);
   const [gender, setGender] = useState<string | null>(null);
   const [language, setLanguage] = useState<string | null>(null);
@@ -65,7 +67,8 @@ export default function EditProfileScreen() {
         setFirstName(profileData.first_name || '');
         setLastName(profileData.last_name || '');
         setPhone(profileData.phone || '');
-        setAcademicYear(profileData.academic_year || null);
+        setTelegramUsername(profileData.telegram_username || '');
+        setBatchYear(profileData.batch_year != null ? String(profileData.batch_year) : null);
         setDepartment(profileData.department || null);
         setGender(profileData.gender || null);
         setLanguage(profileData.language || null);
@@ -88,7 +91,12 @@ export default function EditProfileScreen() {
     if (firstName.trim() !== (profile?.first_name || '')) updates.first_name = firstName.trim() || undefined;
     if (lastName.trim() !== (profile?.last_name || '')) updates.last_name = lastName.trim() || undefined;
     if (phone.trim() !== (profile?.phone || '')) updates.phone = phone.trim() || undefined;
-    if (academicYear !== profile?.academic_year) updates.academic_year = academicYear || undefined;
+    if (telegramUsername.trim() !== (profile?.telegram_username || '')) {
+      updates.telegram_username = telegramUsername.trim();
+    }
+    if (profile?.batch_year == null && batchYear) {
+      updates.batch_year = Number(batchYear);
+    }
     if (department !== profile?.department) updates.department = department || undefined;
     if (gender !== profile?.gender) updates.gender = gender || undefined;
     if (language !== profile?.language) updates.language = language || undefined;
@@ -115,7 +123,11 @@ export default function EditProfileScreen() {
     try {
       setSaving(true);
       setErrors({});
-      await updateMyProfile(token, parsed.data);
+      const updated = await updateMyProfile(token, parsed.data);
+      if (updated?.profile) {
+        setProfile(updated.profile);
+        setBatchYear(updated.profile.batch_year != null ? String(updated.profile.batch_year) : null);
+      }
       Alert.alert('Profile Updated', 'Your profile has been updated successfully.');
     } catch (e: any) {
       Alert.alert('Update Failed', e?.message || 'Please try again.');
@@ -141,6 +153,14 @@ export default function EditProfileScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: spacing[6] }}
       >
+        {isGraduated ? (
+          <Card className="mb-4" style={{ marginHorizontal: 20 }}>
+            <Typography variant="headingSm" style={{ marginBottom: 4 }}>Graduated · Read-Only</Typography>
+            <Typography variant="bodySmMuted">
+              Graduated accounts cannot edit profile details or request a repeat year.
+            </Typography>
+          </Card>
+        ) : null}
         <Card className="mb-4" style={{ marginHorizontal: 20 }}>
           <Typography variant="body" className="font-inter-semibold text-base mb-3">Profile Photo</Typography>
           <ProfilePhotoPicker
@@ -192,6 +212,20 @@ export default function EditProfileScreen() {
               leftIcon={<Ionicons name="call-outline" size={20} color={colors.textMuted} />}
               error={errors.phone}
             />
+
+            <TextField
+              variant="floating"
+              label="Telegram Username"
+              value={telegramUsername}
+              onChangeText={(val) => {
+                setTelegramUsername(val);
+                setErrors(prev => ({ ...prev, telegram_username: undefined }));
+              }}
+              placeholder="e.g. @username"
+              autoCapitalize="none"
+              leftIcon={<Ionicons name="paper-plane-outline" size={20} color={colors.textMuted} />}
+              error={errors.telegram_username}
+            />
           </View>
         </Card>
 
@@ -202,18 +236,38 @@ export default function EditProfileScreen() {
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginBottom: spacing[2] }}>
                 <Ionicons name="school-outline" size={20} color={colors.textMuted} />
-                <Typography variant="bodySm" style={{ color: colors.textMuted }}>Academic Year</Typography>
+                <Typography variant="bodySm" style={{ color: colors.textMuted }}>Member ID & Batch</Typography>
               </View>
-              <Select
-                value={academicYear}
-                options={academicYearOptions}
-                onChange={(val) => {
-                  setAcademicYear(val);
-                  setErrors(prev => ({ ...prev, academic_year: undefined }));
-                }}
-                error={errors.academic_year}
-                placeholder="Select your academic year"
-              />
+              {profile?.batch_year != null ? (
+                <View style={{ gap: 6 }}>
+                  <Typography variant="body">
+                    {formatMemberIdentity(profile.member_id, profile.batch_year, profile.year_of_study, profile.academic_year)}
+                  </Typography>
+                  <Typography variant="bodySmMuted">
+                    Batch can only be changed by an admin or through a repeat request.
+                  </Typography>
+                  {!isGraduated ? (
+                    <View style={{ alignSelf: 'flex-start', marginTop: 4 }}>
+                      <Button
+                        title="Request Repeat Year"
+                        variant="outline"
+                        onPress={() => router.push('/(main)/more/settings/repeat-request' as any)}
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              ) : (
+                <Select
+                  value={batchYear}
+                  options={batchYearOptions}
+                  onChange={(val) => {
+                    setBatchYear(val);
+                    setErrors(prev => ({ ...prev, batch_year: undefined }));
+                  }}
+                  error={errors.batch_year}
+                  placeholder="Select your batch (E.C. year joined)"
+                />
+              )}
             </View>
 
             <View>
@@ -275,14 +329,16 @@ export default function EditProfileScreen() {
           </View>
         </Card>
 
-        <View style={{ marginHorizontal: 20, marginTop: spacing[2] }}>
-          <Button
-            title={saving ? 'Saving…' : 'Save Changes'}
-            disabled={saving}
-            onPress={handleSave}
-            variant="solid"
-          />
-        </View>
+        {!isGraduated ? (
+          <View style={{ marginHorizontal: 20, marginTop: spacing[2] }}>
+            <Button
+              title={saving ? 'Saving…' : 'Save Changes'}
+              disabled={saving}
+              onPress={handleSave}
+              variant="solid"
+            />
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );

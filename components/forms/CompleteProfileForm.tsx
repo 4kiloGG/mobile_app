@@ -7,13 +7,13 @@ import Select from '../primitives/Select';
 import ProfilePhotoPicker, { ProfilePhotoValue } from './ProfilePhotoPicker';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import {
-  academicYearEnum,
   departmentEnum,
   genderEnum,
   languageEnum,
   completeProfileSchema,
   CompleteProfileInput,
 } from '../../schemas/profile';
+import { getBatchYearOptions } from '@/utils/ethiopian-calendar';
 
 interface Props {
   onSubmit: (data: CompleteProfileInput) => Promise<void> | void;
@@ -21,10 +21,7 @@ interface Props {
   animationValue: Animated.Value;
 }
 
-const academicYearOptions = academicYearEnum.options.map(year => ({
-  label: year.charAt(0).toUpperCase() + year.slice(1).replace(/_/g, ' '),
-  value: year
-}));
+const batchYearOptions = getBatchYearOptions();
 
 const departmentOptions = departmentEnum.options.map(dept => ({
   label: dept.charAt(0).toUpperCase() + dept.slice(1).replace(/_/g, ' '),
@@ -43,14 +40,14 @@ const languageOptions = languageEnum.options.map(option => ({
 
 export default function CompleteProfileForm({ onSubmit, loading, animationValue }: Props) {
   const [phone, setPhone] = useState('');
-  const [academicYear, setAcademicYear] = useState<string | null>(null);
+  const [batchYear, setBatchYear] = useState<string | null>(null);
   const [department, setDepartment] = useState<string | null>(null);
   const [gender, setGender] = useState<string | null>(null);
   const [language, setLanguage] = useState<string | null>(null);
   const [photo, setPhoto] = useState<ProfilePhotoValue | null>(null);
   const [errors, setErrors] = useState<{
     phone?: string;
-    academic_year?: string;
+    batch_year?: string;
     department?: string;
     gender?: string;
     language?: string;
@@ -67,7 +64,7 @@ export default function CompleteProfileForm({ onSubmit, loading, animationValue 
   const handleSubmit = async () => {
     const parsed = completeProfileSchema.safeParse({
       phone,
-      academic_year: academicYear,
+      batch_year: batchYear ? Number(batchYear) : undefined,
       department,
       gender,
       language,
@@ -129,17 +126,17 @@ export default function CompleteProfileForm({ onSubmit, loading, animationValue 
         <View className="space-y-3">
           <View className="flex-row items-center space-x-2">
             <Ionicons name="school-outline" size={20} color={colors.textMuted} />
-            <Text className="text-sm text-on-background font-semibold">Academic Year</Text>
+            <Text className="text-sm text-on-background font-semibold">Batch (E.C. Year Joined)</Text>
           </View>
           <Select 
-            value={academicYear} 
-            options={academicYearOptions} 
+            value={batchYear} 
+            options={batchYearOptions} 
             onChange={(val) => {
-              setAcademicYear(val);
-              setErrors(prev => ({ ...prev, academic_year: undefined }));
+              setBatchYear(val);
+              setErrors(prev => ({ ...prev, batch_year: undefined }));
             }}
-            error={errors.academic_year}
-            placeholder="Select your academic year"
+            error={errors.batch_year}
+            placeholder="Select your batch year"
           />
         </View>
         

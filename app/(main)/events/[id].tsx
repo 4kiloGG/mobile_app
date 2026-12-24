@@ -799,6 +799,7 @@ export default function EventDetailScreen() {
           visible={showManualAttendance}
           onClose={() => setShowManualAttendance(false)}
           token={token}
+          forcedTarget={eventData ? { type: 'event', id: eventData.id } : undefined}
         />
       )}
     </View>

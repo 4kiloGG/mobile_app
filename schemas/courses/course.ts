@@ -124,11 +124,28 @@ export const resourceCommentsListSchema = z.object({
 });
 
 export const enrollmentListItemSchema = z.object({
-  id: z.string().optional(),
+  id: z.string().nullable().optional(),
   student_id: z.string(),
+  member_id: z.string().nullable().optional(),
   completed_at: isoDateTimeSchema.nullable().optional(),
   student_name: z.string().nullable().optional(),
+  department: z.string().nullable().optional(),
   academic_year: z.string().nullable().optional(),
+  batch_year: z.number().int().nullable().optional(),
+  year_of_study: z.number().int().nullable().optional(),
+  gender: z.string().nullable().optional(),
+  enrolled_at: isoDateTimeSchema.nullable().optional(),
+});
+
+export const enrollmentCandidateSchema = z.object({
+  student_id: z.string(),
+  member_id: z.string().nullable().optional(),
+  student_name: z.string().nullable().optional(),
+  department: z.string().nullable().optional(),
+  academic_year: z.string().nullable().optional(),
+  batch_year: z.number().int().nullable().optional(),
+  year_of_study: z.number().int().nullable().optional(),
+  gender: z.string().nullable().optional(),
 });
 
 export const enrollmentListSchema = z.object({
@@ -138,6 +155,7 @@ export const enrollmentListSchema = z.object({
 export const courseOfferingSchema = z.object({
   id: z.string(),
   course_id: z.string(),
+  run_id: z.string().nullable().optional(),
   label: z.string().nullable().optional(),
   cohort: z.string().nullable().optional(),
   meeting_day: meetingDayEnum,

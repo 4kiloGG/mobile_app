@@ -68,6 +68,62 @@ export default function AdminDashboard() {
             </Card>
           </Pressable>
         </View>
+        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+          <Pressable onPress={() => router.push('/(main)/(admin)/repeat-requests' as any)}>
+            <Card>
+              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Repeat Requests</Typography>
+              <Typography variant="bodySmMuted">Review student requests to repeat a year.</Typography>
+            </Card>
+          </Pressable>
+        </View>
+        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+          <Pressable onPress={() => router.push('/(main)/(admin)/graduation' as any)}>
+            <Card>
+              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Graduation</Typography>
+              <Typography variant="bodySmMuted">Configure program length, graduate eligible students, or reinstate.</Typography>
+            </Card>
+          </Pressable>
+        </View>
+        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+          <Pressable onPress={() => router.push('/(main)/(admin)/semesters' as any)}>
+            <Card>
+              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Semesters</Typography>
+              <Typography variant="bodySmMuted">Set semester dates per E.C. year and auto-complete expired runs.</Typography>
+            </Card>
+          </Pressable>
+        </View>
+        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+          <Pressable onPress={() => router.push('/(main)/(admin)/attendance-analytics' as any)}>
+            <Card>
+              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Attendance Analytics</Typography>
+              <Typography variant="bodySmMuted">Separate course and event attendance figures by year and batch.</Typography>
+            </Card>
+          </Pressable>
+        </View>
+        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+          <Pressable onPress={() => router.push('/(main)/(admin)/family-change-requests' as any)}>
+            <Card>
+              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Family Change Requests</Typography>
+              <Typography variant="bodySmMuted">Review requests to change or join a family and assign one.</Typography>
+            </Card>
+          </Pressable>
+        </View>
+        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+          <Pressable onPress={() => router.push('/(main)/(admin)/event-types' as any)}>
+            <Card>
+              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Event Types</Typography>
+              <Typography variant="bodySmMuted">Manage fellowship event types for consistent tracking.</Typography>
+            </Card>
+          </Pressable>
+        </View>
+        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+          <Pressable onPress={() => router.push('/(main)/(admin)/reports' as any)}>
+            <Card>
+              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Reports</Typography>
+              <Typography variant="bodySmMuted">Generate & archive PDF, CSV, and Excel reports with Amharic support and stamp footers.</Typography>
+            </Card>
+          </Pressable>
+        </View>
       </View>
     </ScrollView>
   );

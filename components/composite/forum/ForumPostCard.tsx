@@ -114,7 +114,7 @@ export function ForumPostCard({ post, onPress }: Props) {
                 marginLeft: 4,
               }}
             >
-              0
+              {post.comment_count ?? 0}
             </Typography>
           </View>
         </LinearGradient>

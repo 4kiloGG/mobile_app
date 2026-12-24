@@ -8,6 +8,8 @@ export interface ApiErrorShape {
   meta?: any;
 }
 
+export type InactiveAccountStatus = 'pending' | 'rejected' | 'disabled' | 'inactive';
+
 const BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'https://backend-service-0duc.onrender.com';
 
 function buildUrl(path: string) {
@@ -38,52 +40,150 @@ function extractDetailMessage(detail: any): string | null {
   return null;
 }
 
+function extractRawMessage(input: any): string {
+  if (!input || typeof input !== 'object') return '';
+  const candidate = input?.error?.message ?? input?.message ?? input?.detail ?? '';
+  if (typeof candidate === 'string') return candidate;
+  return extractDetailMessage(input?.detail ?? candidate) || '';
+}
+
+function detectInactiveStatus(input: any, status?: number): InactiveAccountStatus | null {
+  if (status !== 403) return null;
+  const rawMessage = extractRawMessage(input);
+  const lower = rawMessage.toLowerCase();
+  if (lower === 'account_not_active') return 'inactive';
+  if (/pending approval/i.test(rawMessage)) return 'pending';
+  if (/rejected/i.test(rawMessage)) return 'rejected';
+  if (/disabled/i.test(rawMessage)) return 'disabled';
+  return null;
+}
+
 function normalizeError(input: any, status?: number): ApiErrorShape {
   if (input && typeof input === 'object') {
     const envelopeErr = (input as any).error;
     const code = envelopeErr?.code || (input as any).code || 'API_ERROR';
-    let rawMessage = envelopeErr?.message || (input as any).message || (input as any).detail || 'Unknown error';
-    const friendlyMap: Record<string,string> = {
-      '403': 'You do not have permission to perform this action.',
+    let rawMessage: any = envelopeErr?.message || (input as any).message || (input as any).detail || '';
+    if (typeof rawMessage !== 'string') {
+      rawMessage = extractDetailMessage((input as any).detail ?? rawMessage) || 'Unknown error';
+    }
+    const trimmed = String(rawMessage || '').trim();
+    const lower = trimmed.toLowerCase();
+
+    if (lower === 'account_not_active') {
+      return {
+        code: 'account_not_active',
+        message: 'Your account is not active.',
+        status,
+        meta: { rawMessage: trimmed },
+      };
+    }
+
+    if (lower === 'account_graduated') {
+      return {
+        code: 'account_graduated',
+        message: 'Your account is graduated and read-only.',
+        status,
+        meta: { rawMessage: trimmed },
+      };
+    }
+
+    if (lower === 'event_qr_not_live') {
+      return {
+        code: 'event_qr_not_live',
+        message: "Check-in isn't open.",
+        status,
+        meta: { rawMessage: trimmed },
+      };
+    }
+
+    const friendlyMap: Record<string, string> = {
       '401': 'Please sign in again.',
       '429': 'Too many requests, slow down.',
       'announcement not found': 'Announcement no longer exists.',
-      'rate_limited': 'Too many actions; try again shortly.'
+      'rate_limited': 'Too many actions; try again shortly.',
+      'insufficient_role': 'You do not have permission to perform this action.',
     };
-    const lower = typeof rawMessage === 'string' ? rawMessage.toLowerCase() : '';
-    const friendly = friendlyMap[code] || (lower ? friendlyMap[lower] : undefined);
-    let message: any = friendly || rawMessage;
-    // Coerce non-string messages (e.g., validation detail objects) to readable string
-    if (typeof message !== 'string') {
-      const extracted = extractDetailMessage((input as any).detail ?? message);
-      message = extracted || 'Unknown error';
+
+    if (status === 403) {
+      if (!trimmed || lower === '403' || lower === 'forbidden' || lower === 'insufficient_role') {
+        return {
+          code,
+          message: 'You do not have permission to perform this action.',
+          status,
+          meta: trimmed ? { rawMessage: trimmed } : undefined,
+        };
+      }
+      return {
+        code,
+        message: trimmed,
+        status,
+        meta: { rawMessage: trimmed },
+      };
     }
+
+    const friendly = friendlyMap[code] || (lower ? friendlyMap[lower] : undefined);
+    const message = friendly || trimmed || 'Unknown error';
     return { code, message, status };
   }
   return { code: 'API_ERROR', message: String(input || 'Unknown error'), status };
 }
 
-type AuthAccessor = () => { token?: string | null; refreshToken?: string | null; onTokens?: (access: string, refresh?: string) => void; onInvalid?: () => void } | null;
+type AuthAccessor = () => {
+  token?: string | null;
+  refreshToken?: string | null;
+  onTokens?: (access: string, refresh?: string) => void;
+  onInvalid?: () => void;
+  onAccountNotActive?: (status?: InactiveAccountStatus) => void;
+} | null;
+
 let getAuth: AuthAccessor = () => null;
 
 export function _bindAuthAccess(fn: AuthAccessor) { getAuth = fn; }
 
-async function attemptRefreshOnce(): Promise<string | null> {
+type RefreshResult =
+  | { kind: 'ok'; accessToken: string }
+  | { kind: 'inactive'; status: InactiveAccountStatus }
+  | { kind: 'failed' };
+
+async function attemptRefreshOnce(): Promise<RefreshResult> {
   const auth = getAuth();
-  if (!auth || !auth.refreshToken) return null;
+  if (!auth || !auth.refreshToken) return { kind: 'failed' };
   try {
     const res = await fetch(buildUrl('/auth/refresh'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({ refresh_token: auth.refreshToken })
+      body: JSON.stringify({ refresh_token: auth.refreshToken }),
     });
     const data = await parseJSON(res);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status === 403) {
+        const inactiveStatus = detectInactiveStatus(data, res.status) ?? 'inactive';
+        try { auth.onAccountNotActive?.(inactiveStatus); } catch {}
+        return { kind: 'inactive', status: inactiveStatus };
+      }
+      return { kind: 'failed' };
+    }
     const access = data?.access_token;
     const refresh = data?.refresh_token;
     if (access && auth.onTokens) auth.onTokens(access, refresh);
-    return access || null;
-  } catch { return null; }
+    return access ? { kind: 'ok', accessToken: access } : { kind: 'failed' };
+  } catch {
+    return { kind: 'failed' };
+  }
+}
+
+function handleAccountNotActiveIfNeeded(data: any, status: number) {
+  if (status !== 403) return;
+  const rawMessage = extractRawMessage(data).toLowerCase();
+  // Only trigger globally on the middleware/dependency `account_not_active` code so
+  // `/auth/login` can keep handling its own specific 403 error classes.
+  if (rawMessage !== 'account_not_active') return;
+  try {
+    const authCtx = getAuth();
+    if (authCtx && typeof authCtx.onAccountNotActive === 'function') {
+      authCtx.onAccountNotActive('inactive');
+    }
+  } catch {}
 }
 
 export async function apiRequest<T = any>(path: string, options: RequestInit & { token?: string, _retried?: boolean } = {}): Promise<T> {
@@ -104,9 +204,12 @@ export async function apiRequest<T = any>(path: string, options: RequestInit & {
   if (!res.ok) {
     if (res.status === 401) {
       if (!_retried) {
-        const newAccess = await attemptRefreshOnce();
-        if (newAccess) {
-          return apiRequest<T>(path, { ...options, token: newAccess, _retried: true });
+        const refreshed = await attemptRefreshOnce();
+        if (refreshed.kind === 'ok') {
+          return apiRequest<T>(path, { ...options, token: refreshed.accessToken, _retried: true });
+        }
+        if (refreshed.kind === 'inactive') {
+          throw normalizeError(data, res.status);
         }
       }
       // notify auth layer only once per failure path (safe optional chaining)
@@ -116,6 +219,8 @@ export async function apiRequest<T = any>(path: string, options: RequestInit & {
           authCtx.onInvalid();
         }
       } catch {}
+    } else {
+      handleAccountNotActiveIfNeeded(data, res.status);
     }
     throw normalizeError(data, res.status);
   }
@@ -149,9 +254,12 @@ export async function apiUpload<T = any>(path: string, form: FormData, token?: s
   if (!res.ok) {
     if (res.status === 401) {
       if (!_retried) {
-        const newAccess = await attemptRefreshOnce();
-        if (newAccess) {
-          return apiUpload<T>(path, form, newAccess, true);
+        const refreshed = await attemptRefreshOnce();
+        if (refreshed.kind === 'ok') {
+          return apiUpload<T>(path, form, refreshed.accessToken, true);
+        }
+        if (refreshed.kind === 'inactive') {
+          throw normalizeError(data, res.status);
         }
       }
       try {
@@ -160,11 +268,14 @@ export async function apiUpload<T = any>(path: string, form: FormData, token?: s
           authCtx.onInvalid();
         }
       } catch {}
+    } else {
+      handleAccountNotActiveIfNeeded(data, res.status);
     }
     throw normalizeError(data, res.status);
   }
   return data as T;
 }
+
 export class APIError extends Error implements ApiErrorShape {
   code: string;
   status?: number;
@@ -179,4 +290,5 @@ export class APIError extends Error implements ApiErrorShape {
     Object.setPrototypeOf(this, APIError.prototype);
   }
 }
+
 export { normalizeError };
