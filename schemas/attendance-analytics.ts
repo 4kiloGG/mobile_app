@@ -101,6 +101,8 @@ export const overviewCourseRunItemSchema = z.object({
 export const overviewEventItemSchema = z.object({
   event_id: z.string(),
   title: z.string().nullable().optional(),
+  event_type_id: z.string().nullable().optional(),
+  event_type_name: z.string().nullable().optional(),
   starts_at: z.string().nullable().optional(),
   attendee_count: z.number().int(),
 });

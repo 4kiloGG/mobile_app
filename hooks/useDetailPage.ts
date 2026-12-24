@@ -7,7 +7,7 @@ import { emit, AppEvents } from '@/utils/appEvents';
 
 interface UseDetailPageOptions {
   itemId: string;
-  loadItem: (id: string) => Promise<any>;
+  loadItem: (id: string, token?: string) => Promise<any>;
   updateItem?: (id: string, data: any, token: string) => Promise<any>;
   deleteItem?: (id: string, token: string) => Promise<any>;
   shareTitle?: string;
@@ -49,7 +49,7 @@ export function useDetailPage({
   useEffect(() => {
     if (!itemId) return;
     loadData();
-  }, [itemId]);
+  }, [itemId, token]);
 
   useEffect(() => {
     if (item) {
@@ -72,7 +72,7 @@ export function useDetailPage({
   const loadData = async () => {
     try {
       setLoading(true);
-      const data = await loadItem(itemId);
+      const data = await loadItem(itemId, token || undefined);
       setItem(data);
     } catch (e) {
       console.warn('Failed to load item:', e);

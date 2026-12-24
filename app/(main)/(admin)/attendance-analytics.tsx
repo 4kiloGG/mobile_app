@@ -160,7 +160,9 @@ export default function AdminAttendanceAnalyticsScreen() {
             {overview.events.map(ev => (
               <View key={ev.event_id} style={{ paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.borderSubtle }}>
                 <Typography variant="body">{ev.title || ev.event_id}</Typography>
-                <Typography variant="bodySmMuted">{ev.attendee_count} attendees</Typography>
+                <Typography variant="bodySmMuted">
+                  {[ev.event_type_name, `${ev.attendee_count} attendees`].filter(Boolean).join(' · ')}
+                </Typography>
               </View>
             ))}
           </Card>

@@ -12,7 +12,7 @@ import { listen, AppEvents } from '@/utils/appEvents';
 
 export default function ForumListScreen() {
   const { colors } = useThemeTokens();
-  const { isAuthenticated, isGraduated } = useAuth();
+  const { isAuthenticated, isGraduated, token } = useAuth();
   const router = useRouter();
   const [items, setItems] = useState<ForumPost[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -23,12 +23,12 @@ export default function ForumListScreen() {
     if (loading) return;
     setLoading(true);
     try {
-      const res = await fetchForumPosts({ limit: 20, cursor: reset ? null : cursor });
+      const res = await fetchForumPosts({ limit: 20, cursor: reset ? null : cursor }, token || undefined);
       setCursor(res.next_cursor || null);
       setItems(prev => reset ? res.items : [...prev, ...res.items]);
     } catch (e) { console.warn(e); }
     finally { setLoading(false); }
-  }, [cursor, loading]);
+  }, [cursor, loading, token]);
 
   useEffect(() => { load(true); }, []);
   useEffect(() => {

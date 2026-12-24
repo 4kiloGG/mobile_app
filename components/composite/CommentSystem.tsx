@@ -128,7 +128,8 @@ export function CommentSystem({ postId, type, title }: CommentSystemProps) {
             parent_id: commentId,
             limit: 10,
             cursor: currentComment?.repliesCursor
-          }
+          },
+          token || undefined
         );
       }
 

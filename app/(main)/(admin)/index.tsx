@@ -108,6 +108,14 @@ export default function AdminDashboard() {
             </Card>
           </Pressable>
         </View>
+        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+          <Pressable onPress={() => router.push('/(main)/(admin)/event-types' as any)}>
+            <Card>
+              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Event Types</Typography>
+              <Typography variant="bodySmMuted">Manage fellowship event types for consistent tracking.</Typography>
+            </Card>
+          </Pressable>
+        </View>
       </View>
     </ScrollView>
   );

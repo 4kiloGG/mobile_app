@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, TextInput, Pressable, ScrollView, NativeSyntheticEvent, TextInputSelectionChangeEventData, Keyboard, Platform } from 'react-native';
 import { Typography } from '../primitives/Typography';
 import MediaImagePicker from '../forms/MediaImagePicker';
@@ -9,12 +9,14 @@ import { useColor } from '@/hooks/useColor';
 import DateTimeField from '@/components/forms/DateTimeField';
 import { isValidISODateTime } from '@/utils/datetime';
 import { useToast } from '@/components/primitives/Toast';
+import { listEventTypes, type EventType } from '@/services/events/events';
 
 const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 
 interface EventInitial {
   title?: string;
   description?: string | null;
+  event_type_id?: string | null;
   starts_at?: string; // ISO
   ends_at?: string | null;
   qr_opens_at?: string | null;
@@ -26,11 +28,13 @@ interface EventInitial {
 
 interface Props {
   initial?: EventInitial;
+  eventTypes?: EventType[];
   loading?: boolean;
   submitLabel?: string;
   onSubmit: (data: {
     title: string;
     description: string;
+    event_type_id?: string | null;
     starts_at: string;
     ends_at: string;
     qr_opens_at?: string | null;
@@ -43,9 +47,20 @@ interface Props {
 }
 
 // Event editor reuses markdown for description (optional rich formatting).
-export default function EventEditor({ initial, loading, submitLabel = 'Save', onSubmit, onCancel }: Props) {
+export default function EventEditor({ initial, eventTypes: eventTypesProp, loading, submitLabel = 'Save', onSubmit, onCancel }: Props) {
   const [title, setTitle] = useState(initial?.title || '');
   const [description, setDescription] = useState(initial?.description || '');
+  const [eventTypeId, setEventTypeId] = useState<string | null>(initial?.event_type_id ?? null);
+  const [loadedEventTypes, setLoadedEventTypes] = useState<EventType[]>(eventTypesProp ?? []);
+  const eventTypes = eventTypesProp ?? loadedEventTypes;
+  useEffect(() => {
+    if (eventTypesProp) return;
+    let active = true;
+    listEventTypes(false)
+      .then(items => { if (active) setLoadedEventTypes(items); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [eventTypesProp]);
   const [location, setLocation] = useState(initial?.location || '');
   const [startsAt, setStartsAt] = useState(initial?.starts_at || '');
   const [endsAt, setEndsAt] = useState(initial?.ends_at || '');
@@ -201,6 +216,7 @@ export default function EventEditor({ initial, loading, submitLabel = 'Save', on
       await onSubmit({
         title: title.trim(),
         description: description.trim(),
+        event_type_id: eventTypeId,
         starts_at: startsAt.trim(),
         ends_at: endsAt.trim(),
         qr_opens_at: qrOpensAt.trim() || null,
@@ -252,6 +268,53 @@ export default function EventEditor({ initial, loading, submitLabel = 'Save', on
         editable={!submitting && !loading}
         style={[baseInputStyle, { marginBottom: 14 }]}
       />
+      {eventTypes.length > 0 ? (
+        <View style={{ marginBottom: 14 }}>
+          <Typography variant="bodySmMuted" style={{ color: textMuted, marginBottom: 8 }}>
+            Event Type (optional)
+          </Typography>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Pressable
+              onPress={() => setEventTypeId(null)}
+              disabled={submitting || loading}
+              style={{
+                paddingVertical: 6,
+                paddingHorizontal: 12,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: eventTypeId === null ? primaryColor : borderColor,
+                backgroundColor: eventTypeId === null ? primaryColor : bgSurface,
+              }}
+            >
+              <Typography variant="bodySm" style={{ color: eventTypeId === null ? colors.primaryContrast : textColor }}>
+                None
+              </Typography>
+            </Pressable>
+            {eventTypes.map(et => {
+              const selected = eventTypeId === et.id;
+              return (
+                <Pressable
+                  key={et.id}
+                  onPress={() => setEventTypeId(et.id)}
+                  disabled={submitting || loading}
+                  style={{
+                    paddingVertical: 6,
+                    paddingHorizontal: 12,
+                    borderRadius: 16,
+                    borderWidth: 1,
+                    borderColor: selected ? primaryColor : borderColor,
+                    backgroundColor: selected ? primaryColor : bgSurface,
+                  }}
+                >
+                  <Typography variant="bodySm" style={{ color: selected ? colors.primaryContrast : textColor }}>
+                    {et.name}
+                  </Typography>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
       <View style={{ flexDirection: Platform.OS === 'web' ? 'row' : 'column', gap: 12, marginBottom: 4 }}>
         <View style={{ flex: 1 }}>
           <DateTimeField
