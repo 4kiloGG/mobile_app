@@ -10,6 +10,7 @@ import { getAudioState } from '@/utils/AudioCache';
 import Button from '@/components/primitives/Button';
 import { Slider } from '@miblanchard/react-native-slider';
 import ResourceCommentsSection from '@/components/composite/resource/ResourceCommentsSection';
+import { formatCourseContentError } from '@/utils/course-errors';
 
 export default function ResourcePlayerScreen() {
   const [isPlaying, setIsPlaying] = useState(false);
@@ -81,7 +82,7 @@ export default function ResourcePlayerScreen() {
           }
         }
       } catch (e: any) {
-        if (mounted) setError(e?.message || 'Failed to load resource');
+        if (mounted) setError(formatCourseContentError(e, 'Failed to load resource'));
       } finally {
         if (mounted) setLoading(false);
       }

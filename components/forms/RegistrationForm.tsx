@@ -48,7 +48,7 @@ export default function RegistrationForm({
     const parse = registrationSchema.safeParse({
       first_name: firstName,
       last_name: lastName,
-      email,
+      email: email.trim().toLowerCase(),
       password,
       ...(batchYear ? { batch_year: Number(batchYear) } : {}),
     });
@@ -117,8 +117,8 @@ export default function RegistrationForm({
       {/* Email Input */}
       <View style={{ marginBottom: 24 }}>
         <TextField 
-          label="Email Address"
-          placeholder="Enter your email"
+          label="AAU Email Address"
+          placeholder="name@aau.edu.et"
           value={email} 
           onChangeText={setEmail} 
           autoCapitalize="none" 

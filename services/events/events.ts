@@ -22,6 +22,7 @@ export interface EventSummary {
   qr_opens_at?: string | null;
   qr_closes_at?: string | null;
   location?: string | null;
+  reminder_offsets_minutes?: number[];
   created_at: string;
   image_path?: string | null;
   image_alt?: string | null;

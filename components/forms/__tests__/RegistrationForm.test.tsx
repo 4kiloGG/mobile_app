@@ -23,7 +23,7 @@ describe('RegistrationForm', () => {
     const { getByPlaceholderText, getByText } = render(<RegistrationForm />);
     fireEvent.changeText(getByPlaceholderText('First Name'), 'John');
     fireEvent.changeText(getByPlaceholderText('Last Name'), 'Doe');
-    fireEvent.changeText(getByPlaceholderText('Email'), 'john@example.com');
+    fireEvent.changeText(getByPlaceholderText('Email'), 'john@aau.edu.et');
     fireEvent.changeText(getByPlaceholderText('Password'), 'secret123');
     fireEvent.press(getByText('Register'));
     await waitFor(() => expect(registerStudent).toHaveBeenCalled());

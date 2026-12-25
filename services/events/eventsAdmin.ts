@@ -11,6 +11,7 @@ export interface EventCreatePayload {
   qr_opens_at?: string | null;
   qr_closes_at?: string | null;
   location?: string | null;
+  reminder_offsets_minutes?: number[];
   image_path?: string | null;
   image_alt?: string | null;
 }
@@ -24,6 +25,7 @@ export interface EventUpdatePayload {
   qr_opens_at?: string | null;
   qr_closes_at?: string | null;
   location?: string | null;
+  reminder_offsets_minutes?: number[];
   image_path?: string | null;
   image_alt?: string | null;
 }
@@ -62,4 +64,10 @@ export async function updateEventType(
     body: JSON.stringify(payload),
     token,
   });
+}
+
+export async function runDueEventReminders(
+  token: string
+): Promise<{ sent_count: number; items: Array<{ event_id: string; event_title: string; offset_minutes: number; scheduled_for: string; recipient_count: number }> }> {
+  return apiPost('/events/reminders/run', {}, token);
 }

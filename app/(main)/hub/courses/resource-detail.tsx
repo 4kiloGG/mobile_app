@@ -6,6 +6,7 @@ import Card from '@/components/primitives/Card';
 import { useCourseContext } from '@/contexts/CourseContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useCourseResource } from '@/hooks/useCourseResource';
+import { formatCourseContentError } from '@/utils/course-errors';
 
 function formatDate(value: Date | string | null | undefined): string | null {
   if (!value) {
@@ -167,7 +168,7 @@ export default function CourseResourceDetailScreen() {
     return (
       <View style={{ flex: 1, padding: 16, gap: 12, backgroundColor: colors.bg }}>
         <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Resource Detail</Text>
-        <Text style={{ color: colors.textMuted }}>{error.message}</Text>
+        <Text style={{ color: colors.textMuted }}>{formatCourseContentError(error)}</Text>
         <TouchableOpacity
           onPress={handleRefresh}
           style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.accent }}
