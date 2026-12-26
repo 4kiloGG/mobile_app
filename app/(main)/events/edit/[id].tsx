@@ -1,15 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { View, ScrollView, Pressable } from 'react-native';
+import { View, ScrollView, Pressable, Alert } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useQueryClient } from '@tanstack/react-query';
 import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/primitives/Toast';
 import EventEditor from '@/components/composite/EventEditor';
-import { updateEvent } from '@/services/events/eventsAdmin';
-import {  EventSummary, getEvent } from '@/services/events/events';
+import { updateEvent, deleteEvent } from '@/services/events/eventsAdmin';
+import { EventSummary, getEvent } from '@/services/events/events';
+import { invalidateEventsInClient } from '@/services/cache/invalidate-attendance';
+import { errorMessage } from '@/utils/error-message';
 
 export default function EditEventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -17,10 +20,12 @@ export default function EditEventScreen() {
   const router = useRouter();
   const { colors } = useThemeTokens();
   const { show } = useToast();
+  const queryClient = useQueryClient();
   
   const [event, setEvent] = useState<EventSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (status !== 'initializing' && (!isAuthenticated || !isAdmin)) {
@@ -33,7 +38,7 @@ export default function EditEventScreen() {
     
     const loadEvent = async () => {
       try {
-        const foundEvent = await getEvent(id);
+        const foundEvent = await getEvent(id, token ?? undefined);
         if (foundEvent) {
           setEvent(foundEvent);
         } else {
@@ -55,11 +60,12 @@ export default function EditEventScreen() {
 
     try {
       await updateEvent(event.id, eventData, token);
+      invalidateEventsInClient(queryClient);
       show('Event updated successfully!', 'success');
       router.back();
     } catch (error) {
       console.error('Failed to update event:', error);
-      show('Failed to update event. Please try again.', 'error');
+      show(errorMessage(error, 'Failed to update event. Please try again.'), 'error');
     }
   };
 
@@ -68,8 +74,31 @@ export default function EditEventScreen() {
   };
 
   const handleDelete = () => {
-    // TODO: Implement delete functionality
-    show('Delete functionality coming soon', 'info');
+    if (!event || !token || deleting) return;
+    Alert.alert(
+      'Delete Event',
+      'Are you sure you want to delete this event? This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            setDeleting(true);
+            try {
+              await deleteEvent(event.id, token);
+              invalidateEventsInClient(queryClient);
+              show('Event deleted', 'success');
+              router.replace({ pathname: '/(main)/events' } as any);
+            } catch (e) {
+              show(errorMessage(e, 'Failed to delete event. Please try again.'), 'error');
+            } finally {
+              setDeleting(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
   if (loading) {
@@ -108,6 +137,9 @@ export default function EditEventScreen() {
         rightActions={
           <Pressable
             onPress={handleDelete}
+            disabled={deleting}
+            accessibilityRole="button"
+            accessibilityLabel="Delete event"
             style={{
               width: 40,
               height: 40,

@@ -1,66 +1,37 @@
-import React, { useCallback, useEffect, useState, useRef } from 'react';
-import { ScrollView, RefreshControl, Pressable, View, ActivityIndicator, Animated } from 'react-native';
-import AnimatedFloatingButton from '@/components/primitives/AnimatedFloatingButton';
-import { useThemeTokens } from '@/contexts/ThemeContext';
-import { Typography } from '@/components/primitives/Typography';
+import React, { useState } from 'react';
+import { ScrollView, RefreshControl, Pressable, View, ActivityIndicator } from 'react-native';
+import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+
+import AnimatedFloatingButton from '@/components/primitives/AnimatedFloatingButton';
+import { Typography } from '@/components/primitives/Typography';
 import EnhancedEventCard from '@/components/cards/EnhancedEventCard';
-import { listUpcomingEvents, EventSummary } from '@/services/events/events';
-import { eventsEvents } from '@/services/events/eventsLive';
-import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
+import { useThemeTokens } from '@/contexts/ThemeContext';
+import { useEventsList } from '@/hooks/useEventsList';
+import type { EventWhen } from '@/schemas/events';
+import { errorMessage } from '@/utils/error-message';
+
+const TABS: { key: EventWhen; label: string }[] = [
+  { key: 'upcoming', label: 'Upcoming' },
+  { key: 'past', label: 'Past' },
+];
 
 export default function EventsScreen() {
-  const [events, setEvents] = useState<EventSummary[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [nextCursor, setNextCursor] = useState<string | null | undefined>(null);
-  const router = useRouter();
+  const [when, setWhen] = useState<EventWhen>('upcoming');
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const resp = await listUpcomingEvents({ days: 30, limit: 10 });
-      setEvents(resp.items);
-      setNextCursor(resp.next_cursor || null);
-    } catch (e) {
-      console.warn('Failed to load events', e);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-  const loadMore = useCallback(async () => {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const resp = await listUpcomingEvents({ days: 30, limit: 10, cursor: nextCursor });
-      setEvents(prev => [...prev, ...resp.items]);
-      setNextCursor(resp.next_cursor || null);
-    } catch (e) {
-      console.warn('Failed to load more events', e);
-    } finally {
-      setLoadingMore(false);
-    }
-  }, [nextCursor, loadingMore]);
-  useEffect(() => { load(); }, [load]);
-  // Live updates (optimistic)
-  useEffect(() => {
-    function onCreated(ev: EventSummary) { setEvents(prev => [ev, ...prev]); }
-    function onUpdated(ev: EventSummary) { setEvents(prev => prev.map(p => p.id === ev.id ? ev : p)); }
-    function onDeleted(id: string) { setEvents(prev => prev.filter(p => p.id !== id)); }
-    eventsEvents.on('created', onCreated); eventsEvents.on('updated', onUpdated); eventsEvents.on('deleted', onDeleted);
-    return () => { eventsEvents.off('created', onCreated); eventsEvents.off('updated', onUpdated); eventsEvents.off('deleted', onDeleted); };
-  }, []);
-
   const { colors } = useThemeTokens();
-  
+  const router = useRouter();
+  const isAdmin = user?.role === 'admin';
+  const list = useEventsList(when);
+  const events = list.items;
+
   return (
-    <ScrollView 
-      style={{ flex: 1, backgroundColor: colors.bg }} 
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ paddingBottom: 100 }}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
+      refreshControl={<RefreshControl refreshing={list.refreshing} onRefresh={() => void list.refresh()} />}
     >
       {/* Header */}
       <LinearGradient
@@ -68,71 +39,106 @@ export default function EventsScreen() {
         style={{
           paddingHorizontal: 20,
           paddingVertical: 24,
-          marginBottom: 24,
+          marginBottom: 16,
         }}
       >
-        <View style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-            <View style={{
-              width: 48,
-              height: 48,
-              borderRadius: 24,
-              backgroundColor: colors.primary,
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginRight: 16,
-            }}>
-              <Typography style={{ fontSize: 20 }}>📅</Typography>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Typography
-                variant="headingLg"
-                style={{
-                  color: colors.charcoal,
-                  fontFamily: 'Inter_700Bold',
-                  fontSize: 28,
-                }}
-              >
-                Events
-              </Typography>
-              <Typography
-                variant="bodyXs"
-                style={{
-                  color: colors.textMuted,
-                  fontFamily: 'Inter_500Medium',
-                  marginTop: 2,
-                }}
-              >
-                Discover upcoming activities
-              </Typography>
-            </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+          <View style={{
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            backgroundColor: colors.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginRight: 16,
+          }}>
+            <Typography style={{ fontSize: 20 }}>📅</Typography>
           </View>
-          
-
+          <View style={{ flex: 1 }}>
+            <Typography
+              variant="headingLg"
+              style={{ color: colors.charcoal, fontFamily: 'Inter_700Bold', fontSize: 28 }}
+            >
+              Events
+            </Typography>
+            <Typography
+              variant="bodyXs"
+              style={{ color: colors.textMuted, fontFamily: 'Inter_500Medium', marginTop: 2 }}
+            >
+              {when === 'upcoming' ? 'Discover upcoming activities' : 'Events that already took place'}
+            </Typography>
+          </View>
         </View>
       </LinearGradient>
 
+      {/* Upcoming / Past tabs: each keeps its own pages */}
+      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 16 }}>
+        {TABS.map(tab => {
+          const selected = when === tab.key;
+          return (
+            <Pressable
+              key={tab.key}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              onPress={() => setWhen(tab.key)}
+              style={{
+                flex: 1,
+                paddingVertical: 10,
+                borderRadius: 16,
+                alignItems: 'center',
+                backgroundColor: selected ? colors.primary : colors.surfaceElevated,
+                borderWidth: 1,
+                borderColor: selected ? colors.primary : colors.borderSubtle,
+              }}
+            >
+              <Typography
+                style={{
+                  color: selected ? colors.surface : colors.charcoal,
+                  fontFamily: 'Inter_600SemiBold',
+                }}
+              >
+                {tab.label}
+              </Typography>
+            </Pressable>
+          );
+        })}
+      </View>
+
       {/* Loading State */}
-      {loading && events.length === 0 && (
+      {list.loading && events.length === 0 && (
         <View>
           {[0, 1, 2, 3].map(i => (
-            <EnhancedEventCard
-              key={i}
-              title=""
-              starts_at=""
-              onPress={() => {}}
-              loading={true}
-            />
+            <EnhancedEventCard key={i} title="" starts_at="" onPress={() => {}} loading={true} />
           ))}
         </View>
       )}
 
+      {/* Error State */}
+      {list.error && events.length === 0 && !list.loading && (
+        <View style={{
+          backgroundColor: colors.surfaceElevated,
+          borderRadius: 20,
+          margin: 20,
+          padding: 24,
+          alignItems: 'center',
+          borderWidth: 1,
+          borderColor: colors.danger,
+        }}>
+          <Typography variant="bodySm" style={{ color: colors.danger, textAlign: 'center', marginBottom: 12 }}>
+            {errorMessage(list.error, 'Failed to load events.')}
+          </Typography>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void list.refresh()}
+            style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.primary }}
+          >
+            <Typography style={{ color: colors.surface, fontFamily: 'Inter_600SemiBold' }}>Try again</Typography>
+          </Pressable>
+        </View>
+      )}
+
       {/* Empty State */}
-      {events.length === 0 && !loading && (
+      {list.isEmpty && (
         <View style={{
           backgroundColor: colors.surfaceElevated,
           borderRadius: 20,
@@ -156,24 +162,14 @@ export default function EventsScreen() {
           </View>
           <Typography
             variant="headingSm"
-            style={{
-              color: colors.charcoal,
-              textAlign: 'center',
-              marginBottom: 8,
-              fontFamily: 'Inter_600SemiBold',
-            }}
+            style={{ color: colors.charcoal, textAlign: 'center', marginBottom: 8, fontFamily: 'Inter_600SemiBold' }}
           >
-            No Upcoming Events
+            {when === 'upcoming' ? 'No Upcoming Events' : 'No Past Events'}
           </Typography>
-          <Typography
-            variant="bodySmMuted"
-            style={{
-              color: colors.textMuted,
-              textAlign: 'center',
-              lineHeight: 20,
-            }}
-          >
-            Check back later for exciting events and activities!
+          <Typography variant="bodySmMuted" style={{ color: colors.textMuted, textAlign: 'center', lineHeight: 20 }}>
+            {when === 'upcoming'
+              ? 'Check back later for exciting events and activities!'
+              : 'Events that have happened will appear here.'}
           </Typography>
         </View>
       )}
@@ -186,15 +182,18 @@ export default function EventsScreen() {
           starts_at={event.starts_at}
           location={event.location || undefined}
           description={event.description || undefined}
+          attended={Boolean(event.attended)}
           onPress={() => router.push({ pathname: '/(main)/events/[id]', params: { id: event.id } } as any)}
         />
       ))}
 
       {/* Load More */}
-      {nextCursor && !loading && (
+      {list.hasMore && (
         <View style={{ paddingHorizontal: 20, marginTop: 8 }}>
           <Pressable
-            onPress={loadMore}
+            accessibilityRole="button"
+            onPress={() => void list.loadMore()}
+            disabled={list.loadingMore}
             style={{
               backgroundColor: colors.surfaceElevated,
               borderRadius: 12,
@@ -206,17 +205,11 @@ export default function EventsScreen() {
               justifyContent: 'center',
             }}
           >
-            {loadingMore ? (
+            {list.loadingMore ? (
               <ActivityIndicator size="small" color={colors.primary} />
             ) : (
               <>
-                <Typography
-                  style={{
-                    color: colors.primary,
-                    fontFamily: 'Inter_600SemiBold',
-                    marginRight: 8,
-                  }}
-                >
+                <Typography style={{ color: colors.primary, fontFamily: 'Inter_600SemiBold', marginRight: 8 }}>
                   Load More Events
                 </Typography>
                 <Ionicons name="chevron-down" size={16} color={colors.primary} />

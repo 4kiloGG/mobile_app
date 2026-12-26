@@ -14,6 +14,8 @@ interface Props {
   description?: string;
   onPress: () => void;
   loading?: boolean;
+  /** From the API (`attended`): whether the signed-in student checked in to this event. */
+  attended?: boolean;
 }
 
 const gradientColors = [
@@ -32,6 +34,7 @@ export const EnhancedEventCard: React.FC<Props> = ({
   description,
   onPress,
   loading = false,
+  attended = false,
 }) => {
   const { colors } = useThemeTokens();
   const scaleAnim = useRef(new Animated.Value(1)).current;
@@ -197,6 +200,22 @@ export const EnhancedEventCard: React.FC<Props> = ({
               >
                 {description}
               </Typography>
+            )}
+
+            {attended && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+                <Ionicons name="checkmark-circle" size={14} color={colors.accentGreen} />
+                <Typography
+                  variant="bodyXs"
+                  style={{
+                    color: colors.accentGreen,
+                    marginLeft: 6,
+                    fontFamily: 'Inter_600SemiBold',
+                  }}
+                >
+                  Attended
+                </Typography>
+              </View>
             )}
 
             {/* Action Indicator */}

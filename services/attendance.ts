@@ -1,7 +1,9 @@
-import { apiPost, apiGet } from './api/client';
+import { apiPost, apiGet, apiDelete } from './api/client';
 import { invalidateAttendanceWindow, invalidateOfferingSchedule } from './courses';
+import { invalidateAttendanceCaches } from './cache/invalidate-attendance';
 import {
   AttendanceCreateQRRequest,
+  AttendanceListParams,
   AttendanceResponse,
   ManualMarkResult,
   MyAttendanceResponse,
@@ -15,6 +17,29 @@ import {
 export type AttendanceCreateManualRequest =
   | { course_offering_id: string; week_id: string; student_ids: string[] }
   | { event_id: string; student_ids: string[] };
+
+export interface AttendanceListQuery extends AttendanceListParams {
+  cursor?: string;
+  limit?: number;
+}
+
+export interface AttendanceListPage {
+  records: AttendanceResponse[];
+  next_cursor: string | null;
+}
+
+function parseAttendanceRecords(raw: any): { records: AttendanceResponse[]; next_cursor: string | null } {
+  const items = Array.isArray(raw?.records) ? raw.records : [];
+  const records: AttendanceResponse[] = [];
+  for (const item of items) {
+    const parsed = attendanceResponseSchema.safeParse(item);
+    if (parsed.success) records.push(parsed.data);
+  }
+  return {
+    records,
+    next_cursor: typeof raw?.next_cursor === 'string' ? raw.next_cursor : null,
+  };
+}
 
 export async function markAttendanceQR(
   token: string,
@@ -36,6 +61,7 @@ export async function markAttendanceQR(
     invalidateOfferingSchedule(offeringId);
     invalidateAttendanceWindow(offeringId);
   }
+  invalidateAttendanceCaches();
   return attendance;
 }
 
@@ -52,26 +78,52 @@ export async function getMyAttendance(
   return parsed.data;
 }
 
-export async function listAttendance(
-  token: string,
-  params: { run_id?: string; course_offering_id?: string; week_id?: string; course_id?: string; event_id?: string }
-): Promise<AttendanceResponse[]> {
+function attendanceQueryString(params: AttendanceListQuery): string {
   const qs = new URLSearchParams();
   if (params.run_id) qs.append('run_id', params.run_id);
   if (params.course_offering_id) qs.append('course_offering_id', params.course_offering_id);
   if (params.week_id) qs.append('week_id', params.week_id);
   if (params.course_id) qs.append('course_id', params.course_id);
   if (params.event_id) qs.append('event_id', params.event_id);
-
-  const raw = await apiGet(`/attendance${qs.toString() ? `?${qs.toString()}` : ''}`, token);
-  const items = Array.isArray(raw?.records) ? raw.records : [];
-  const results: AttendanceResponse[] = [];
-  for (const item of items) {
-    const parsed = attendanceResponseSchema.safeParse(item);
-    if (parsed.success) results.push(parsed.data);
-  }
-  return results;
+  if (params.student_id) qs.append('student_id', params.student_id);
+  if (params.cursor) qs.append('cursor', params.cursor);
+  if (params.limit) qs.append('limit', String(params.limit));
+  return qs.toString();
 }
+
+/** One page of the staff attendance list, keeping the cursor for the next page. */
+export async function listAttendancePage(
+  token: string,
+  params: AttendanceListQuery
+): Promise<AttendanceListPage> {
+  const qs = attendanceQueryString(params);
+  const raw = await apiGet(`/attendance${qs ? `?${qs}` : ''}`, token);
+  return parseAttendanceRecords(raw);
+}
+
+/** All parsed records of one page of the staff attendance list. */
+export async function listAttendance(
+  token: string,
+  params: AttendanceListQuery
+): Promise<AttendanceResponse[]> {
+  const page = await listAttendancePage(token, params);
+  return page.records;
+}
+
+/** Undo one attendance record. 404 means someone already removed it: the list still refreshes. */
+export async function deleteAttendance(recordId: string, token: string): Promise<boolean> {
+  let removed = true;
+  try {
+    await apiDelete(`/attendance/${encodeURIComponent(recordId)}`, token);
+  } catch (error: any) {
+    if (error?.status !== 404) throw error;
+    removed = false;
+  }
+  invalidateAttendanceCaches();
+  return removed;
+}
+
+export const undoAttendance = deleteAttendance;
 
 export async function generateOfferingQR(
   offeringId: string,
@@ -126,5 +178,6 @@ export async function markAttendanceManual(
     results.push(result);
   }
 
+  invalidateAttendanceCaches();
   return results;
 }

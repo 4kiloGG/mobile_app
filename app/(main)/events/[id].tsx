@@ -2,6 +2,7 @@ import { useToast } from '@/components/primitives/Toast';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { ScrollView, View, Pressable, Alert, ActivityIndicator, Animated, Share } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { Typography } from '@/components/primitives/Typography';
 import { Skeleton } from '@/components/primitives/Skeleton';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -17,6 +18,9 @@ import { getEvent, EventSummary } from '@/services/events/events';
 import { formatRelativeTime } from '@/utils/relative-time';
 import QRCodeGenerator from '@/components/QRCodeGenerator';
 import ManualAttendanceForm from '@/components/ManualAttendanceForm';
+import EventStaffAttendanceSection from '@/components/composite/events/EventStaffAttendanceSection';
+import { invalidateEventsInClient } from '@/services/cache/invalidate-attendance';
+import { isEventStaff } from '@/utils/attendance-permissions';
 
 const gradientColors = [
   ['#667eea', '#764ba2'] as const,
@@ -34,6 +38,7 @@ export default function EventDetailScreen() {
   const { colors } = useThemeTokens();
   const insets = useSafeAreaInsets();
   const { show } = useToast();
+  const queryClient = useQueryClient();
   
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -44,6 +49,7 @@ export default function EventDetailScreen() {
   const [showManualAttendance, setShowManualAttendance] = useState(false);
   
   const isAdmin = user?.role === 'admin';
+  const showStaffAttendance = isEventStaff(user?.role);
   
   // Animation values
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -54,7 +60,7 @@ export default function EventDetailScreen() {
     setLoading(true);
     setError(null);
     try {
-      const fetched = await getEvent(String(id));
+      const fetched = await getEvent(String(id), token ?? undefined);
       setEventData(fetched);
 
       if (fetched) {
@@ -80,7 +86,7 @@ export default function EventDetailScreen() {
     } finally {
       setLoading(false);
     }
-  }, [id, fadeAnim, slideAnim]);
+  }, [id, token, fadeAnim, slideAnim]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -115,6 +121,7 @@ export default function EventDetailScreen() {
   async function onUpdate(patch: any) {
     if (!token || !id) throw new Error('Not authenticated');
     const updated = await updateEvent(id, patch, token);
+    invalidateEventsInClient(queryClient);
     setEventData(updated as any);
     emitEventUpdated(updated as any);
     show('Event updated', 'success');
@@ -136,6 +143,7 @@ export default function EventDetailScreen() {
             setDeleting(true);
             try { 
               await deleteEvent(id, token);
+              invalidateEventsInClient(queryClient);
               emitEventDeleted(id);
               show('Event deleted', 'success');
               router.replace({ pathname: '/(main)/events' } as any);
@@ -696,6 +704,28 @@ export default function EventDetailScreen() {
             </View>
           </View>
 
+          {/* Attended flag from the API */}
+          {eventData.attended ? (
+            <View style={{ paddingHorizontal: 20, marginBottom: 16 }}>
+              <View style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                backgroundColor: colors.accentGreen + '20',
+                borderRadius: 12,
+                padding: 12,
+              }}>
+                <Ionicons name="checkmark-circle" size={18} color={colors.accentGreen} />
+                <Typography
+                  variant="bodySm"
+                  style={{ color: colors.accentGreen, fontFamily: 'Inter_600SemiBold' }}
+                >
+                  Attended
+                </Typography>
+              </View>
+            </View>
+          ) : null}
+
           {/* Description */}
           {eventData.description && (
             <View style={{
@@ -777,6 +807,8 @@ export default function EventDetailScreen() {
             </View>
           </View>
 
+          {/* Staff: event attendees and undoable check-in records */}
+          {showStaffAttendance ? <EventStaffAttendanceSection eventId={eventData.id} /> : null}
 
         </Animated.View>
       </ScrollView>

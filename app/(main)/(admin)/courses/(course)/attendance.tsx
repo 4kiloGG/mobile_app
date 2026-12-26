@@ -7,6 +7,7 @@ import { getCourseOfferings, getOfferingSchedule } from '@/services/courses';
 import Button from '@/components/primitives/Button';
 import QRCodeGenerator from '@/components/QRCodeGenerator';
 import ManualAttendanceForm from '@/components/ManualAttendanceForm';
+import AttendanceRecordList from '@/components/composite/attendance/AttendanceRecordList';
 
 export default function AdminCourseAttendance() {
   const { colors } = useThemeTokens();
@@ -78,6 +79,13 @@ export default function AdminCourseAttendance() {
       </View>
 
       {scheduleLoading ? <ActivityIndicator/> : null}
+
+      {token && offeringId && selectedWeekId ? (
+        <AttendanceRecordList
+          params={{ course_offering_id: offeringId, week_id: selectedWeekId }}
+          title="Attendance records"
+        />
+      ) : null}
 
       {token && offeringId && (
         <QRCodeGenerator
