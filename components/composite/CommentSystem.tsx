@@ -1,321 +1,46 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState } from 'react';
 import { View, ScrollView, TextInput, Pressable, RefreshControl, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography } from '@/components/primitives/Typography';
 import { CommentItem } from '@/components/composite/CommentItem';
+import { LoadError } from '@/components/composite/LoadError';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/primitives/Toast';
-import * as BlogCommentsService from '@/services/blog/comments';
-import * as ForumCommentsService from '@/services/forum/comments';
+import { useCommentActions, useCommentList } from '@/hooks/useComments';
+import type { CommentType } from '@/hooks/useComments';
+import { errorMessage } from '@/utils/error-message';
 
-type CommentSystemType = 'blog' | 'forum';
-
-// --- Type Definitions (Kept as is) ---
 interface CommentSystemProps {
   postId: string;
-  type: CommentSystemType;
+  type: CommentType;
   title?: string;
+  /** The post's `comment_count`, replies included. */
+  commentCount: number;
 }
 
-interface CommentWithReplies {
-  comment: BlogCommentsService.BlogComment | ForumCommentsService.ForumComment;
-  replies: (BlogCommentsService.BlogComment | ForumCommentsService.ForumComment)[];
-  repliesLoading: boolean;
-  repliesCursor: string | null;
-  hasMoreReplies: boolean;
-  isExpanded: boolean;
-}
-// ------------------------------------
-
-export function CommentSystem({ postId, type, title }: CommentSystemProps) {
+export function CommentSystem({ postId, type, title, commentCount }: CommentSystemProps) {
   const { colors } = useThemeTokens();
-  const { token, isAuthenticated, user, isAdmin, isGraduated } = useAuth();
+  const { isAuthenticated, isAdmin, isGraduated } = useAuth();
   const { show } = useToast();
-
-  const [commentsWithReplies, setCommentsWithReplies] = useState<CommentWithReplies[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(true);
+  const { items, loading, refreshing, loadingMore, error, hasMore, isEmpty, refresh, loadMore } = useCommentList(type, postId);
+  const { add, adding } = useCommentActions(type, postId);
   const [newComment, setNewComment] = useState('');
   const [replyingTo, setReplyingTo] = useState<string | undefined>(undefined);
-  const [submitting, setSubmitting] = useState(false);
-
-  // --- Data Loading Logic (Kept as is, but dependencies updated for better clarity) ---
-  const loadComments = useCallback(async (refresh = false) => {
-    // Prevent simultaneous loading unless it's a refresh action
-    if (loading && !refresh) return;
-
-    // Use setRefreshing to show the RefreshControl spinner if it's a pull-to-refresh
-    if (refresh) {
-      setRefreshing(true);
-    }
-    
-    try {
-      setLoading(true);
-      
-      const currentCursor = refresh ? null : cursor;
-      let response;
-
-      if (type === 'blog') {
-        response = await BlogCommentsService.listBlogComments(
-          postId,
-          { limit: 20, cursor: currentCursor },
-          token || undefined
-        );
-      } else {
-        response = await ForumCommentsService.listForumComments(
-          postId,
-          { limit: 20, cursor: currentCursor }
-        );
-      }
-
-      const newCommentsWithReplies = response.comments.map(comment => ({
-        comment,
-        replies: [],
-        repliesLoading: false,
-        repliesCursor: null,
-        hasMoreReplies: comment.reply_count > 0,
-        isExpanded: false
-      }));
-
-      // Update state based on refresh status
-      setCommentsWithReplies(prev => refresh ? newCommentsWithReplies : [...prev, ...newCommentsWithReplies]);
-
-      setCursor(response.next_cursor);
-      setHasMore(response.has_more);
-    } catch (error) {
-      console.error('Failed to load comments:', error);
-      show('Failed to load comments', 'error');
-    } finally {
-      setLoading(false);
-      if (refresh) {
-        setRefreshing(false); // Stop the RefreshControl spinner
-      }
-    }
-  }, [postId, type, token, cursor, loading]); // Added loading to dependency array to correctly respect the guard clause
-
-  const loadReplies = useCallback(async (commentId: string) => {
-    const commentIndex = commentsWithReplies.findIndex(c => c.comment.id === commentId);
-    if (commentIndex === -1) return;
-
-    // Use functional update for loadReplies to avoid 'commentsWithReplies' in dependency array
-    // This makes the loadReplies stable and avoids unnecessary re-renders when a different comment loads replies
-    setCommentsWithReplies(prev => prev.map((c, i) =>
-      i === commentIndex ? { ...c, repliesLoading: true } : c
-    ));
-
-    const currentComment = commentsWithReplies[commentIndex]; // Access current state *outside* the state setter for the API call
-
-    try {
-      let response;
-
-      if (type === 'blog') {
-        response = await BlogCommentsService.listBlogComments(
-          postId,
-          {
-            parent_id: commentId,
-            limit: 10,
-            cursor: currentComment?.repliesCursor // Safely access currentComment properties
-          },
-          token || undefined
-        );
-      } else {
-        response = await ForumCommentsService.listForumComments(
-          postId,
-          {
-            parent_id: commentId,
-            limit: 10,
-            cursor: currentComment?.repliesCursor
-          },
-          token || undefined
-        );
-      }
-
-      // Update the comment with loaded replies
-      setCommentsWithReplies(prev => prev.map((c, i) =>
-        i === commentIndex ? {
-          ...c,
-          replies: [...c.replies, ...response.comments],
-          repliesLoading: false,
-          repliesCursor: response.next_cursor,
-          hasMoreReplies: response.has_more,
-          isExpanded: true
-        } : c
-      ));
-    } catch (error) {
-      console.error('Failed to load replies:', error);
-      show('Failed to load replies', 'error');
-
-      // Reset loading state
-      setCommentsWithReplies(prev => prev.map((c, i) =>
-        i === commentIndex ? { ...c, repliesLoading: false } : c
-      ));
-    }
-  }, [postId, type, token, commentsWithReplies]); // Kept commentsWithReplies in dep array for safe read outside of setter
-
-  const collapseReplies = useCallback((commentId: string) => {
-    // Find the index *without* needing to rely on commentsWithReplies in the dependency array
-    setCommentsWithReplies(prev => {
-      const commentIndex = prev.findIndex(c => c.comment.id === commentId);
-      if (commentIndex === -1) return prev;
-
-      return prev.map((c, i) =>
-        i === commentIndex ? {
-          ...c,
-          replies: [],
-          repliesCursor: null,
-          hasMoreReplies: c.comment.reply_count > 0,
-          isExpanded: false
-        } : c
-      );
-    });
-  }, []); // No dependency on commentsWithReplies needed now
 
   const handleCreateComment = async () => {
-    if (!newComment.trim() || !token || !isAuthenticated || submitting) return;
-
+    const body = newComment.trim();
+    if (!body || adding) return;
     try {
-      setSubmitting(true);
-      let newCommentObj;
-
-      if (type === 'blog') {
-        newCommentObj = await BlogCommentsService.createBlogComment(
-          postId,
-          {
-            body_markdown: newComment.trim(),
-            parent_id: replyingTo
-          },
-          token
-        );
-      } else {
-        newCommentObj = await ForumCommentsService.createForumComment(
-          postId,
-          {
-            body_markdown: newComment.trim(),
-            parent_id: replyingTo
-          },
-          token
-        );
-      }
-
-      // Use functional update to ensure correct state modification
-      setCommentsWithReplies(prev => {
-        if (replyingTo) {
-          // Add to replies of parent comment
-          const parentIndex = prev.findIndex(c => c.comment.id === replyingTo);
-          if (parentIndex !== -1) {
-            return prev.map((c, i) =>
-              i === parentIndex ? {
-                ...c,
-                replies: [newCommentObj, ...c.replies],
-                comment: { // IMPORTANT: Increment reply count on parent comment
-                    ...c.comment,
-                    reply_count: c.comment.reply_count + 1
-                }
-              } : c
-            );
-          }
-          // If parent not found, fallback to adding as root (though not ideal logic)
-        }
-
-        // Add as root comment
-        const newCommentWithReplies: CommentWithReplies = {
-          comment: newCommentObj,
-          replies: [],
-          repliesLoading: false,
-          repliesCursor: null,
-          hasMoreReplies: false,
-          isExpanded: false
-        };
-        return [newCommentWithReplies, ...prev];
-      });
-
+      await add({ body, parentId: replyingTo });
       setNewComment('');
       setReplyingTo(undefined);
       show('Comment posted successfully!', 'success');
-    } catch (error) {
-      console.error('Failed to post comment:', error);
-      show('Failed to post comment', 'error');
-    } finally {
-      setSubmitting(false);
+    } catch (e) {
+      const message = errorMessage(e, 'Failed to post comment');
+      show(message === 'post_locked' ? 'This discussion is locked.' : message, 'error');
     }
   };
-
-  const handleReply = (commentId: string) => {
-    setReplyingTo(commentId);
-  };
-
-  const handleEdit = (commentId: string) => {
-    // TODO: Implement edit functionality
-    show('Edit functionality coming soon', 'info');
-  };
-
-  const handleDelete = async (commentId: string) => {
-    if (!token || !isAuthenticated) return;
-
-    try {
-      if (type === 'blog') {
-        await BlogCommentsService.deleteBlogComment(commentId, token);
-      } else {
-        await ForumCommentsService.deleteForumComment(commentId, token);
-      }
-
-      // Remove from state, correctly handling root comments and replies
-      setCommentsWithReplies(prev => {
-        const isRootComment = prev.some(c => c.comment.id === commentId);
-
-        if (isRootComment) {
-          // Deleting a root comment
-          return prev.filter(c => c.comment.id !== commentId);
-        } else {
-          // Deleting a reply, and decrementing parent's reply_count
-          return prev.map(c => {
-            const replyIndex = c.replies.findIndex(r => r.id === commentId);
-            if (replyIndex !== -1) {
-              return {
-                ...c,
-                replies: c.replies.filter(r => r.id !== commentId),
-                comment: {
-                    ...c.comment,
-                    reply_count: c.comment.reply_count > 0 ? c.comment.reply_count - 1 : 0
-                }
-              };
-            }
-            return c;
-          });
-        }
-      });
-
-      show('Comment deleted successfully', 'success');
-    } catch (error) {
-      console.error('Failed to delete comment:', error);
-      show('Failed to delete comment', 'error');
-    }
-  };
-
-  const onRefresh = useCallback(async () => {
-    // setRefreshing(true) is now handled inside loadComments(true)
-    await loadComments(true);
-    // setRefreshing(false) is now handled inside loadComments(true)
-  }, [loadComments]);
-
-  const loadMoreComments = useCallback(() => {
-    if (hasMore && !loading) {
-      loadComments(false);
-    }
-  }, [hasMore, loading, loadComments]);
-
-  // Initial load
-  useEffect(() => {
-    loadComments(true);
-  }, [postId, type]);
-
-  const canModerate = isAdmin;
-  // This calculation is likely incorrect as it only counts visible replies, not total
-  // Keeping it for now but note it's not the true total count unless you reload all replies
-  const totalComments = commentsWithReplies.reduce((sum, c) => sum + 1 + c.replies.length, 0);
 
   // --- JSX Rendering ---
   return (
@@ -360,7 +85,7 @@ export function CommentSystem({ postId, type, title }: CommentSystemProps) {
               fontFamily: 'Inter_700Bold',
             }}
           >
-            {title || (type === 'blog' ? 'Comments' : 'Discussion')} ({totalComments})
+            {title || (type === 'blog' ? 'Comments' : 'Discussion')} ({commentCount})
           </Typography>
         </View>
 
@@ -449,9 +174,9 @@ export function CommentSystem({ postId, type, title }: CommentSystemProps) {
 
               <Pressable
                 onPress={handleCreateComment}
-                disabled={!newComment.trim() || submitting}
+                disabled={!newComment.trim() || adding}
                 style={{
-                  backgroundColor: newComment.trim() && !submitting ? colors.primary : colors.surfaceAlt,
+                  backgroundColor: newComment.trim() && !adding ? colors.primary : colors.surfaceAlt,
                   paddingHorizontal: 16,
                   paddingVertical: 8,
                   borderRadius: 12,
@@ -459,13 +184,13 @@ export function CommentSystem({ postId, type, title }: CommentSystemProps) {
                   alignItems: 'center',
                 }}
               >
-                {submitting && (
+                {adding && (
                   <ActivityIndicator size="small" color="white" style={{ marginRight: 8 }} />
                 )}
                 <Typography
                   variant="bodySm"
                   style={{
-                    color: newComment.trim() && !submitting ? 'white' : colors.textMuted,
+                    color: newComment.trim() && !adding ? 'white' : colors.textMuted,
                     fontFamily: 'Inter_600SemiBold',
                   }}
                 >
@@ -486,18 +211,19 @@ export function CommentSystem({ postId, type, title }: CommentSystemProps) {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={onRefresh}
+            onRefresh={refresh}
             tintColor={colors.primary}
           />
         }
         showsVerticalScrollIndicator={false}
       >
-        {/* Loading Indicator for initial load or load more */}
-        {commentsWithReplies.length === 0 && loading && !refreshing ? (
+        {loading ? (
           <View style={{ alignItems: 'center', paddingVertical: 40 }}>
              <ActivityIndicator size="large" color={colors.primary} />
           </View>
-        ) : commentsWithReplies.length === 0 && !loading ? (
+        ) : error && items.length === 0 ? (
+          <LoadError message={error.message} onRetry={refresh} />
+        ) : isEmpty ? (
           /* No Comments State */
           <View style={{
             alignItems: 'center',
@@ -540,29 +266,22 @@ export function CommentSystem({ postId, type, title }: CommentSystemProps) {
         ) : (
           /* Render Comments and Load More Button */
           <View style={{ gap: 12 }}>
-            {commentsWithReplies.map(({ comment, replies, repliesLoading, hasMoreReplies, isExpanded }) => (
+            {items.map(comment => (
               <CommentItem
                 key={comment.id}
                 comment={comment}
+                postId={postId}
                 type={type}
-                onReply={handleReply}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-                onLoadReplies={loadReplies}
-                onCollapseReplies={collapseReplies}
-                canModerate={canModerate}
-                replies={replies}
-                loadingReplies={repliesLoading}
-                hasMoreReplies={hasMoreReplies}
-                isExpanded={isExpanded}
+                onReply={isGraduated ? undefined : setReplyingTo}
+                canModerate={isAdmin}
               />
             ))}
 
             {/* Load more button */}
             {hasMore && (
               <Pressable
-                onPress={loadMoreComments}
-                disabled={loading}
+                onPress={loadMore}
+                disabled={loadingMore}
                 style={{
                   backgroundColor: colors.surfaceAlt,
                   paddingVertical: 12,
@@ -572,7 +291,7 @@ export function CommentSystem({ postId, type, title }: CommentSystemProps) {
                   marginTop: 8,
                 }}
               >
-                {loading && !refreshing ? (
+                {loadingMore ? (
                   <ActivityIndicator size="small" color={colors.primary} />
                 ) : (
                   <Typography
@@ -582,7 +301,7 @@ export function CommentSystem({ postId, type, title }: CommentSystemProps) {
                       fontFamily: 'Inter_600SemiBold',
                     }}
                   >
-                    Load More Comments
+                    {error ? `${error.message} Tap to retry.` : 'Load More Comments'}
                   </Typography>
                 )}
               </Pressable>

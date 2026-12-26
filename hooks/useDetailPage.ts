@@ -1,25 +1,38 @@
-import { useState, useEffect, useRef } from 'react';
-import { Animated, Alert, Share } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Share } from 'react-native';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { QueryKey } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/primitives/Toast';
-import { emit, AppEvents } from '@/utils/appEvents';
+import { useConfirmDelete } from '@/hooks/useConfirmDelete';
+import { errorMessage } from '@/utils/error-message';
 
-interface UseDetailPageOptions {
+interface DetailItem {
+  id: string;
+  title: string;
+  author_user_id: string;
+}
+
+interface UseDetailPageOptions<T extends DetailItem> {
   itemId: string;
-  loadItem: (id: string, token?: string) => Promise<any>;
-  updateItem?: (id: string, data: any, token: string) => Promise<any>;
-  deleteItem?: (id: string, token: string) => Promise<any>;
+  queryKey: QueryKey;
+  /** The lists that show this item: reloaded after a publish or a delete. */
+  listKey: QueryKey;
+  loadItem: (id: string, token?: string) => Promise<T>;
+  updateItem?: (id: string, data: { status: 'published' }, token: string) => Promise<T>;
+  deleteItem: (id: string, token: string) => Promise<unknown>;
   shareTitle?: string;
   shareUrl?: string;
   deleteConfirmTitle?: string;
   deleteConfirmMessage?: string;
-  eventType?: keyof typeof AppEvents;
   fallbackRoute?: string;
 }
 
-export function useDetailPage({
+export function useDetailPage<T extends DetailItem>({
   itemId,
+  queryKey,
+  listKey,
   loadItem,
   updateItem,
   deleteItem,
@@ -27,29 +40,26 @@ export function useDetailPage({
   shareUrl,
   deleteConfirmTitle = "Delete Item",
   deleteConfirmMessage = "Are you sure you want to delete this item? This action cannot be undone.",
-  eventType,
   fallbackRoute = '/community',
-}: UseDetailPageOptions) {
+}: UseDetailPageOptions<T>) {
   const { token, isAdmin, user, isAuthenticated } = useAuth();
   const { show } = useToast();
   const router = useRouter();
-  
-  const [item, setItem] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [publishing, setPublishing] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  
+  const client = useQueryClient();
+
+  const query = useQuery({
+    queryKey,
+    queryFn: () => loadItem(itemId, token || undefined),
+    enabled: Boolean(itemId),
+  });
+  const item = query.data ?? null;
+
   // Animation values
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
 
   const isAuthor = item && user && item.author_user_id === user.id;
   const canManage = isAdmin || isAuthor;
-
-  useEffect(() => {
-    if (!itemId) return;
-    loadData();
-  }, [itemId, token]);
 
   useEffect(() => {
     if (item) {
@@ -68,19 +78,6 @@ export function useDetailPage({
       ]).start();
     }
   }, [item]);
-
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      const data = await loadItem(itemId, token || undefined);
-      setItem(data);
-    } catch (e) {
-      console.warn('Failed to load item:', e);
-      show('Failed to load item', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleBack = () => {
     try {
@@ -107,57 +104,36 @@ export function useDetailPage({
     }
   };
 
-  const handleEdit = () => {
-    if (!item) return;
-    // This should be implemented by the consuming component
-    console.log('Edit functionality should be implemented by consumer');
-  };
-
-  const handlePublish = async () => {
-    if (!item || !token || !updateItem) return;
-    setPublishing(true);
-    try {
-      const updated = await updateItem(item.id, { status: 'published' }, token);
-      setItem(updated);
-      if (eventType) emit(eventType);
+  const publish = useMutation({
+    mutationFn: () => updateItem!(item!.id, { status: 'published' }, token!),
+    onSuccess: updated => {
+      client.setQueryData(queryKey, updated);
+      void client.invalidateQueries({ queryKey: listKey });
       show('Item published successfully!', 'success');
-    } catch (e) {
-      console.warn('Failed to publish:', e);
-      show('Failed to publish item', 'error');
-    } finally {
-      setPublishing(false);
-    }
+    },
+    onError: error => show(errorMessage(error, 'Failed to publish item'), 'error'),
+  });
+
+  const handlePublish = () => {
+    if (item && token && updateItem) publish.mutate();
   };
 
-  const confirmDelete = () => {
-    if (!item || !token || !deleteItem) return;
-    Alert.alert(deleteConfirmTitle, deleteConfirmMessage, [
-      { text: 'Cancel', style: 'cancel' },
-      { 
-        text: 'Delete', 
-        style: 'destructive', 
-        onPress: async () => {
-          setDeleting(true);
-          try { 
-            await deleteItem(item.id, token); 
-            if (eventType) emit(eventType);
-            show('Item deleted', 'success');
-            router.replace(fallbackRoute as any);
-          } catch (e) { 
-            console.warn('Delete failed:', e);
-            show('Failed to delete item', 'error');
-          } finally {
-            setDeleting(false);
-          }
-        }
-      }
-    ]);
-  };
+  const { confirmDelete, deleting } = useConfirmDelete({
+    title: deleteConfirmTitle,
+    message: deleteConfirmMessage,
+    remove: () => deleteItem(item!.id, token!),
+    listKey,
+    onDeleted: () => router.replace(fallbackRoute as any),
+  });
 
   return {
     item,
-    loading,
-    publishing,
+    loading: query.isLoading,
+    /** Null when the item doesn't exist: that is an answer, not a failure. */
+    error: query.error && (query.error as { status?: number }).status !== 404
+      ? errorMessage(query.error, 'Failed to load.')
+      : null,
+    publishing: publish.isPending,
     deleting,
     fadeAnim,
     slideAnim,
@@ -167,9 +143,7 @@ export function useDetailPage({
     isAdmin,
     handleBack,
     handleShare,
-    handleEdit,
     handlePublish,
     confirmDelete,
-    refreshData: loadData,
   };
 }

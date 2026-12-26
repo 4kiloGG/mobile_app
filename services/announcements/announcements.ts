@@ -1,5 +1,4 @@
 import { apiGet } from '@/services/api/client';
-import { EventEmitter } from 'events';
 
 export interface AnnouncementSummary {
   id: string;
@@ -34,6 +33,3 @@ export async function listAnnouncements(params: { limit?: number; cursor?: strin
 export async function getAnnouncement(id: string): Promise<Announcement> {
   return apiGet<Announcement>(`/announcements/${id}`);
 }
-
-// Simple in-memory event emitter for optimistic UI sync
-export const announcementsEvents = new EventEmitter();

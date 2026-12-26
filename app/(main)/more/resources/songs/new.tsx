@@ -4,12 +4,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Typography } from '@/components/primitives/Typography';
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { contentKeys } from '@/services/cache/keys-content';
 import { createResource } from '@/services/resources';
 
 export default function SongsNewScreen() {
   const { isAdmin, token } = useAuth();
   const { colors } = useThemeTokens();
   const router = useRouter();
+  const client = useQueryClient();
   const [title, setTitle] = useState('');
   const [mediaUrl, setMediaUrl] = useState('');
   const [lyrics, setLyrics] = useState('');
@@ -20,6 +23,7 @@ export default function SongsNewScreen() {
     if (!mediaUrl.trim() || !lyrics.trim()) { Alert.alert('Validation', 'Media URL and Lyrics are required'); return; }
     try {
       await createResource({ type: 'song', title: title.trim(), media_url: mediaUrl.trim(), lyrics_text: lyrics }, token || undefined);
+      void client.invalidateQueries({ queryKey: contentKeys.library.lists() });
       router.back();
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Failed to create');

@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, View, TextInput, Pressable, Alert, ActivityIndicator, Platform } from 'react-native';
+import { ScrollView, View, TextInput, Pressable, Alert, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Typography } from '@/components/primitives/Typography';
 import { getResource, updateResource, uploadResourceAsset, deleteResource } from '@/services/resources';
-import { emit } from '@/utils/events';
+import { useQueryClient } from '@tanstack/react-query';
+import { useConfirmDelete } from '@/hooks/useConfirmDelete';
+import { contentKeys } from '@/services/cache/keys-content';
 import * as DocumentPicker from 'expo-document-picker';
 
 export default function SpiritualEditScreen() {
@@ -13,12 +15,12 @@ export default function SpiritualEditScreen() {
   const { isAdmin, token } = useAuth();
   const { colors } = useThemeTokens();
   const router = useRouter();
+  const client = useQueryClient();
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
   const [year, setYear] = useState('');
   const [description, setDescription] = useState('');
   const [uploading, setUploading] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -42,7 +44,7 @@ export default function SpiritualEditScreen() {
         year: year ? Number(year) : undefined,
         description: description || undefined
       }, token || undefined);
-  emit('resource.changed');
+      void client.invalidateQueries({ queryKey: contentKeys.library.all });
       router.back();
     } catch (e: any) { Alert.alert('Error', e?.message || 'Failed to update'); }
     finally { setSaving(false); }
@@ -59,7 +61,7 @@ export default function SpiritualEditScreen() {
       setUploading(true);
       await uploadResourceAsset(String(id), kind, { uri: file.uri, name: file.name, type: file.mimeType }, token || undefined);
       Alert.alert('Uploaded', 'File uploaded successfully.');
-    emit('resource.changed');
+      void client.invalidateQueries({ queryKey: contentKeys.library.all });
     } catch (e: any) {
       Alert.alert('Upload failed', e?.message || 'Failed to upload');
     } finally {
@@ -67,39 +69,13 @@ export default function SpiritualEditScreen() {
     }
   };
 
-  const onDelete = async () => {
-    if (!isAdmin || !id) return;
-    if (Platform.OS === 'web') {
-      const ok = (window as any).confirm?.('Delete this resource?');
-      if (!ok) return;
-      try {
-        setDeleting(true);
-  await deleteResource(String(id), token || undefined);
-  emit('resource.changed');
-  router.replace('/(main)/more/resources/spiritual' as any);
-      } catch (e: any) {
-        Alert.alert('Error', e?.message || 'Failed to delete');
-      } finally {
-        setDeleting(false);
-      }
-    } else {
-      Alert.alert('Delete Resource', 'Are you sure you want to delete this resource?', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: async () => {
-            try {
-              setDeleting(true);
-              await deleteResource(String(id), token || undefined);
-              emit('resource.changed');
-              router.replace('/(main)/more/resources/spiritual' as any);
-            } catch (e: any) {
-              Alert.alert('Error', e?.message || 'Failed to delete');
-            } finally {
-              setDeleting(false);
-            }
-          } }
-      ]);
-    }
-  };
+  const { confirmDelete, deleting } = useConfirmDelete({
+    title: 'Delete Resource',
+    message: 'Are you sure you want to delete this resource?',
+    remove: () => deleteResource(String(id), token || undefined),
+    listKey: contentKeys.library.lists(),
+    onDeleted: () => router.replace('/(main)/more/resources/spiritual' as any),
+  });
 
   return (
     <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal:20, paddingTop:56, paddingBottom:72 }}>
@@ -118,7 +94,7 @@ export default function SpiritualEditScreen() {
           </Pressable>
         ) : null}
         {isAdmin ? (
-          <Pressable disabled={deleting} onPress={onDelete} style={{ paddingVertical:12, alignItems:'center', backgroundColor: '#dc2626', borderRadius:8, opacity: deleting ? 0.7 : 1 }}>
+          <Pressable disabled={deleting} onPress={confirmDelete} style={{ paddingVertical:12, alignItems:'center', backgroundColor: '#dc2626', borderRadius:8, opacity: deleting ? 0.7 : 1 }}>
             {deleting ? <ActivityIndicator color="#fff" /> : <Typography className="text-white">Delete</Typography>}
           </Pressable>
         ) : null}

@@ -9,7 +9,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/primitives/Toast';
 import { fetchForumPost } from '@/services/forum';
 import { ForumPostEditor } from '@/components/forms/forum/ForumPostEditor';
-import { emit, AppEvents } from '@/utils/appEvents';
+import { useQueryClient } from '@tanstack/react-query';
+import { useConfirmDelete } from '@/hooks/useConfirmDelete';
+import { contentKeys } from '@/services/cache/keys-content';
+import { deleteForumPost } from '@/services/forum/mutations';
 import type { ForumPost } from '@/schemas/forum/post';
 
 export default function ForumEditScreen() {
@@ -18,6 +21,7 @@ export default function ForumEditScreen() {
   const router = useRouter();
   const { colors } = useThemeTokens();
   const { show } = useToast();
+  const client = useQueryClient();
   
   const [post, setPost] = useState<ForumPost | null>(null);
   const [loading, setLoading] = useState(true);
@@ -46,7 +50,7 @@ export default function ForumEditScreen() {
   }, [id, isAuthenticated, user, token]);
 
   const handlePostSaved = (savedPost: ForumPost) => {
-    emit(AppEvents.FORUM_CHANGED);
+    void client.invalidateQueries({ queryKey: contentKeys.forum.all });
     show('Forum post updated successfully!', 'success');
     router.replace(`/community/forum/${savedPost.id}`);
   };
@@ -55,10 +59,13 @@ export default function ForumEditScreen() {
     router.back();
   };
 
-  const handleDelete = () => {
-    // TODO: Implement delete functionality
-    show('Delete functionality coming soon', 'info');
-  };
+  const { confirmDelete, deleting } = useConfirmDelete({
+    title: 'Delete Discussion',
+    message: 'Are you sure you want to delete this discussion? This action cannot be undone.',
+    remove: () => deleteForumPost(id!, token!),
+    listKey: contentKeys.forum.lists(),
+    onDeleted: () => router.replace('/community'),
+  });
 
   if (!isAuthenticated) {
     return (
@@ -108,7 +115,9 @@ export default function ForumEditScreen() {
         onBack={handleBack}
         rightActions={
           <Pressable
-            onPress={handleDelete}
+            onPress={confirmDelete}
+            disabled={deleting}
+            accessibilityLabel="Delete"
             style={{
               width: 40,
               height: 40,
