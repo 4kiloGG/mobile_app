@@ -1,9 +1,11 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import AttendanceRecordList from '@/components/composite/attendance/AttendanceRecordList';
+import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useEventAttendees } from '@/hooks/useEventAttendees';
+import { spacing } from '@/theme/spacing';
 import { errorMessage } from '@/utils/error-message';
 
 interface EventStaffAttendanceSectionProps {
@@ -17,24 +19,27 @@ export default function EventStaffAttendanceSection({ eventId }: EventStaffAtten
   const rows = attendees.data ?? [];
 
   return (
-    <View style={{ paddingHorizontal: 20, marginBottom: 24, gap: 12 }}>
-      <Text style={{ color: colors.charcoal, fontWeight: '700', fontSize: 16 }}>
-        Attendees ({rows.length})
-      </Text>
+    <View style={{ paddingHorizontal: spacing[5], marginBottom: spacing[6], gap: spacing[3] }}>
+      <Typography variant="headingSm">Attendees ({rows.length})</Typography>
 
       {attendees.isLoading ? (
         <ActivityIndicator size="small" color={colors.accent} />
       ) : attendees.error ? (
-        <View style={{ gap: 6 }}>
-          <Text style={{ color: colors.danger }}>
+        <View style={{ gap: spacing[1.5] }}>
+          <Typography variant="bodySm" style={{ color: colors.danger }}>
             {errorMessage(attendees.error, 'Failed to load attendees.')}
-          </Text>
-          <Pressable onPress={() => void attendees.refetch()} style={{ alignSelf: 'flex-start', paddingVertical: 6 }}>
-            <Text style={{ color: colors.accent, fontWeight: '600' }}>Try again</Text>
+          </Typography>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Try loading attendees again"
+            onPress={() => void attendees.refetch()}
+            style={{ alignSelf: 'flex-start', minHeight: spacing[11], justifyContent: 'center' }}
+          >
+            <Typography variant="bodySm" style={{ color: colors.accent, fontWeight: '600' }}>Try again</Typography>
           </Pressable>
         </View>
       ) : rows.length === 0 ? (
-        <Text style={{ color: colors.textMuted }}>No one has checked in yet.</Text>
+        <Typography variant="bodySm" style={{ color: colors.textMuted }}>No one has checked in yet.</Typography>
       ) : (
         rows.map((attendee, index) => (
           <View
@@ -43,20 +48,20 @@ export default function EventStaffAttendanceSection({ eventId }: EventStaffAtten
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 8,
-              paddingVertical: 6,
+              gap: spacing[2],
+              paddingVertical: spacing[1.5],
               borderBottomWidth: 1,
               borderBottomColor: colors.borderSubtle,
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.charcoal, fontWeight: '500' }}>
+              <Typography variant="bodySm">
                 {attendee.name || 'Student'}
                 {attendee.batch_year != null ? ` · Batch ${attendee.batch_year}` : ''}
-              </Text>
-              <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+              </Typography>
+              <Typography variant="bodyXs">
                 {attendee.method === 'qr' ? 'QR scan' : 'Manual'} · {new Date(attendee.timestamp).toLocaleString()}
-              </Text>
+              </Typography>
             </View>
           </View>
         ))

@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { formatRelativeTime } from '@/utils/relative-time';
+import AttendedBadge from '@/components/composite/events/AttendedBadge';
 
 interface Props {
   title: string;
@@ -202,21 +203,7 @@ export const EnhancedEventCard: React.FC<Props> = ({
               </Typography>
             )}
 
-            {attended && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
-                <Ionicons name="checkmark-circle" size={14} color={colors.accentGreen} />
-                <Typography
-                  variant="bodyXs"
-                  style={{
-                    color: colors.accentGreen,
-                    marginLeft: 6,
-                    fontFamily: 'Inter_600SemiBold',
-                  }}
-                >
-                  Attended
-                </Typography>
-              </View>
-            )}
+            {attended && <AttendedBadge compact />}
 
             {/* Action Indicator */}
             <View style={{

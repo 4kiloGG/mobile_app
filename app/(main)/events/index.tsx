@@ -1,22 +1,17 @@
 import React, { useState } from 'react';
 import { ScrollView, RefreshControl, Pressable, View, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 
 import AnimatedFloatingButton from '@/components/primitives/AnimatedFloatingButton';
 import { Typography } from '@/components/primitives/Typography';
 import EnhancedEventCard from '@/components/cards/EnhancedEventCard';
+import EventsHeader from '@/components/composite/events/EventsHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useEventsList } from '@/hooks/useEventsList';
 import type { EventWhen } from '@/schemas/events';
 import { errorMessage } from '@/utils/error-message';
-
-const TABS: { key: EventWhen; label: string }[] = [
-  { key: 'upcoming', label: 'Upcoming' },
-  { key: 'past', label: 'Past' },
-];
 
 export default function EventsScreen() {
   const [when, setWhen] = useState<EventWhen>('upcoming');
@@ -33,76 +28,7 @@ export default function EventsScreen() {
       contentContainerStyle={{ paddingBottom: 100 }}
       refreshControl={<RefreshControl refreshing={list.refreshing} onRefresh={() => void list.refresh()} />}
     >
-      {/* Header */}
-      <LinearGradient
-        colors={[colors.primary + '20', colors.primary + '05']}
-        style={{
-          paddingHorizontal: 20,
-          paddingVertical: 24,
-          marginBottom: 16,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-          <View style={{
-            width: 48,
-            height: 48,
-            borderRadius: 24,
-            backgroundColor: colors.primary,
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginRight: 16,
-          }}>
-            <Typography style={{ fontSize: 20 }}>📅</Typography>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Typography
-              variant="headingLg"
-              style={{ color: colors.charcoal, fontFamily: 'Inter_700Bold', fontSize: 28 }}
-            >
-              Events
-            </Typography>
-            <Typography
-              variant="bodyXs"
-              style={{ color: colors.textMuted, fontFamily: 'Inter_500Medium', marginTop: 2 }}
-            >
-              {when === 'upcoming' ? 'Discover upcoming activities' : 'Events that already took place'}
-            </Typography>
-          </View>
-        </View>
-      </LinearGradient>
-
-      {/* Upcoming / Past tabs: each keeps its own pages */}
-      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 16 }}>
-        {TABS.map(tab => {
-          const selected = when === tab.key;
-          return (
-            <Pressable
-              key={tab.key}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              onPress={() => setWhen(tab.key)}
-              style={{
-                flex: 1,
-                paddingVertical: 10,
-                borderRadius: 16,
-                alignItems: 'center',
-                backgroundColor: selected ? colors.primary : colors.surfaceElevated,
-                borderWidth: 1,
-                borderColor: selected ? colors.primary : colors.borderSubtle,
-              }}
-            >
-              <Typography
-                style={{
-                  color: selected ? colors.surface : colors.charcoal,
-                  fontFamily: 'Inter_600SemiBold',
-                }}
-              >
-                {tab.label}
-              </Typography>
-            </Pressable>
-          );
-        })}
-      </View>
+      <EventsHeader when={when} onChange={setWhen} />
 
       {/* Loading State */}
       {list.loading && events.length === 0 && (
@@ -129,8 +55,9 @@ export default function EventsScreen() {
           </Typography>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Try loading events again"
             onPress={() => void list.refresh()}
-            style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.primary }}
+            style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.primary, minHeight: 44, justifyContent: 'center' }}
           >
             <Typography style={{ color: colors.surface, fontFamily: 'Inter_600SemiBold' }}>Try again</Typography>
           </Pressable>
@@ -192,6 +119,7 @@ export default function EventsScreen() {
         <View style={{ paddingHorizontal: 20, marginTop: 8 }}>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Load more events"
             onPress={() => void list.loadMore()}
             disabled={list.loadingMore}
             style={{

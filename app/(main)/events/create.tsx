@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import EventEditor from '@/components/composite/EventEditor';
 import { createEvent } from '@/services/events/eventsAdmin';
-import { invalidateEventsInClient } from '@/services/cache/invalidate-attendance';
+import { invalidateEventsInClient } from '@/services/cache/invalidate-events';
 import { useRouter } from 'expo-router';
 import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';

@@ -1,7 +1,8 @@
 import { QueryObserver } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react-native';
 
-import { attendanceKeys, eventKeys } from '@/services/cache/keys-attendance';
+import { attendanceKeys } from '@/services/cache/keys-attendance';
+import { eventKeys } from '@/services/cache/keys-events';
 import { contentKeys } from '@/services/cache/keys-content';
 import { getQueryClient } from '@/services/cache/queryClient';
 
@@ -227,6 +228,22 @@ describe('services/attendance cache invalidation', () => {
 
     expect(removed).toBe(false);
     expectAttendanceQueriesInvalidated();
+  });
+
+  it('refetches active event attendee queries after an undo', async () => {
+    const client = getQueryClient();
+    client.clear();
+    const queryFn = jest.fn().mockResolvedValue([]);
+    const options = client.defaultQueryOptions({ queryKey: eventKeys.attendees('event-1'), queryFn });
+    await client.fetchQuery(options);
+    const close = new QueryObserver(client, options).subscribe(() => undefined);
+    apiDelete.mockResolvedValue(undefined);
+
+    await deleteAttendance('att-event', 'token');
+
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+    close();
+    client.clear();
   });
 
   it('keeps other undo failures as errors and does not refresh', async () => {

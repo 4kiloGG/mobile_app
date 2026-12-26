@@ -183,7 +183,9 @@ export default function QRCodeGenerator({
     [targetId, targetType, token, clearRefreshTimer, setCurrentQR, scheduleCodeTimers, scheduleRefresh]
   );
 
-  fetchQRRef.current = fetchQR;
+  useEffect(() => {
+    fetchQRRef.current = fetchQR;
+  }, [fetchQR]);
 
   // Auto-fetch when the modal opens; cancel pending timers/requests when closed
   useEffect(() => {
@@ -388,7 +390,7 @@ export default function QRCodeGenerator({
             </Card>
           )}
 
-          {error && (
+          {error && !liveQrData && (
             <Card style={[styles.errorCard, { backgroundColor: colors.surface, borderColor: colors.danger }]}>
               <View style={styles.errorContent}>
                 <Ionicons name="alert-circle" size={48} color={colors.danger} />
@@ -418,9 +420,11 @@ export default function QRCodeGenerator({
                 <Text style={[styles.countdownText, { color: colors.textMuted }]}>
                   {refreshing
                     ? 'Refreshing…'
-                    : secondsLeft !== null
-                      ? `Refreshes in ${secondsLeft}s`
-                      : 'Auto-refreshing'}
+                    : error
+                      ? 'Retrying…'
+                      : secondsLeft !== null
+                        ? `Refreshes in ${secondsLeft}s`
+                        : 'Auto-refreshing'}
                 </Text>
               </View>
 

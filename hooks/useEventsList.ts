@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePagedList } from '@/hooks/usePagedList';
 import type { EventSummary, EventWhen } from '@/schemas/events';
-import { eventKeys } from '@/services/cache/keys-attendance';
+import { eventKeys } from '@/services/cache/keys-events';
 import { listEvents } from '@/services/events/events';
 
 export const EVENTS_PAGE_SIZE = 10;

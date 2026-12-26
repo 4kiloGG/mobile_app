@@ -27,6 +27,8 @@ jest.mock('@/contexts/ThemeContext', () => ({
 
 jest.mock('@/components/primitives/Card', () => ({ children }: { children: React.ReactNode }) => children);
 
+jest.mock('@/components/primitives/Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
+
 jest.mock('@/components/QRScanner', () => {
   const { Pressable, Text } = require('react-native');
   return function MockScanner({ onScan }: { onScan: (text: string) => void }) {

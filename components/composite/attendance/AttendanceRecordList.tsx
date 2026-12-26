@@ -1,13 +1,16 @@
 import React from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { Typography } from '@/components/primitives/Typography';
+import { useToast } from '@/components/primitives/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAttendanceList } from '@/hooks/useAttendanceList';
 import type { AttendanceListParams, AttendanceResponse } from '@/schemas/attendance';
 import { deleteAttendance } from '@/services/attendance';
 import { invalidateAttendanceInClient } from '@/services/cache/invalidate-attendance';
+import { spacing } from '@/theme/spacing';
 import { canUndoAttendance } from '@/utils/attendance-permissions';
 import { errorMessage } from '@/utils/error-message';
 
@@ -23,6 +26,7 @@ export default function AttendanceRecordList({
 }: AttendanceRecordListProps) {
   const { colors } = useThemeTokens();
   const { token, user } = useAuth();
+  const { show } = useToast();
   const client = useQueryClient();
   const list = useAttendanceList(params);
 
@@ -35,7 +39,7 @@ export default function AttendanceRecordList({
       invalidateAttendanceInClient(client);
     },
     onError: error => {
-      Alert.alert('Undo failed', errorMessage(error, 'Failed to undo attendance.'));
+      show(errorMessage(error, 'Failed to undo attendance.'), 'error');
     },
   });
 
@@ -48,24 +52,29 @@ export default function AttendanceRecordList({
   };
 
   return (
-    <View style={{ gap: 8 }}>
-      <Text style={{ color: colors.charcoal, fontWeight: '600', fontSize: 16 }}>{title}</Text>
+    <View style={{ gap: spacing[2] }}>
+      <Typography variant="headingSm">{title}</Typography>
 
       {list.loading && list.items.length === 0 ? (
         <ActivityIndicator size="small" color={colors.accent} />
       ) : null}
 
       {list.error && list.items.length === 0 ? (
-        <View style={{ gap: 6 }}>
-          <Text style={{ color: colors.danger }}>{list.error.message}</Text>
-          <Pressable onPress={() => void list.refresh()} style={{ alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 10 }}>
-            <Text style={{ color: colors.accent, fontWeight: '600' }}>Try again</Text>
+        <View style={{ gap: spacing[1.5] }}>
+          <Typography variant="bodySm" style={{ color: colors.danger }}>{list.error.message}</Typography>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Try loading attendance records again"
+            onPress={() => void list.refresh()}
+            style={{ alignSelf: 'flex-start', minHeight: spacing[11], justifyContent: 'center', paddingHorizontal: spacing[2.5] }}
+          >
+            <Typography variant="bodySm" style={{ color: colors.accent, fontWeight: '600' }}>Try again</Typography>
           </Pressable>
         </View>
       ) : null}
 
       {!list.loading && !list.error && list.items.length === 0 ? (
-        <Text style={{ color: colors.textMuted }}>No attendance recorded yet.</Text>
+        <Typography variant="bodySm" style={{ color: colors.textMuted }}>No attendance recorded yet.</Typography>
       ) : null}
 
       {list.items.map(record => (
@@ -74,30 +83,29 @@ export default function AttendanceRecordList({
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 8,
-            paddingVertical: 8,
+            gap: spacing[2],
+            paddingVertical: spacing[2],
             borderBottomWidth: 1,
             borderBottomColor: colors.borderSubtle,
           }}
         >
           <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.charcoal, fontWeight: '500' }} numberOfLines={1}>
-              {record.student_id}
-            </Text>
-            <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+            <Typography variant="bodySm" numberOfLines={1}>{record.student_id}</Typography>
+            <Typography variant="bodyXs">
               {record.method === 'qr' ? 'QR scan' : 'Manual'} · {record.timestamp.toLocaleString()}
-            </Text>
+            </Typography>
           </View>
           {canUndoAttendance(record, user?.role) ? (
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel={`Undo attendance for ${record.student_id}`}
               onPress={() => confirmUndo(record)}
               disabled={undo.isPending}
-              style={{ paddingVertical: 6, paddingHorizontal: 10 }}
+              style={{ minHeight: spacing[11], justifyContent: 'center', paddingHorizontal: spacing[2.5] }}
             >
-              <Text style={{ color: colors.danger, fontWeight: '600' }}>
-                {undo.isPending ? 'Undoing…' : 'Undo'}
-              </Text>
+              <Typography variant="bodySm" style={{ color: colors.danger, fontWeight: '600' }}>
+                {undo.isPending && undo.variables === record.id ? 'Undoing…' : 'Undo'}
+              </Typography>
             </Pressable>
           ) : null}
         </View>
@@ -106,13 +114,14 @@ export default function AttendanceRecordList({
       {list.hasMore ? (
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Load more attendance records"
           onPress={() => void list.loadMore()}
           disabled={list.loadingMore}
-          style={{ alignSelf: 'flex-start', paddingVertical: 6 }}
+          style={{ alignSelf: 'flex-start', minHeight: spacing[11], justifyContent: 'center' }}
         >
-          <Text style={{ color: colors.accent, fontWeight: '600' }}>
+          <Typography variant="bodySm" style={{ color: colors.accent, fontWeight: '600' }}>
             {list.loadingMore ? 'Loading more…' : 'Load more'}
-          </Text>
+          </Typography>
         </Pressable>
       ) : null}
     </View>

@@ -19,6 +19,7 @@ export type UpcomingEventsResponse = {
 export interface ListEventsParams {
   when?: EventWhen;
   days?: number;
+  event_type_id?: string;
   limit?: number;
   cursor?: string;
 }
@@ -54,6 +55,7 @@ export async function listEvents(
   const when: EventWhen = options.when ?? 'upcoming';
   const q: string[] = [`when=${when}`];
   if (options.days != null && when === 'upcoming') q.push(`days=${options.days}`);
+  if (options.event_type_id) q.push(`event_type_id=${encodeURIComponent(options.event_type_id)}`);
   if (options.limit != null) q.push(`limit=${options.limit}`);
   if (options.cursor) q.push(`cursor=${encodeURIComponent(options.cursor)}`);
   const raw = await apiGet(`/events?${q.join('&')}`, token);
@@ -72,6 +74,7 @@ export async function listUpcomingEvents(
     {
       when: 'upcoming',
       days: params.days,
+      event_type_id: params.event_type_id,
       limit: params.limit,
       cursor: params.cursor,
     },

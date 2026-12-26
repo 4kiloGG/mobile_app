@@ -1,4 +1,4 @@
-import { eventKeys } from '@/services/cache/keys-attendance';
+import { eventKeys } from '@/services/cache/keys-events';
 import { contentKeys } from '@/services/cache/keys-content';
 import { getQueryClient } from '@/services/cache/queryClient';
 import {
@@ -72,6 +72,17 @@ describe('events service', () => {
 
     expect(apiGet.mock.calls[0][0]).toBe('/events?when=upcoming&days=30&limit=10');
     expect(apiGet.mock.calls[1][0]).toBe('/events?when=past&limit=10&cursor=p1');
+  });
+
+  it('forwards event_type_id when filtering upcoming events', async () => {
+    apiGet.mockResolvedValueOnce({ items: [], next_cursor: null });
+
+    await listUpcomingEvents({ days: 30, event_type_id: 'type-1', limit: 10 }, 'tok');
+
+    expect(apiGet).toHaveBeenCalledWith(
+      '/events?when=upcoming&days=30&event_type_id=type-1&limit=10',
+      'tok'
+    );
   });
 
   it('fetches one event with the token so the attended flag is the student’s', async () => {

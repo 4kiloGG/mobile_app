@@ -9,9 +9,9 @@ import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/primitives/Toast';
 import EventEditor from '@/components/composite/EventEditor';
+import { useEvent } from '@/hooks/useEvent';
 import { updateEvent, deleteEvent } from '@/services/events/eventsAdmin';
-import { EventSummary, getEvent } from '@/services/events/events';
-import { invalidateEventsInClient } from '@/services/cache/invalidate-attendance';
+import { invalidateEventsInClient } from '@/services/cache/invalidate-events';
 import { errorMessage } from '@/utils/error-message';
 
 export default function EditEventScreen() {
@@ -21,39 +21,18 @@ export default function EditEventScreen() {
   const { colors } = useThemeTokens();
   const { show } = useToast();
   const queryClient = useQueryClient();
-  
-  const [event, setEvent] = useState<EventSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+
   const [deleting, setDeleting] = useState(false);
+  const eventQuery = useEvent(id, { enabled: isAuthenticated && isAdmin });
+  const event = eventQuery.data ?? null;
+  const loading = eventQuery.isLoading;
+  const error = eventQuery.error ? errorMessage(eventQuery.error, 'Failed to load event') : null;
 
   useEffect(() => {
     if (status !== 'initializing' && (!isAuthenticated || !isAdmin)) {
       try { router.replace('/(auth)/login'); } catch {}
     }
   }, [status, isAuthenticated, isAdmin, router]);
-
-  useEffect(() => {
-    if (!id || !token) return;
-    
-    const loadEvent = async () => {
-      try {
-        const foundEvent = await getEvent(id, token ?? undefined);
-        if (foundEvent) {
-          setEvent(foundEvent);
-        } else {
-          setError('Event not found');
-        }
-      } catch (err) {
-        console.error('Failed to load event:', err);
-        setError('Failed to load event');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadEvent();
-  }, [id, token]);
 
   const handleUpdateEvent = async (eventData: any) => {
     if (!event || !token) return;
@@ -119,7 +98,7 @@ export default function EditEventScreen() {
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
         <ProfessionalHeader
           title="Error"
-          subtitle={error || "Event not found"}
+          subtitle={error || 'Event not found'}
           icon="alert-circle"
           onBack={handleBack}
         />
@@ -155,9 +134,9 @@ export default function EditEventScreen() {
         }
       />
 
-      <ScrollView 
+      <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ 
+        contentContainerStyle={{
           padding: 20,
           paddingBottom: 40,
         }}

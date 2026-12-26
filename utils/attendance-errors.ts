@@ -5,6 +5,15 @@ export interface AttendanceErrorMessage {
 
 const REGISTRATION_CODES = ['course_qr_is_for_registration', 'use_course_run_registration_qr'] as const;
 
+const REGISTRATION_MESSAGE: AttendanceErrorMessage = {
+  title: 'Course Registration Code',
+  message: 'This code is for registering in a course, not for attendance.',
+};
+const DUPLICATE_MESSAGE: AttendanceErrorMessage = {
+  title: 'Already Marked',
+  message: 'Your attendance has already been recorded for this session.',
+};
+
 const MESSAGES: Record<string, AttendanceErrorMessage> = {
   event_qr_not_live: { title: 'Check-in Closed', message: "Check-in isn't open." },
   qr_expired: { title: 'QR Code Expired', message: 'This QR code has expired. Please scan the latest code.' },
@@ -16,29 +25,23 @@ const MESSAGES: Record<string, AttendanceErrorMessage> = {
     title: 'Week Not Published',
     message: "This week's lesson isn't published yet. Ask your course manager.",
   },
-  course_qr_is_for_registration: {
-    title: 'Course Registration Code',
-    message: 'This code is for registering in a course, not for attendance.',
-  },
-  use_course_run_registration_qr: {
-    title: 'Course Registration Code',
-    message: 'This code is for registering in a course, not for attendance.',
-  },
+  course_qr_is_for_registration: REGISTRATION_MESSAGE,
+  use_course_run_registration_qr: REGISTRATION_MESSAGE,
   invalid_qr_payload: { title: 'Invalid QR Code', message: 'This QR code is not valid for attendance tracking.' },
   student_profile_not_found: {
     title: 'Profile Error',
     message: 'Student profile not found. Please complete your profile first.',
   },
-  duplicate: { title: 'Already Marked', message: 'Your attendance has already been recorded for this session.' },
-  duplicate_attendance: { title: 'Already Marked', message: 'Your attendance has already been recorded for this session.' },
-  already_marked: { title: 'Already Marked', message: 'Your attendance has already been recorded for this session.' },
+  attendance_not_found: { title: 'Not Found', message: 'This attendance record no longer exists.' },
+  duplicate: DUPLICATE_MESSAGE,
+  duplicate_attendance: DUPLICATE_MESSAGE,
+  already_marked: DUPLICATE_MESSAGE,
   not_found: { title: 'Not Found', message: 'The course or event associated with this QR code was not found.' },
 };
 
 // Longer, more specific codes first so a short code can't hide inside a longer one.
 const FALLBACK_ORDER = [
-  'use_course_run_registration_qr',
-  'course_qr_is_for_registration',
+  ...REGISTRATION_CODES,
   'event_qr_not_live',
   'attendance_window_closed',
   'week_not_published',
@@ -52,6 +55,7 @@ const FALLBACK_ORDER = [
   'duplicate_attendance',
   'already_marked',
   'duplicate',
+  'not_found',
 ] as const;
 
 function rawMessage(error: any): string {
@@ -79,15 +83,7 @@ export function formatAttendanceError(error: any): AttendanceErrorMessage {
   // Some endpoints/older envelopes only send the code as the message text.
   const raw = rawMessage(error);
   for (const candidate of FALLBACK_ORDER) {
-    if (raw.includes(candidate)) {
-      if (candidate === 'attendance_not_found') {
-        return { title: 'Not Found', message: 'This attendance record no longer exists.' };
-      }
-      return MESSAGES[candidate];
-    }
-  }
-  if (raw.includes('not_found')) {
-    return { title: 'Not Found', message: 'The course or event associated with this QR code was not found.' };
+    if (raw.includes(candidate)) return MESSAGES[candidate];
   }
 
   return { title: 'Error', message: error?.message || 'Failed to mark attendance' };

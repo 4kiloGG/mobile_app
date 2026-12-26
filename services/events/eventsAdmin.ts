@@ -1,7 +1,7 @@
 import { apiPost, apiRequest, apiDelete } from '../api/client';
 import type { EventSummary, EventType } from './events';
 import { emitEventCreated, emitEventUpdated, emitEventDeleted } from './eventsLive';
-import { invalidateEventCaches } from '../cache/invalidate-attendance';
+import { invalidateEventCaches } from '../cache/invalidate-events';
 
 export interface EventCreatePayload {
   title: string;

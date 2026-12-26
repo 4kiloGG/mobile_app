@@ -1,4 +1,5 @@
 import { formatAttendanceError, isRegistrationCodeError } from '@/utils/attendance-errors';
+import { apiPost } from '@/services/api/client';
 
 describe('formatAttendanceError', () => {
   it('maps week_not_published (409) to the lesson message', () => {
@@ -15,6 +16,38 @@ describe('formatAttendanceError', () => {
       title: 'Week Not Published',
       message: "This week's lesson isn't published yet. Ask your course manager.",
     });
+  });
+
+  it('maps a mocked 409 week_not_published response end to end', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 409,
+      text: async () => JSON.stringify({
+        error: { code: '409', message: 'week_not_published' },
+        request_id: 'req-1',
+      }),
+    });
+    const originalFetch = global.fetch;
+    global.fetch = fetchMock as any;
+    try {
+      let caught: any;
+      try {
+        await apiPost('/attendance/qr', { qr_code: 'qr' }, 'tok');
+      } catch (error) {
+        caught = error;
+      }
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/attendance/qr'),
+        expect.objectContaining({ method: 'POST' })
+      );
+      expect(caught).toMatchObject({ status: 409, code: '409', message: 'week_not_published' });
+      expect(formatAttendanceError(caught)).toEqual({
+        title: 'Week Not Published',
+        message: "This week's lesson isn't published yet. Ask your course manager.",
+      });
+    } finally {
+      global.fetch = originalFetch;
+    }
   });
 
   it('matches the exact code first, even when the message names another error', () => {
