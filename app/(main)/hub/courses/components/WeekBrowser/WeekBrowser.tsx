@@ -12,6 +12,7 @@ interface WeekBrowserProps {
   emptyMessage?: string;
   onSessionPress?: (sessionId: string) => void;
   onResourcePress?: (payload: WeekBrowserResourceSelection) => void;
+  onQuizPress?: (weekId: string) => void;
   showWeekSwitcher?: boolean;
   showDeadlineBanner?: boolean;
   onResetDeadlinesPress?: () => void;
@@ -33,6 +34,7 @@ export default function WeekBrowser({
   emptyMessage = 'Weekly content will appear here once it is published.',
   onSessionPress,
   onResourcePress,
+  onQuizPress,
   showWeekSwitcher = true,
   showDeadlineBanner = true,
   onResetDeadlinesPress,
@@ -123,6 +125,7 @@ export default function WeekBrowser({
 
       {(isolateActiveWeek && expandedWeekId ? modules.filter((m) => m.week.id === expandedWeekId) : modules).map((module) => {
         const { week, sessions = [] } = module;
+        const quiz = module.quiz_summary?.quiz;
         const isExpandedWeek = isolateActiveWeek ? true : expandedWeekId === week.id;
 
         return (
@@ -198,6 +201,15 @@ export default function WeekBrowser({
                 ) : (
                   <Text style={{ color: colors.textMuted }}>No sessions scheduled for this week yet.</Text>
                 )}
+                {quiz?.published && onQuizPress ? (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    onPress={() => onQuizPress(week.id)}
+                    style={{ padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.borderSubtle }}
+                  >
+                    <Text style={{ color: colors.primary, fontWeight: '600' }}>Quiz: {quiz.title}</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
             ) : null}
           </View>

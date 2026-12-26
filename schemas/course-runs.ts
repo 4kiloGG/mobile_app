@@ -76,3 +76,38 @@ export type RespondRegistrationRequestResponse = z.infer<typeof respondRegistrat
 export type DispatchMode = z.infer<typeof dispatchModeEnum>;
 export type DispatchChannel = z.infer<typeof dispatchChannelEnum>;
 export type RegistrationRequestStatus = z.infer<typeof registrationRequestStatusEnum>;
+
+export const openCourseRunSchema = z.object({
+  id: z.string(),
+  course_id: z.string(),
+  course_code: z.string().nullable().optional(),
+  course_title: z.string().nullable().optional(),
+  ec_year: z.number().int(),
+  batch_year: z.number().int().nullable().optional(),
+  starts_on: z.string().nullable().optional(),
+  ends_on: z.string().nullable().optional(),
+  extended_until: z.string().nullable().optional(),
+  /** The run is open to the student's batch. */
+  can_register: z.boolean(),
+  registered: z.boolean(),
+});
+export type OpenCourseRun = z.infer<typeof openCourseRunSchema>;
+
+export const openCourseRunListResponseSchema = z.object({
+  items: z.array(openCourseRunSchema),
+});
+
+export const courseRegistrationSchema = z.object({
+  run_id: z.string(),
+  course_id: z.string(),
+  already_registered: z.boolean(),
+});
+export type CourseRegistration = z.infer<typeof courseRegistrationSchema>;
+
+export const registrationQrSchema = z.object({
+  run_id: z.string(),
+  payload: z.string(),
+  /** Base64 PNG. */
+  qr_code: z.string(),
+});
+export type RegistrationQr = z.infer<typeof registrationQrSchema>;
