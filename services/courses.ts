@@ -1,4 +1,4 @@
-import { fetchMyCourses, fetchCourseResources, createCourseResource as requestCreateCourseResource, fetchResource, fetchResourceComments, postResourceComment, fetchAdminCourses, fetchCourseDetail } from './courses/listings';
+import { fetchMyCourses, fetchCourseResources, createCourseResource as requestCreateCourseResource, fetchResource, fetchAdminCourses, fetchCourseDetail } from './courses/listings';
 import { fetchOfferingSchedule, fetchCurrentSessionWindow, fetchOffering, createOffering, updateOffering, fetchCourseOfferings, publishWeek as apiPublishWeek } from './courses/offerings';
 import {
   invalidateOfferingBundle,
@@ -23,7 +23,6 @@ import type {
   DeleteEnrollmentResponse,
   EnrollmentList,
   MyCoursesResponse,
-  ResourceCommentsList,
   ResourceDetail,
   UpdateCoursePayload,
   UpdateCourseResponse,
@@ -60,28 +59,6 @@ export async function createCourseResource(
   payload: CreateResourcePayload,
 ): Promise<CreateResourceResponse> {
   return requestCreateCourseResource(courseId, payload, token);
-}
-
-export async function listResourceComments(
-  token: string,
-  resourceId: string,
-  cursor?: string,
-  limit = 50,
-  parentId?: string,
-): Promise<ResourceCommentsList> {
-  return fetchResourceComments(resourceId, token, {
-    cursor,
-    limit,
-    parent_id: parentId,
-  });
-}
-
-export async function createResourceComment(
-  token: string,
-  resourceId: string,
-  payload: { body: string; sentiment?: string; parent_id?: string },
-) {
-  return postResourceComment(resourceId, { body: payload.body, sentiment: payload.sentiment ?? 'neutral', parent_id: payload.parent_id }, token);
 }
 
 export async function getResource(token: string, resourceId: string): Promise<ResourceDetail> {
@@ -212,7 +189,6 @@ export type {
   DeleteEnrollmentResponse,
   EnrollmentList,
   MyCoursesResponse,
-  ResourceCommentsList,
   ResourceDetail,
   UpdateCoursePayload,
   UpdateCourseResponse,

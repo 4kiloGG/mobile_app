@@ -11,6 +11,7 @@ import {
   respondToRegistrationRequest,
 } from '@/services/course-runs';
 import { listSemesters, upsertSemester } from '@/services/semesters';
+import { queryWrapper } from '../helpers/query';
 
 jest.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ token: 'tok' }),
@@ -88,7 +89,7 @@ describe('Q29 & Q32 screens', () => {
       enrolled: true,
     });
 
-    const { findByText, getByText } = render(<CourseInvitationsScreen />);
+    const { findByText, getByText } = render(<CourseInvitationsScreen />, queryWrapper());
     expect(await findByText('Foundations')).toBeTruthy();
     fireEvent.press(getByText('Accept'));
 

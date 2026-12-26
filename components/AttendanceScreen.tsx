@@ -19,7 +19,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import QRScanner from './QRScanner';
 import { markAttendanceQR } from '@/services/attendance';
 import { AttendanceResponse } from '@/schemas/attendance';
-import { formatAttendanceError } from '@/utils/attendance-errors';
+import { formatAttendanceError, isRegistrationCodeError } from '@/utils/attendance-errors';
+import { useRouter } from 'expo-router';
+import { useCourseRegistration } from '@/hooks/useCourseRegistration';
+import { isRegistrationQr, registrationErrorMessage } from '@/utils/registration';
 
 interface AttendanceScreenProps {
   onBack?: () => void;
@@ -33,12 +36,44 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
   const [refreshing, setRefreshing] = useState(false);
   
   const { colors } = useThemeTokens();
-  const { token, user } = useAuth();
+  const { token } = useAuth();
+  const router = useRouter();
+  const { register } = useCourseRegistration();
   const insets = useSafeAreaInsets();
+
+  const openCourseList = (title: string, message: string) => {
+    Alert.alert(title, message, [
+      { text: 'Close', style: 'cancel' },
+      { text: 'Open courses', onPress: () => router.push('/(main)/hub/register-course') },
+    ]);
+  };
+
+  /** The student scanned a course registration code here: register them instead. */
+  const registerFromScan = async (qrCode: string) => {
+    setIsProcessing(true);
+    try {
+      const { already_registered } = await register({ qr_code: qrCode });
+      Alert.alert(
+        already_registered ? 'Already registered' : 'Registered',
+        already_registered
+          ? 'You are already in this course. For attendance, scan the code shown in class.'
+          : 'This was a course registration code. You can find the course in My Courses.'
+      );
+    } catch (error) {
+      openCourseList('Not registered', registrationErrorMessage(error));
+    } finally {
+      setShowScanner(false);
+      setIsProcessing(false);
+    }
+  };
 
   const handleQRScan = async (qrCode: string) => {
     if (!token) {
       Alert.alert('Error', 'You must be logged in to mark attendance');
+      return;
+    }
+    if (isRegistrationQr(qrCode)) {
+      await registerFromScan(qrCode);
       return;
     }
 
@@ -57,7 +92,9 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
     } catch (error: any) {
       setShowScanner(false);
       const { title, message } = formatAttendanceError(error);
-      Alert.alert(title, message);
+      // An old printed course code: it names a course, not a run, so the student picks from the list.
+      if (isRegistrationCodeError(error)) openCourseList(title, message);
+      else Alert.alert(title, message);
     } finally {
       setIsProcessing(false);
     }

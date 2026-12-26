@@ -259,6 +259,15 @@ export default function HubScreen() {
         </Card>
         {!isGraduated ? (
           <Card className="mb-4">
+            <Typography variant="body" className="font-inter-semibold text-base mb-1">Register for a Course</Typography>
+            <Typography variant="bodySmMuted" className="mb-2">See the courses open to your batch, or scan a registration QR.</Typography>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/register-course' as any)}>
+              <Typography variant="body" className="text-primary">Open</Typography>
+            </Pressable>
+          </Card>
+        ) : null}
+        {!isGraduated ? (
+          <Card className="mb-4">
             <Typography variant="body" className="font-inter-semibold text-base mb-1">Course Invitations</Typography>
             <Typography variant="bodySmMuted" className="mb-2">Accept or decline course registration requests for your batch.</Typography>
             <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/course-invitations' as any)}>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdminCourse } from '@/contexts/AdminCourseContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
@@ -9,11 +9,12 @@ import { Typography } from '@/components/primitives/Typography';
 import {
   createCourseRun,
   dispatchCourseRun,
+  getRegistrationQr,
   listCourseRuns,
   updateCourseRun,
 } from '@/services/course-runs';
 import { listSemesters } from '@/services/semesters';
-import type { CourseRun, DispatchMode } from '@/schemas/course-runs';
+import type { CourseRun, DispatchMode, RegistrationQr } from '@/schemas/course-runs';
 import type { Semester } from '@/schemas/semesters';
 import { ethiopianYear } from '@/utils/ethiopian-calendar';
 
@@ -35,6 +36,7 @@ export default function AdminCourseRunsScreen() {
   // Per-run extension / dispatch
   const [extendInputs, setExtendInputs] = useState<Record<string, string>>({});
   const [studentIdsInputs, setStudentIdsInputs] = useState<Record<string, string>>({});
+  const [registrationQr, setRegistrationQr] = useState<RegistrationQr | null>(null);
   const [noteInputs, setNoteInputs] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
@@ -94,6 +96,22 @@ export default function AdminCourseRunsScreen() {
       Alert.alert('Extended', `Run extended until ${extended_until}.`);
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Failed to extend run');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleQr = async (runId: string) => {
+    if (!token) return;
+    if (registrationQr?.run_id === runId) {
+      setRegistrationQr(null);
+      return;
+    }
+    setBusy(true);
+    try {
+      setRegistrationQr(await getRegistrationQr(token, runId));
+    } catch (e: any) {
+      Alert.alert('Error', e?.message || 'Failed to load the registration QR');
     } finally {
       setBusy(false);
     }
@@ -222,6 +240,20 @@ export default function AdminCourseRunsScreen() {
             ) : null}
             {run.status !== 'completed' ? (
               <View style={{ gap: 8, marginTop: 4 }}>
+                <Button
+                  title={registrationQr?.run_id === run.id ? 'Hide registration QR' : 'Show registration QR'}
+                  variant="outline"
+                  disabled={busy}
+                  onPress={() => void handleToggleQr(run.id)}
+                />
+                {registrationQr?.run_id === run.id ? (
+                  <Image
+                    accessibilityLabel="Registration QR code"
+                    source={{ uri: `data:image/png;base64,${registrationQr.qr_code}` }}
+                    style={{ width: 240, height: 240, alignSelf: 'center' }}
+                    resizeMode="contain"
+                  />
+                ) : null}
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                   <TextInput
                     placeholder="Extend until (YYYY-MM-DD)"

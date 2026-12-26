@@ -1,16 +1,22 @@
 import { apiGet, apiPost, apiRequest } from './api/client';
 import {
+  CourseRegistration,
   CourseRegistrationRequestItem,
   CourseRun,
   CourseRunDispatchResponse,
   DispatchChannel,
   DispatchMode,
+  OpenCourseRun,
+  RegistrationQr,
   RegistrationRequestStatus,
   RespondRegistrationRequestResponse,
   courseRegistrationRequestListResponseSchema,
+  courseRegistrationSchema,
   courseRunDispatchResponseSchema,
   courseRunListResponseSchema,
   courseRunSchema,
+  openCourseRunListResponseSchema,
+  registrationQrSchema,
   respondRegistrationRequestResponseSchema,
 } from '@/schemas/course-runs';
 
@@ -110,5 +116,31 @@ export async function respondToRegistrationRequest(
   );
   const parsed = respondRegistrationRequestResponseSchema.safeParse(raw);
   if (!parsed.success) throw new Error('Malformed respond registration request response');
+  return parsed.data;
+}
+
+/** Runs open for registration, with whether this student can register and already has. */
+export async function listOpenCourseRuns(token: string): Promise<OpenCourseRun[]> {
+  const raw = await apiGet('/course-runs/open', token);
+  const parsed = openCourseRunListResponseSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Malformed open course runs response');
+  return parsed.data.items;
+}
+
+/** Register the signed-in student. Registering twice succeeds, with `already_registered` set. */
+export async function registerForCourseRun(
+  token: string,
+  target: { run_id: string } | { qr_code: string }
+): Promise<CourseRegistration> {
+  const raw = await apiPost('/course-runs/registrations', target, token);
+  const parsed = courseRegistrationSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Malformed course registration response');
+  return parsed.data;
+}
+
+export async function getRegistrationQr(token: string, runId: string): Promise<RegistrationQr> {
+  const raw = await apiGet(`/course-runs/${encodeURIComponent(runId)}/registration-qr`, token);
+  const parsed = registrationQrSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Malformed registration QR response');
   return parsed.data;
 }

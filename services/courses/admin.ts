@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { apiDelete, apiGet, apiPost } from '../api/client';
+import { apiDelete, apiGet, apiPost, apiRequest } from '../api/client';
 import {
   createCoursePayloadSchema,
   createCourseResponseSchema,
@@ -43,7 +43,11 @@ export async function updateCourse(
   token: string,
 ): Promise<UpdateCourseResponse> {
   const body = updateCoursePayloadSchema.parse(payload);
-  const raw = await apiPost(`/courses/${encodeURIComponent(courseId)}`, body, token);
+  const raw = await apiRequest(`/courses/${encodeURIComponent(courseId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+    token,
+  });
   return parseOrThrow(updateCourseResponseSchema, raw, 'updateCourse');
 }
 
