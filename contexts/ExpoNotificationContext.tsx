@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { expoPushService, setAuthTokenProvider } from '@/services/expo-push';
 import { useAuth } from '@/contexts/AuthContext';
 import { ExpoPushNotificationData, ExpoPushNotificationDataSchema } from '@/schemas/notifications/notification';
+import { notificationPath } from '@/utils/notification-path';
 
 interface ExpoNotificationContextType {
   // Push notification state
@@ -165,7 +166,7 @@ export function ExpoNotificationProvider({ children }: ExpoNotificationProviderP
         console.log('Navigating to:', data.action_url);
         // Parse the action_url and navigate appropriately
         // This could be a deep link like '/announcements/123' or '/events/456'
-        router.push(data.action_url as any);
+        router.push(notificationPath(data.action_url) as any);
       } else {
         // Default navigation based on type
         switch (data.type) {
@@ -181,6 +182,9 @@ export function ExpoNotificationProvider({ children }: ExpoNotificationProviderP
           case 'security':
             router.push('/(main)/more/settings'); // should be /(main)/more/security
             break;
+          case 'blog':
+          case 'blog_comment':
+          case 'forum_comment':
           case 'social':
             router.push('/(main)/community');
             break;

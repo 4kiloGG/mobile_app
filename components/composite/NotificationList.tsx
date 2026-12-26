@@ -24,6 +24,7 @@ import {
   NotificationPriority 
 } from '@/schemas/notifications/notification';
 import { formatDistanceToNow } from 'date-fns';
+import { notificationPath } from '@/utils/notification-path';
 
 interface NotificationListProps {
   /**
@@ -102,7 +103,7 @@ export function NotificationList({
     // Handle navigation if action_url exists
     if (notification.action_url) {
       try {
-        router.push(notification.action_url as any);
+        router.push(notificationPath(notification.action_url) as any);
       } catch (error) {
         console.warn('Failed to navigate to notification URL:', notification.action_url, error);
       }
