@@ -7,6 +7,8 @@ import AnnouncementEditor from '../../../components/composite/AnnouncementEditor
 import { Typography } from '../../../components/primitives/Typography';
 import { createAnnouncement } from '../../../services/announcements/announcementsAdmin';
 import { useToast } from '../../../components/primitives/Toast';
+import { useQueryClient } from '@tanstack/react-query';
+import { contentKeys } from '@/services/cache/keys-content';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
@@ -17,6 +19,7 @@ export default function AnnouncementCreateScreen() {
   const { colors } = useThemeTokens();
   const insets = useSafeAreaInsets();
   const { show } = useToast();
+  const client = useQueryClient();
   
   // Animation values
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -60,12 +63,13 @@ export default function AnnouncementCreateScreen() {
     if (!token || !isAdmin) { Alert.alert('Admin required'); return; }
     try {
       const ann = await createAnnouncement(data, token);
+      void client.invalidateQueries({ queryKey: contentKeys.announcements.lists() });
       show('Announcement created successfully!', 'success');
       router.replace(`/announcements/${ann.id}`);
     } catch (error) {
       show('Failed to create announcement', 'error');
     }
-  }, [token, isAdmin, show, router]);
+  }, [token, isAdmin, show, router, client]);
 
   if (status === 'initializing') return null;
   if (!isAuthenticated || !isAdmin) return null;

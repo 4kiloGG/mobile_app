@@ -10,9 +10,8 @@ import { DetailPageLoading } from '@/components/composite/DetailPageLoading';
 import { DetailPageError } from '@/components/composite/DetailPageError';
 import { BlogPostContent } from '@/components/composite/BlogPostContent';
 import { useDetailPage } from '@/hooks/useDetailPage';
-import { AppEvents } from '@/utils/appEvents';
+import { contentKeys } from '@/services/cache/keys-content';
 import { blogGradients, getGradientByString } from '@/utils/gradients';
-import type { BlogPost } from '@/schemas/blog/post';
 
 export default function BlogDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -22,6 +21,7 @@ export default function BlogDetailScreen() {
   const {
     item: post,
     loading,
+    error,
     publishing,
     deleting,
     fadeAnim,
@@ -33,6 +33,8 @@ export default function BlogDetailScreen() {
     confirmDelete,
   } = useDetailPage({
     itemId: slug!,
+    queryKey: contentKeys.blog.post(slug!),
+    listKey: contentKeys.blog.lists(),
     loadItem: fetchBlogPost,
     updateItem: updateBlogPost,
     deleteItem: deleteBlogPost,
@@ -40,7 +42,6 @@ export default function BlogDetailScreen() {
     shareUrl: `https://yourapp.com/blog/${slug}`,
     deleteConfirmTitle: "Delete Blog Post",
     deleteConfirmMessage: "Are you sure you want to delete this blog post? This action cannot be undone.",
-    eventType: AppEvents.BLOG_CHANGED,
     fallbackRoute: '/community',
   });
 
@@ -69,8 +70,8 @@ export default function BlogDetailScreen() {
       <DetailPageError
         gradient={gradient}
         onBack={handleBack}
-        title="Blog Post Not Found"
-        description="The blog post you're looking for doesn't exist or has been removed."
+        title={error ? 'Could Not Load Post' : 'Blog Post Not Found'}
+        description={error ?? "The blog post you're looking for doesn't exist or has been removed."}
         icon="document-outline"
       />
     );
@@ -118,6 +119,7 @@ export default function BlogDetailScreen() {
             postId={post.id} 
             type="blog"
             title="Comments"
+            commentCount={post.comment_count}
           />
         </Animated.View>
       </ScrollView>

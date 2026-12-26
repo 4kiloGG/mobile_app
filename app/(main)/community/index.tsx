@@ -1,7 +1,5 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { View, ScrollView, FlatList } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import React, { useState } from 'react';
+import { ActivityIndicator, View, FlatList } from 'react-native';
 import { TabNavigation } from '@/components/primitives/TabNavigation';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { FloatingActionButton } from '@/components/primitives/FloatingActionButton';
@@ -11,83 +9,19 @@ import { Button } from '@/components/primitives/Button';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'expo-router';
-import { BlogPost } from '@/schemas/blog/post';
-import { ForumPost } from '@/schemas/forum/post';
-import { fetchBlogPosts } from '@/services/blog';
-import { fetchForumPosts } from '@/services/forum';
-import { listen, AppEvents } from '@/utils/appEvents';
+import { LoadError } from '@/components/composite/LoadError';
+import { useBlogPosts, useForumPosts } from '@/hooks/useContentLists';
 
 type TabType = 'blog' | 'forum';
 
 export default function CommunityScreen() {
   const { colors } = useThemeTokens();
-  const { isAdmin, isAuthenticated, token } = useAuth();
+  const { isAuthenticated } = useAuth();
   const router = useRouter();
   
   const [activeTab, setActiveTab] = useState<TabType>('blog');
-  const [blogPosts, setBlogPosts] = useState<BlogPost[]>([]);
-  const [forumPosts, setForumPosts] = useState<ForumPost[]>([]);
-  const [blogLoading, setBlogLoading] = useState(false);
-  const [forumLoading, setForumLoading] = useState(false);
-  const [blogRefreshing, setBlogRefreshing] = useState(false);
-  const [forumRefreshing, setForumRefreshing] = useState(false);
-
-  // Loading functions
-  const loadBlogPosts = useCallback(async (reset = false) => {
-    if (blogLoading) return;
-    setBlogLoading(true);
-    try {
-      const res = await fetchBlogPosts(
-        {
-          limit: 20,
-          includeDrafts: isAdmin,
-        },
-        token ?? undefined
-      );
-      setBlogPosts(res.items);
-    } catch (e) { 
-      console.warn('Failed to load blog posts:', e); 
-    } finally { 
-      setBlogLoading(false); 
-    }
-  }, [blogLoading, isAdmin, token]);
-
-  const loadForumPosts = useCallback(async (reset = false) => {
-    if (forumLoading) return;
-    setForumLoading(true);
-    try {
-      const res = await fetchForumPosts({ limit: 20 }, token ?? undefined);
-      setForumPosts(res.items);
-    } catch (e) { 
-      console.warn('Failed to load forum posts:', e); 
-    } finally { 
-      setForumLoading(false); 
-    }
-  }, [forumLoading, token]);
-
-  useEffect(() => {
-    loadBlogPosts(true);
-    loadForumPosts(true);
-  }, []);
-
-  useEffect(() => {
-    const blogOff = listen(AppEvents.BLOG_CHANGED, () => loadBlogPosts(true));
-    const forumOff = listen(AppEvents.FORUM_CHANGED, () => loadForumPosts(true));
-    return () => { 
-      blogOff(); 
-      forumOff(); 
-    };
-  }, [loadBlogPosts, loadForumPosts]);
-
-  const onBlogRefresh = useCallback(() => {
-    setBlogRefreshing(true);
-    loadBlogPosts(true).finally(() => setBlogRefreshing(false));
-  }, [loadBlogPosts]);
-
-  const onForumRefresh = useCallback(() => {
-    setForumRefreshing(true);
-    loadForumPosts(true).finally(() => setForumRefreshing(false));
-  }, [loadForumPosts]);
+  const blog = useBlogPosts();
+  const forum = useForumPosts();
 
   const handleCreateBlogPost = () => {
     router.push('/community/blog/create');
@@ -103,7 +37,10 @@ export default function CommunityScreen() {
   ];
 
   const renderBlogContent = () => {
-    if (blogPosts.length === 0 && !blogLoading) {
+    if (blog.error && blog.items.length === 0) {
+      return <LoadError message={blog.error.message} onRetry={blog.refresh} />;
+    }
+    if (blog.isEmpty) {
       return (
         <EmptyState
           icon="library-outline"
@@ -125,7 +62,7 @@ export default function CommunityScreen() {
 
     return (
       <FlatList
-        data={blogPosts}
+        data={blog.items}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <BlogPostCard
@@ -136,14 +73,24 @@ export default function CommunityScreen() {
         contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
         ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         showsVerticalScrollIndicator={false}
-        refreshing={blogRefreshing}
-        onRefresh={onBlogRefresh}
+        refreshing={blog.refreshing}
+        onRefresh={blog.refresh}
+        onEndReachedThreshold={0.6}
+        onEndReached={blog.loadMore}
+        ListFooterComponent={
+          blog.error ? <LoadError message={blog.error.message} onRetry={blog.hasMore ? blog.loadMore : blog.refresh} />
+            : blog.loadingMore ? <ActivityIndicator style={{ marginTop: 16 }} color={colors.primary} />
+            : null
+        }
       />
     );
   };
 
   const renderForumContent = () => {
-    if (forumPosts.length === 0 && !forumLoading) {
+    if (forum.error && forum.items.length === 0) {
+      return <LoadError message={forum.error.message} onRetry={forum.refresh} />;
+    }
+    if (forum.isEmpty) {
       return (
         <EmptyState
           icon="chatbubbles-outline"
@@ -165,7 +112,7 @@ export default function CommunityScreen() {
 
     return (
       <FlatList
-        data={forumPosts}
+        data={forum.items}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <ForumPostCard
@@ -176,20 +123,21 @@ export default function CommunityScreen() {
         contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
         ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         showsVerticalScrollIndicator={false}
-        refreshing={forumRefreshing}
-        onRefresh={onForumRefresh}
+        refreshing={forum.refreshing}
+        onRefresh={forum.refresh}
+        onEndReachedThreshold={0.6}
+        onEndReached={forum.loadMore}
+        ListFooterComponent={
+          forum.error ? <LoadError message={forum.error.message} onRetry={forum.hasMore ? forum.loadMore : forum.refresh} />
+            : forum.loadingMore ? <ActivityIndicator style={{ marginTop: 16 }} color={colors.primary} />
+            : null
+        }
       />
     );
   };
 
   return (
     <>
-      {/* <ProfessionalHeader
-        title="Community"
-        subtitle="Connect, share, and learn together"
-        icon="people"
-      /> */}
-      
       <TabNavigation
         tabs={tabs}
         activeTab={activeTab}

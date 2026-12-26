@@ -1,24 +1,25 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, View, TextInput, Pressable, Alert } from 'react-native';
 import { ActivityIndicator } from 'react-native';
-import { Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Typography } from '@/components/primitives/Typography';
 import { getResource, updateResource, deleteResource } from '@/services/resources';
-import { emit } from '@/utils/events';
+import { useQueryClient } from '@tanstack/react-query';
+import { useConfirmDelete } from '@/hooks/useConfirmDelete';
+import { contentKeys } from '@/services/cache/keys-content';
 
 export default function SongsEditScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { isAdmin, token } = useAuth();
   const { colors } = useThemeTokens();
   const router = useRouter();
+  const client = useQueryClient();
   const [title, setTitle] = useState('');
   const [mediaUrl, setMediaUrl] = useState('');
   const [lyrics, setLyrics] = useState('');
   const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -35,45 +36,19 @@ export default function SongsEditScreen() {
     try {
       setSaving(true);
       await updateResource(String(id), { title: title.trim(), media_url: mediaUrl.trim(), lyrics_text: lyrics }, token || undefined);
-      emit('resource.changed');
+      void client.invalidateQueries({ queryKey: contentKeys.library.all });
       router.back();
     } catch (e: any) { Alert.alert('Error', e?.message || 'Failed to update'); }
     finally { setSaving(false); }
   };
 
-  const onDelete = async () => {
-    if (!isAdmin || !id) return;
-    if (Platform.OS === 'web') {
-      const ok = (window as any).confirm?.('Delete this resource?');
-      if (!ok) return;
-      try {
-        setDeleting(true);
-  await deleteResource(String(id), token || undefined);
-  emit('resource.changed');
-  router.replace('/(main)/more/resources/songs' as any);
-      } catch (e: any) {
-        Alert.alert('Error', e?.message || 'Failed to delete');
-      } finally {
-        setDeleting(false);
-      }
-    } else {
-      Alert.alert('Delete Resource', 'Are you sure you want to delete this resource?', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: async () => {
-            try {
-              setDeleting(true);
-              await deleteResource(String(id), token || undefined);
-              emit('resource.changed');
-              router.replace('/(main)/more/resources/songs' as any);
-            } catch (e: any) {
-              Alert.alert('Error', e?.message || 'Failed to delete');
-            } finally {
-              setDeleting(false);
-            }
-          } }
-      ]);
-    }
-  };
+  const { confirmDelete, deleting } = useConfirmDelete({
+    title: 'Delete Resource',
+    message: 'Are you sure you want to delete this resource?',
+    remove: () => deleteResource(String(id), token || undefined),
+    listKey: contentKeys.library.lists(),
+    onDeleted: () => router.replace('/(main)/more/resources/songs' as any),
+  });
 
   return (
     <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal:20, paddingTop:56, paddingBottom:72 }}>
@@ -86,7 +61,7 @@ export default function SongsEditScreen() {
           {saving ? <ActivityIndicator color="#fff" /> : <Typography className="text-white">Save</Typography>}
         </Pressable>
         {isAdmin ? (
-          <Pressable disabled={deleting} onPress={onDelete} style={{ paddingVertical:12, alignItems:'center', backgroundColor: '#dc2626', borderRadius:8, opacity: deleting ? 0.7 : 1 }}>
+          <Pressable disabled={deleting} onPress={confirmDelete} style={{ paddingVertical:12, alignItems:'center', backgroundColor: '#dc2626', borderRadius:8, opacity: deleting ? 0.7 : 1 }}>
             {deleting ? <ActivityIndicator color="#fff" /> : <Typography className="text-white">Delete</Typography>}
           </Pressable>
         ) : null}

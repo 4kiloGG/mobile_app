@@ -11,9 +11,8 @@ import { DetailPageError } from '@/components/composite/DetailPageError';
 import { ForumPostContent } from '@/components/composite/ForumPostContent';
 import { ForumHeaderInfo } from '@/components/composite/ForumHeaderInfo';
 import { useDetailPage } from '@/hooks/useDetailPage';
-import { AppEvents } from '@/utils/appEvents';
+import { contentKeys } from '@/services/cache/keys-content';
 import { forumGradients, getGradientByString, getCategoryIcon } from '@/utils/gradients';
-import type { ForumPost } from '@/schemas/forum/post';
 
 export default function ForumDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -23,6 +22,7 @@ export default function ForumDetailScreen() {
   const {
     item: post,
     loading,
+    error,
     deleting,
     fadeAnim,
     slideAnim,
@@ -32,13 +32,14 @@ export default function ForumDetailScreen() {
     confirmDelete,
   } = useDetailPage({
     itemId: id!,
+    queryKey: contentKeys.forum.post(id!),
+    listKey: contentKeys.forum.lists(),
     loadItem: fetchForumPost,
     deleteItem: deleteForumPost,
     shareTitle: "Check out this forum discussion",
     shareUrl: `https://yourapp.com/forum/${id}`,
     deleteConfirmTitle: "Delete Discussion",
     deleteConfirmMessage: "Are you sure you want to delete this discussion? This action cannot be undone.",
-    eventType: AppEvents.FORUM_CHANGED,
     fallbackRoute: '/community',
   });
 
@@ -68,8 +69,8 @@ export default function ForumDetailScreen() {
       <DetailPageError
         gradient={gradient}
         onBack={handleBack}
-        title="Discussion Not Found"
-        description="The discussion you're looking for doesn't exist or has been removed."
+        title={error ? 'Could Not Load Discussion' : 'Discussion Not Found'}
+        description={error ?? "The discussion you're looking for doesn't exist or has been removed."}
         icon="chatbubbles-outline"
       />
     );
@@ -118,6 +119,7 @@ export default function ForumDetailScreen() {
             postId={post.id} 
             type="forum"
             title="Discussion"
+            commentCount={post.comment_count}
           />
         </View>
       </ScrollView>

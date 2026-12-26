@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React from 'react';
 import { View, FlatList, RefreshControl, ActivityIndicator, Pressable } from 'react-native';
 import AnimatedFloatingButton from '@/components/primitives/AnimatedFloatingButton';
 import { useThemeTokens } from '@/contexts/ThemeContext';
@@ -7,40 +7,19 @@ import { Typography } from '@/components/primitives/Typography';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import EnhancedAnnouncementCard from '@/components/cards/EnhancedAnnouncementCard';
-import { listAnnouncements, AnnouncementSummary, announcementsEvents } from '@/services/announcements/announcements';
+import { LoadError } from '@/components/composite/LoadError';
+import { useAnnouncements } from '@/hooks/useContentLists';
+import type { AnnouncementSummary } from '@/services/announcements/announcements';
 import { useAuth } from '@/contexts/AuthContext';
-
-interface State { items: AnnouncementSummary[]; loading: boolean; refreshing: boolean; error: string | null; nextCursor: string | null; loadingMore: boolean; }
 
 export default function AnnouncementsScreen() {
   const router = useRouter();
   const { colors, mode } = useThemeTokens();
-  const [state, setState] = useState<State>({ items: [], loading: true, refreshing: false, error: null, nextCursor: null, loadingMore: false });
   const { user } = useAuth();
 
-  const fetchData = useCallback(async (cursor?: string, append = false) => {
-    try {
-      if (!append) setState(s => ({ ...s, loading: !s.refreshing && !cursor, error: null }));
-      if (append) setState(s => ({ ...s, loadingMore: true }));
-      const res = await listAnnouncements({ limit: 20, cursor });
-      setState(s => ({ ...s, loading: false, loadingMore: false, refreshing: false, error: null, items: append ? [...s.items, ...res.items] : res.items, nextCursor: res.next_cursor || null }));
-    } catch (e: any) {
-      setState(s => ({ ...s, loading: false, loadingMore: false, refreshing: false, error: e?.message || 'Failed to load' }));
-    }
-  }, []);
+  const { items, loading, refreshing, loadingMore, error, hasMore, refresh, loadMore } = useAnnouncements();
 
-  useEffect(() => { fetchData(); }, [fetchData]);
-  useEffect(() => {
-    const onUpdated = (ann: any) => setState(s => ({ ...s, items: s.items.map(i => i.id === ann.id ? { ...i, title: ann.title, tags: ann.tags, image_path: ann.image_path, image_alt: ann.image_alt, created_at: ann.created_at } : i) }));
-    const onDeleted = (id: string) => setState(s => ({ ...s, items: s.items.filter(i => i.id !== id) }));
-    announcementsEvents.on('updated', onUpdated); announcementsEvents.on('deleted', onDeleted);
-    return () => { announcementsEvents.off('updated', onUpdated); announcementsEvents.off('deleted', onDeleted); };
-  }, []);
-
-  const onRefresh = useCallback(() => { setState(s => ({ ...s, refreshing: true })); fetchData(); }, [fetchData]);
-  const loadMore = () => { if (!state.nextCursor || state.loadingMore) return; fetchData(state.nextCursor, true); };
-
-  const hero = state.items[0];
+  const hero = items[0];
 
   const renderItem = ({ item, index }: { item: AnnouncementSummary; index: number }) => {
     if (index === 0) {
@@ -64,10 +43,10 @@ export default function AnnouncementsScreen() {
     <>
     <FlatList
       style={{ flex: 1, backgroundColor: colors.bg }}
-      data={state.items}
+      data={items}
       keyExtractor={(item) => item.id}
       renderItem={renderItem}
-      refreshControl={<RefreshControl refreshing={state.refreshing} onRefresh={onRefresh} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
       ListHeaderComponent={
         <View>
           {/* Header */}
@@ -141,7 +120,7 @@ export default function AnnouncementsScreen() {
           )}
 
           {/* Section Divider */}
-          {hero && state.items.length > 1 && (
+          {hero && items.length > 1 && (
             <View style={{
               paddingHorizontal: 20,
               marginBottom: 16,
@@ -176,7 +155,7 @@ export default function AnnouncementsScreen() {
         </View>
       }
       ListEmptyComponent={
-        state.loading && state.items.length === 0 ? (
+        error ? null : loading ? (
           <View>
             {/* Loading skeletons */}
             {[0, 1, 2].map(i => (
@@ -237,32 +216,15 @@ export default function AnnouncementsScreen() {
       }
       ListFooterComponent={
         <View style={{ paddingVertical: 24, paddingHorizontal: 20 }}>
-          {state.error && !state.loading && (
-            <Pressable
-              onPress={() => fetchData()}
-              style={{
-                backgroundColor: colors.surfaceElevated,
-                borderRadius: 12,
-                padding: 16,
-                marginBottom: 16,
-                borderWidth: 1,
-                borderColor: '#ef4444',
-                alignItems: 'center',
-              }}
-            >
-              <Typography style={{ color: '#ef4444', fontFamily: 'Inter_500Medium' }}>
-                Error: {state.error} (tap to retry)
-              </Typography>
-            </Pressable>
-          )}
-          
-          {state.loadingMore && (
+          {error && <LoadError message={error.message} onRetry={items.length > 0 && hasMore ? loadMore : refresh} />}
+
+          {loadingMore && (
             <View style={{ alignItems: 'center', paddingVertical: 16 }}>
               <ActivityIndicator size="small" color={colors.primary} />
             </View>
           )}
           
-          {!state.loadingMore && state.nextCursor && (
+          {!loadingMore && !error && hasMore && (
             <Pressable
               onPress={loadMore}
               style={{

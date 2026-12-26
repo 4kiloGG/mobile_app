@@ -4,6 +4,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Typography } from '@/components/primitives/Typography';
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { contentKeys } from '@/services/cache/keys-content';
 import { createResource, uploadResourceAsset } from '@/services/resources';
 import * as DocumentPicker from 'expo-document-picker';
 
@@ -11,6 +13,7 @@ export default function AcademicNewScreen() {
   const { isAdmin, token } = useAuth();
   const { colors } = useThemeTokens();
   const router = useRouter();
+  const client = useQueryClient();
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
   const [year, setYear] = useState('');
@@ -41,6 +44,7 @@ export default function AcademicNewScreen() {
         }
       }
       Alert.alert('Created', files.length ? 'Resource created and files uploaded.' : 'Resource created.');
+      void client.invalidateQueries({ queryKey: contentKeys.library.lists() });
       router.replace({pathname: '/(main)/more/resources/academic'} as any);
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Failed to create');

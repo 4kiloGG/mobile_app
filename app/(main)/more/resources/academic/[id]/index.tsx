@@ -1,34 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { ScrollView, View, Pressable, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Typography } from '@/components/primitives/Typography';
-import { getResource, getSignedDownloadUrl } from '@/services/resources';
-import { on } from '@/utils/events';
+import { getSignedDownloadUrl } from '@/services/resources';
+import { LoadError } from '@/components/composite/LoadError';
+import { useResource } from '@/hooks/useResource';
+import { errorMessage } from '@/utils/error-message';
 import * as WebBrowser from 'expo-web-browser';
 
 export default function AcademicDetailIndex() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useAuth();
   const { colors } = useThemeTokens();
-  const [data, setData] = useState<any | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const fetchDetail = () => {
-    if (!id) return;
-    setLoading(true);
-    getResource(String(id), token || undefined)
-      .then(setData)
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => { fetchDetail(); }, [id, token]);
-
-  useEffect(() => {
-    const off = on('resource.changed', () => fetchDetail());
-    return off;
-  }, [id, token]);
+  const { data, error, isLoading, refetch } = useResource(String(id ?? ''));
 
   const openAsset = async (asset: any) => {
     try {
@@ -39,7 +25,8 @@ export default function AcademicDetailIndex() {
 
   return (
     <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal:20, paddingTop:56, paddingBottom:72 }}>
-      {loading ? <ActivityIndicator color={colors.forest || '#111'} /> : null}
+      {isLoading ? <ActivityIndicator color={colors.forest || '#111'} /> : null}
+      {!data && error ? <LoadError message={errorMessage(error, 'Failed to load.')} onRetry={() => refetch()} /> : null}
       {data ? (
         <View style={{ gap: 12 }}>
           <Typography variant="headingLg" className="font-inter-semibold">{data.title}</Typography>

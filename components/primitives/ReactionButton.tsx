@@ -1,17 +1,16 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { View, Pressable, Text, TouchableWithoutFeedback, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Typography } from '@/components/primitives/Typography';
-import * as ReactionsService from '@/services/reactions';
-
-type ReactionType = 'blog_post' | 'forum_post' | 'forum_comment' | 'blog_comment';
+import { useReaction } from '@/hooks/useReaction';
+import type { ReactionTarget } from '@/hooks/useReaction';
+import type { ReactionSummary } from '@/services/reactions';
 
 interface ReactionButtonProps {
   itemId: string;
-  itemType: ReactionType;
-  initialSummary?: ReactionsService.ReactionSummary;
+  itemType: ReactionTarget;
   size?: 'sm' | 'md' | 'lg';
   showCounts?: boolean;
 }
@@ -26,7 +25,7 @@ const REACTION_MAPPING = {
   '😡': 'angry',
   '👏': 'clap',
   '🙏': 'pray',
-  '�🏽': 'thanks',
+  '🙏🏽': 'thanks',
   '👎': 'thumbs_down',
 } as const;
 
@@ -34,7 +33,7 @@ const REACTION_MAPPING = {
 const ENUM_TO_EMOJI = {
   'like': '👍',
   'love': '❤️',
-  'haha': '�',
+  'haha': '😂',
   'wow': '😮',
   'sad': '😢',
   'angry': '😡',
@@ -42,19 +41,6 @@ const ENUM_TO_EMOJI = {
   'pray': '🙏',
   'thanks': '🙏🏽',
   'thumbs_down': '👎',
-} as const;
-
-const REACTION_NAMES = {
-  '👍': 'Like',
-  '❤️': 'Love',
-  '😂': 'Funny',
-  '😮': 'Wow',
-  '😢': 'Sad',
-  '😡': 'Angry',
-  '👏': 'Clap',
-  '🙏': 'Pray',
-  '🙏🏽': 'Thanks',
-  '👎': 'Dislike',
 } as const;
 
 // Utility function to get top 2 reactions
@@ -74,14 +60,12 @@ export function getTopReactions(reactionCounts: Record<string, number>): Array<{
 export function ReactionButton({ 
   itemId, 
   itemType, 
-  initialSummary,
   size = 'md',
   showCounts = true 
 }: ReactionButtonProps) {
   const { colors } = useThemeTokens();
-  const { token, isAuthenticated } = useAuth();
-  const [summary, setSummary] = useState<ReactionsService.ReactionSummary | null>(initialSummary || null);
-  const [loading, setLoading] = useState(false);
+  const { isAuthenticated } = useAuth();
+  const { summary, react, saving } = useReaction(itemType, itemId);
   const [showPicker, setShowPicker] = useState(false);
   const pickerRef = useRef<View>(null);
   const scaleAnim = useRef(new Animated.Value(1)).current;
@@ -113,99 +97,10 @@ export function ReactionButton({
     ]).start();
   };
 
-  useEffect(() => {
-    if (!token || !isAuthenticated || initialSummary) return;
-    
-    const loadReactions = async () => {
-      try {
-        let reactionSummary: ReactionsService.ReactionSummary;
-        switch (itemType) {
-          case 'blog_post':
-            reactionSummary = await ReactionsService.getBlogPostReactions(itemId, token);
-            break;
-          case 'forum_post':
-            reactionSummary = await ReactionsService.getForumPostReactions(itemId, token);
-            break;
-          case 'forum_comment':
-            reactionSummary = await ReactionsService.getForumCommentReactions(itemId, token);
-            break;
-          case 'blog_comment':
-            reactionSummary = await ReactionsService.getBlogCommentReactions(itemId, token);
-            break;
-          default:
-            return;
-        }
-        setSummary(reactionSummary);
-      } catch (error) {
-        console.warn('Failed to load reactions:', error);
-      }
-    };
-
-    loadReactions();
-  }, [itemId, itemType, token, isAuthenticated, initialSummary]);
-
-  const handleReaction = async (emojiReaction: string) => {
-    if (!token || !isAuthenticated || loading) return;
-    
-    setLoading(true);
-    try {
-      let newSummary: ReactionsService.ReactionSummary;
-      
-      // Convert emoji to backend enum value
-      const backendReaction = REACTION_MAPPING[emojiReaction as keyof typeof REACTION_MAPPING];
-      if (!backendReaction) {
-        console.error('Invalid reaction emoji:', emojiReaction);
-        return;
-      }
-      
-      // If user already has this reaction, remove it; otherwise set it
-      const currentUserReaction = summary?.user_reaction;
-      const isRemoving = currentUserReaction === backendReaction;
-      
-      if (isRemoving) {
-        switch (itemType) {
-          case 'blog_post':
-            newSummary = await ReactionsService.removeBlogPostReaction(itemId, token);
-            break;
-          case 'forum_post':
-            newSummary = await ReactionsService.removeForumPostReaction(itemId, token);
-            break;
-          case 'forum_comment':
-            newSummary = await ReactionsService.removeForumCommentReaction(itemId, token);
-            break;
-          case 'blog_comment':
-            newSummary = await ReactionsService.removeBlogCommentReaction(itemId, token);
-            break;
-          default:
-            return;
-        }
-      } else {
-        switch (itemType) {
-          case 'blog_post':
-            newSummary = await ReactionsService.setBlogPostReaction(itemId, backendReaction, token);
-            break;
-          case 'forum_post':
-            newSummary = await ReactionsService.setForumPostReaction(itemId, backendReaction, token);
-            break;
-          case 'forum_comment':
-            newSummary = await ReactionsService.setForumCommentReaction(itemId, backendReaction, token);
-            break;
-          case 'blog_comment':
-            newSummary = await ReactionsService.setBlogCommentReaction(itemId, backendReaction, token);
-            break;
-          default:
-            return;
-        }
-      }
-      
-      setSummary(newSummary);
-      setShowPicker(false);
-      animateReaction();
-    } catch (error) {
-      console.error('Failed to set reaction:', error);
-    } finally {
-      setLoading(false);
-    }
+  const handleReaction = (emoji: keyof typeof REACTION_MAPPING) => {
+    react(REACTION_MAPPING[emoji]);
+    setShowPicker(false);
+    animateReaction();
   };
 
   if (!isAuthenticated) {
@@ -262,9 +157,9 @@ export function ReactionButton({
                 : pressed 
                 ? colors.surfaceAlt 
                 : 'transparent',
-              opacity: loading ? 0.7 : 1,
+              opacity: saving ? 0.7 : 1,
             })}
-            disabled={loading}
+            disabled={saving}
           >
             {summary?.user_reaction ? (
               <Text style={{ 
@@ -320,8 +215,8 @@ export function ReactionButton({
             minWidth: 280, // Ensure adequate width to prevent distortion
             justifyContent: 'space-between',
           }}>
-            {Object.keys(REACTION_MAPPING).map((emoji) => {
-              const backendValue = REACTION_MAPPING[emoji as keyof typeof REACTION_MAPPING];
+            {(Object.keys(REACTION_MAPPING) as (keyof typeof REACTION_MAPPING)[]).map((emoji) => {
+              const backendValue = REACTION_MAPPING[emoji];
               const isSelected = summary?.user_reaction === backendValue;
               
               return (
@@ -361,7 +256,7 @@ export function ReactionButton({
 
 // Component to display top 2 reactions
 interface TopReactionsProps {
-  summary: ReactionsService.ReactionSummary;
+  summary: ReactionSummary;
   size?: 'sm' | 'md' | 'lg';
 }
 

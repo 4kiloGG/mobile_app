@@ -1,13 +1,17 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
-import { View, ScrollView, ActivityIndicator, Pressable, ImageBackground, Animated, Alert, Share } from 'react-native';
+import { View, ScrollView, ActivityIndicator, Pressable, ImageBackground, Animated, Share } from 'react-native';
 import { Typography } from '@/components/primitives/Typography';
 import { Skeleton } from '@/components/primitives/Skeleton';
 import TagChip from '@/components/primitives/TagChip';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getAnnouncement, Announcement, announcementsEvents } from '@/services/announcements/announcements';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useConfirmDelete } from '@/hooks/useConfirmDelete';
+import { contentKeys } from '@/services/cache/keys-content';
+import { errorMessage } from '@/utils/error-message';
+import { getAnnouncement } from '@/services/announcements/announcements';
 import { updateAnnouncement, deleteAnnouncement } from '@/services/announcements/announcementsAdmin';
 import { useToast } from '@/components/primitives/Toast';
 import AnnouncementEditor from '@/components/composite/AnnouncementEditor';
@@ -16,20 +20,19 @@ import { formatRelative, formatAbsolute } from '@/utils/relative-time';
 import MarkdownRenderer from '@/components/primitives/MarkdownRenderer';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 
-interface DetailState {
-  item: Announcement | null;
-  loading: boolean;
-  error: string | null;
-  editing: boolean;
-  deleting: boolean;
-}
-
 export default function AnnouncementDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { token, user } = useAuth();
   const { show } = useToast();
-  const [state, setState] = useState<DetailState>({ item: null, loading: true, error: null, editing: false, deleting: false });
+  const client = useQueryClient();
+  const { data: item, error, isLoading, refetch } = useQuery({
+    queryKey: contentKeys.announcements.item(id),
+    queryFn: () => getAnnouncement(id),
+    enabled: Boolean(id),
+  });
+  const notFound = (error as { status?: number } | null)?.status === 404;
+  const [editing, setEditing] = useState(false);
   const { colors, mode } = useThemeTokens();
   const insets = useSafeAreaInsets();
   
@@ -37,32 +40,14 @@ export default function AnnouncementDetailScreen() {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(50)).current;
 
-  const load = useCallback(async () => {
-    if (!id) return;
-    try {
-      setState(s => ({ ...s, loading: true, error: null }));
-      const data = await getAnnouncement(id);
-      setState(s => ({ ...s, item: data, loading: false, error: null }));
-      
-      // Animate content in
-      Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-        Animated.timing(slideAnim, {
-          toValue: 0,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } catch (e: any) {
-      setState(s => ({ ...s, item: null, loading: false, error: e?.message || 'Failed to load announcement' }));
-    }
-  }, [id, fadeAnim, slideAnim]);
-
-  useEffect(() => { load(); }, [load]);
+  const loaded = Boolean(item);
+  useEffect(() => {
+    if (!loaded) return;
+    Animated.parallel([
+      Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+      Animated.timing(slideAnim, { toValue: 0, duration: 600, useNativeDriver: true }),
+    ]).start();
+  }, [loaded, fadeAnim, slideAnim]);
 
   // Helper functions
   const nav: any = useNavigation();
@@ -79,11 +64,11 @@ export default function AnnouncementDetailScreen() {
   };
 
   const handleShare = async () => {
-    if (!state.item) return;
+    if (!item) return;
     try {
       await Share.share({
-        message: `${state.item.title}\n\n${state.item.body}`,
-        title: state.item.title,
+        message: `${item.title}\n\n${item.body}`,
+        title: item.title,
       });
     } catch (error) {
       console.log('Error sharing:', error);
@@ -92,50 +77,25 @@ export default function AnnouncementDetailScreen() {
 
   const isAdmin = user?.role === 'admin';
   
-  // Safety: if role not admin but editing somehow active (e.g., stale state) reset.
-  if (!isAdmin && state.editing) {
-    setState(s => s.editing ? { ...s, editing: false } : s);
-  }
-
   const handleEditSubmit = async (data: { title: string; body: string; tags: string[] }) => {
-    if (!token || !state.item) return;
-    const updated = await updateAnnouncement(state.item.id, data, token);
-    setState(s => ({ ...s, item: updated, editing: false }));
-    announcementsEvents.emit('updated', updated);
+    if (!token || !item) return;
+    const updated = await updateAnnouncement(item.id, data, token);
+    client.setQueryData(contentKeys.announcements.item(id), updated);
+    void client.invalidateQueries({ queryKey: contentKeys.announcements.lists() });
+    setEditing(false);
     show('Announcement updated', 'success');
   };
 
-  const handleDelete = async () => {
-    if (!token || !state.item) return;
-    
-    Alert.alert(
-      'Delete Announcement',
-      'Are you sure you want to delete this announcement? This action cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Delete', 
-          style: 'destructive',
-          onPress: async () => {
-            setState(s => ({ ...s, deleting: true }));
-            try {
-              await deleteAnnouncement(state.item!.id, token);
-              announcementsEvents.emit('deleted', state.item!.id);
-              show('Announcement deleted', 'success');
-              router.replace('/announcements');
-            } catch (e) {
-              show('Delete failed', 'error');
-            } finally {
-              setState(s => ({ ...s, deleting: false }));
-            }
-          }
-        }
-      ]
-    );
-  };
+  const { confirmDelete } = useConfirmDelete({
+    title: 'Delete Announcement',
+    message: 'Are you sure you want to delete this announcement? This action cannot be undone.',
+    remove: () => deleteAnnouncement(id, token!),
+    listKey: contentKeys.announcements.lists(),
+    onDeleted: () => router.replace('/announcements'),
+  });
 
   // Loading State
-  if (state.loading) {
+  if (isLoading) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         {/* Header Skeleton */}
@@ -165,7 +125,7 @@ export default function AnnouncementDetailScreen() {
   }
 
   // Error State
-  if (state.error) {
+  if (!item && error && !notFound) {
     return (
       <View style={{ 
         flex: 1, 
@@ -215,10 +175,10 @@ export default function AnnouncementDetailScreen() {
               lineHeight: 20,
             }}
           >
-            {state.error}
+            {errorMessage(error, 'Failed to load announcement')}
           </Typography>
           <Pressable
-            onPress={load}
+            onPress={() => refetch()}
             style={{
               backgroundColor: colors.primary,
               paddingHorizontal: 24,
@@ -244,7 +204,7 @@ export default function AnnouncementDetailScreen() {
   }
 
   // Not Found State
-  if (!state.item) {
+  if (!item) {
     return (
       <View style={{ 
         flex: 1, 
@@ -309,11 +269,11 @@ export default function AnnouncementDetailScreen() {
     );
   }
 
-  const { title, body, created_at, tags, id: annId, image_path, image_alt } = state.item;
-  const uri = state.item.image_url || image_path;
+  const { title, body, created_at, tags, id: annId, image_path, image_alt } = item;
+  const uri = item.image_url || image_path;
 
   // Editing State
-  if (state.editing) {
+  if (editing && isAdmin) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <View style={{
@@ -330,7 +290,7 @@ export default function AnnouncementDetailScreen() {
             justifyContent: 'space-between',
           }}>
             <Pressable
-              onPress={() => setState(s => ({ ...s, editing: false }))}
+              onPress={() => setEditing(false)}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -358,7 +318,7 @@ export default function AnnouncementDetailScreen() {
             initial={{ title, body, tags: (tags || undefined), image_path, image_alt }}
             submitLabel="Update Announcement"
             onSubmit={handleEditSubmit}
-            onCancel={() => setState(s => ({ ...s, editing: false }))}
+            onCancel={() => setEditing(false)}
           />
         </ScrollView>
       </View>
@@ -446,7 +406,7 @@ export default function AnnouncementDetailScreen() {
                       </Pressable>
                       
                       <Pressable
-                        onPress={handleDelete}
+                        onPress={confirmDelete}
                         style={{
                           width: 40,
                           height: 40,
@@ -561,7 +521,7 @@ export default function AnnouncementDetailScreen() {
                 {isAdmin && (
                   <>
                     <Pressable
-                      onPress={() => setState(s => ({ ...s, editing: true }))}
+                      onPress={() => setEditing(true)}
                       style={{
                         width: 40,
                         height: 40,
@@ -575,7 +535,7 @@ export default function AnnouncementDetailScreen() {
                     </Pressable>
                     
                     <Pressable
-                      onPress={handleDelete}
+                      onPress={confirmDelete}
                       style={{
                         width: 40,
                         height: 40,
