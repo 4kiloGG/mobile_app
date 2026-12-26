@@ -1,18 +1,28 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { View, Text, ActivityIndicator } from 'react-native';
-import { useAuth } from '@/contexts/AuthContext';
-import { getResource } from '@/services/courses';
+import { useCallback, useEffect, useState } from 'react';
+import { ScrollView, View, Text, ActivityIndicator } from 'react-native';
+import { useRecording } from '@/hooks/useRecordings';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 
-import { playAudio, pauseAudio, resumeAudio, getCurrentSound, stopAudio, getCurrentAudioUrl } from '@/utils/AudioManager';
+import { playAudio, pauseAudio, resumeAudio, getCurrentSound, getCurrentAudioUrl } from '@/utils/AudioManager';
 import { getAudioState } from '@/utils/AudioCache';
 import Button from '@/components/primitives/Button';
 import { Slider } from '@miblanchard/react-native-slider';
-import ResourceCommentsSection from '@/components/composite/resource/ResourceCommentsSection';
+import RecordingCommentsSection from '@/components/composite/recording/RecordingCommentsSection';
 import { formatCourseContentError } from '@/utils/course-errors';
 
-export default function ResourcePlayerScreen() {
+export default function RecordingScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { colors } = useThemeTokens();
+  const { data: recording, error, isLoading } = useRecording(id ?? '');
+  const audioUrl = recording?.audio_url;
+
+  /** The loaded sound, unless it belongs to another recording. */
+  const loadedSound = useCallback(
+    () => (audioUrl && getCurrentAudioUrl() === audioUrl ? getCurrentSound() : null),
+    [audioUrl],
+  );
+
   const [isPlaying, setIsPlaying] = useState(false);
   const [position, setPosition] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
@@ -21,7 +31,7 @@ export default function ResourcePlayerScreen() {
   useEffect(() => {
     let interval: number | null = null;
     const poll = async () => {
-      const sound = getCurrentSound();
+      const sound = loadedSound();
       if (sound) {
         const status = await sound.getStatusAsync();
         if (status.isLoaded) {
@@ -37,72 +47,32 @@ export default function ResourcePlayerScreen() {
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isPlaying, isSeeking]);
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { token } = useAuth();
-  const { colors } = useThemeTokens();
-  const [resource, setResource] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  }, [isPlaying, isSeeking, loadedSound]);
 
   useEffect(() => {
+    if (!audioUrl) return;
     let mounted = true;
-    async function load() {
-      if (!id || !token) return;
-      try {
-        setLoading(true);
-        const res = await getResource(token, id as string);
-        if (!mounted) return;
-        setResource(res.resource);
+    async function restore(url: string) {
+      // The saved state shows at once; a player already running this recording then corrects it.
+      const cached = await getAudioState(url);
+      if (!mounted) return;
+      setPosition(cached?.position ?? 0);
+      setPlaybackRate(cached?.speed ?? 1.0);
+      setIsPlaying(false);
 
-        // 1. Read cached state first and set UI instantly
-        if (res.resource?.url) {
-          const cached = await getAudioState(res.resource.url);
-          if (cached) {
-            setPosition(cached.position);
-            setPlaybackRate(cached.speed);
-            setIsPlaying(cached.isPlaying);
-          } else {
-            setPosition(0);
-            setPlaybackRate(1.0);
-            setIsPlaying(false);
-          }
-        }
-
-        // 2. Sync with AudioManager after initial render
-        const sound = getCurrentSound();
-        const currentAudioUrl = getCurrentAudioUrl ? getCurrentAudioUrl() : null;
-        if (sound && res.resource?.url && currentAudioUrl === res.resource.url) {
-          const status = await sound.getStatusAsync();
-          if ('isLoaded' in status && status.isLoaded) {
-            setPosition(status.positionMillis);
-            setDuration(status.durationMillis || 0);
-            setIsPlaying(status.isPlaying);
-            setPlaybackRate(status.rate || 1.0);
-          }
-        }
-      } catch (e: any) {
-        if (mounted) setError(formatCourseContentError(e, 'Failed to load resource'));
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    }
-    load();
-    return () => { mounted = false; };
-  }, [id, token]);
-
-  async function playOrResume() {
-    if (!resource?.url) return;
-    const sound = getCurrentSound();
-    if (sound) {
+      const sound = loadedSound();
+      if (!sound) return;
       const status = await sound.getStatusAsync();
-      if (status.isLoaded && !status.isPlaying) {
-        await resumeAudio();
+      if (mounted && status.isLoaded) {
+        setPosition(status.positionMillis);
+        setDuration(status.durationMillis || 0);
+        setIsPlaying(status.isPlaying);
+        setPlaybackRate(status.rate || 1.0);
       }
-    } else {
-      await playAudio(resource.url, onPlaybackUpdate, playbackRate);
     }
-  }
+    void restore(audioUrl);
+    return () => { mounted = false; };
+  }, [audioUrl, loadedSound]);
 
   function onPlaybackUpdate(status: any) {
     if (!status.isLoaded) return;
@@ -112,7 +82,8 @@ export default function ResourcePlayerScreen() {
   }
 
   async function togglePlay() {
-    const sound = getCurrentSound();
+    if (!audioUrl) return;
+    const sound = loadedSound();
     if (sound) {
       const status = await sound.getStatusAsync();
       if (status.isLoaded) {
@@ -125,13 +96,13 @@ export default function ResourcePlayerScreen() {
         }
       }
     } else {
-      await playAudio(resource.url, onPlaybackUpdate, playbackRate);
+      await playAudio(audioUrl, onPlaybackUpdate, playbackRate);
       setIsPlaying(true); // update button immediately
     }
   }
 
   async function seekTo(millis: number) {
-    const sound = getCurrentSound();
+    const sound = loadedSound();
     if (sound) {
       await sound.setPositionAsync(millis);
       setPosition(millis); // update position immediately
@@ -152,7 +123,7 @@ export default function ResourcePlayerScreen() {
     const idx = speeds.indexOf(playbackRate);
     const next = speeds[(idx + 1) % speeds.length];
     setPlaybackRate(next);
-    const sound = getCurrentSound();
+    const sound = loadedSound();
     if (sound) {
       const status = await sound.getStatusAsync();
       if (status.isLoaded) await sound.setRateAsync(next, true);
@@ -166,15 +137,15 @@ export default function ResourcePlayerScreen() {
     return `${m}:${s.toString().padStart(2,'0')}`;
   }
 
-  if (loading) return <View style={{ flex:1, alignItems:'center', justifyContent:'center', backgroundColor: colors.bg }}><ActivityIndicator/></View>;
-  if (error) return <View style={{ flex:1, padding:16, backgroundColor: colors.bg }}><Text style={{ color: colors.textMuted }}>{error}</Text></View>;
+  if (isLoading) return <View style={{ flex:1, alignItems:'center', justifyContent:'center', backgroundColor: colors.bg }}><ActivityIndicator/></View>;
+  if (error) return <View style={{ flex:1, padding:16, backgroundColor: colors.bg }}><Text style={{ color: colors.textMuted }}>{formatCourseContentError(error, 'Failed to load the recording')}</Text></View>;
 
   return (
-    <View style={{ flex:1, backgroundColor: colors.bg, padding:16 }}>
-      <Text style={{ fontSize:20, fontWeight:'600', color: colors.charcoal, marginBottom:12 }}>Resource Player</Text>
-      {resource && resource.url ? (
+    <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ padding:16 }} keyboardShouldPersistTaps="handled">
+      <Text style={{ fontSize:20, fontWeight:'600', color: colors.charcoal, marginBottom:12 }}>Recording</Text>
+      {audioUrl ? (
         <View style={{ marginVertical:16 }}>
-          <Text style={{ color: colors.charcoal, fontWeight:'600', marginBottom:8 }}>{resource.title}</Text>
+          <Text style={{ color: colors.charcoal, fontWeight:'600', marginBottom:8 }}>{recording.title}</Text>
           <View style={{ backgroundColor: colors.surface, padding:12, borderRadius:12 }}>
             <Slider
               value={position}
@@ -205,12 +176,11 @@ export default function ResourcePlayerScreen() {
           </View>
         </View>
       ) : (
-        <Text style={{ color: colors.textMuted }}>No audio available for this resource.</Text>
+        <Text style={{ color: colors.textMuted }}>No audio available for this recording.</Text>
       )}
-    {/* Collapsible, scrollable comment section for resource */}
-      <View style={{ marginTop: 32, flex: 1 }}>
-        <ResourceCommentsSection resourceId={id} />
+      <View style={{ marginTop: 32 }}>
+        <RecordingCommentsSection recordingId={id} />
       </View>
-    </View>
+    </ScrollView>
   );
 }

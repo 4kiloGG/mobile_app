@@ -1,3 +1,9 @@
+/** The student scanned a code for registering in a course at attendance. */
+export function isRegistrationCodeError(error: any): boolean {
+  const raw = String(error?.meta?.rawMessage ?? error?.message ?? '');
+  return raw.includes('course_qr_is_for_registration') || raw.includes('use_course_run_registration_qr');
+}
+
 export function formatAttendanceError(error: any): { title: string; message: string } {
   const code = String(error?.code ?? '').toLowerCase();
   const raw = String(error?.meta?.rawMessage ?? error?.message ?? '').toLowerCase();
@@ -21,7 +27,10 @@ export function formatAttendanceError(error: any): { title: string; message: str
   if (hay.includes('no_course_week')) {
     return { title: 'No Week Published', message: 'No course week is published for this meeting yet.' };
   }
-  if (hay.includes('invalid_qr_payload') || hay.includes('use_course_run_registration_qr')) {
+  if (isRegistrationCodeError(error)) {
+    return { title: 'Course Registration Code', message: 'This code is for registering in a course, not for attendance.' };
+  }
+  if (hay.includes('invalid_qr_payload')) {
     return { title: 'Invalid QR Code', message: 'This QR code is not valid for attendance tracking.' };
   }
   if (hay.includes('student_profile_not_found')) {

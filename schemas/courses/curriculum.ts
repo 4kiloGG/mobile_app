@@ -80,8 +80,14 @@ export const sessionWithChapterSchema = z.object({
   blocks: z.array(sessionBlockSchema).optional().default([]),
 });
 
+export const weekQuizSummarySchema = z.object({
+  quiz: z.object({ id: z.string(), title: z.string(), published: z.boolean() }).nullable(),
+  question_count: z.number().int().default(0),
+});
+
 export const courseWeekWithSessionsSchema = z.object({
   week: courseWeekDetailSchema,
+  quiz_summary: weekQuizSummarySchema.nullable().optional(),
   sessions: z.array(sessionWithChapterSchema).optional().default([]),
 });
 

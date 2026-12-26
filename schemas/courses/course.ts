@@ -106,9 +106,24 @@ export const courseDetailResponseSchema = z.object({
   course: courseSchema,
 });
 
-export const resourceCommentSchema = z.object({
+export const courseRecordingSchema = z.object({
   id: z.string(),
-  resource_id: z.string(),
+  course_id: z.string(),
+  title: z.string(),
+  session_date: isoDateSchema.nullable().optional(),
+  audio_url: z.string(),
+  cover_image_url: z.string().nullable().optional(),
+  duration_sec: z.number().nullable().optional(),
+  created_at: isoDateTimeSchema,
+});
+
+export const courseRecordingsListSchema = z.object({
+  items: z.array(courseRecordingSchema),
+});
+
+export const recordingCommentSchema = z.object({
+  id: z.string(),
+  recording_id: z.string(),
   student_id: z.string(),
   body: z.string(),
   sentiment: z.string(),
@@ -117,8 +132,8 @@ export const resourceCommentSchema = z.object({
   reply_count: z.number().optional().default(0),
 });
 
-export const resourceCommentsListSchema = z.object({
-  comments: z.array(resourceCommentSchema),
+export const recordingCommentsListSchema = z.object({
+  comments: z.array(recordingCommentSchema),
   next_cursor: z.string().nullable().optional(),
   has_more: z.boolean().optional().default(false),
 });
@@ -181,8 +196,9 @@ export type CourseResourcesList = z.infer<typeof courseResourcesListSchema>;
 export type ResourceDetail = z.infer<typeof resourceDetailSchema>;
 export type CreateResourceResponse = z.infer<typeof createResourceResponseSchema>;
 export type CreateResourcePayload = z.infer<typeof createResourcePayloadSchema>;
-export type ResourceComment = z.infer<typeof resourceCommentSchema>;
-export type ResourceCommentsList = z.infer<typeof resourceCommentsListSchema>;
+export type CourseRecording = z.infer<typeof courseRecordingSchema>;
+export type RecordingComment = z.infer<typeof recordingCommentSchema>;
+export type RecordingCommentsList = z.infer<typeof recordingCommentsListSchema>;
 export type EnrollmentListItem = z.infer<typeof enrollmentListItemSchema>;
 export type EnrollmentList = z.infer<typeof enrollmentListSchema>;
 export type CourseOffering = z.infer<typeof courseOfferingSchema>;

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { apiGet, apiPost } from '../api/client';
+import { apiGet, apiPost, apiRequest } from '../api/client';
 import {
   courseCurriculumResponseSchema,
   attendanceWindowStatusSchema,
@@ -56,7 +56,11 @@ export async function updateOffering(
   token: string,
 ): Promise<SaveOfferingResponse> {
   const body = updateOfferingPayloadSchema.parse(payload);
-  const raw = await apiPost(`/courses/offerings/${encodeURIComponent(offeringId)}`, body, token);
+  const raw = await apiRequest(`/courses/offerings/${encodeURIComponent(offeringId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+    token,
+  });
   const detail = parseOrThrow(courseOfferingDetailSchema, (raw as any)?.offering ?? raw, 'updateOfferingDetail');
   return { offering: detail } as SaveOfferingResponse;
 }

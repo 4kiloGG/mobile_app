@@ -8,9 +8,7 @@ import {
   createResourcePayloadSchema,
   createResourceResponseSchema,
   myCoursesResponseSchema,
-  resourceCommentsListSchema,
   resourceDetailSchema,
-  resourceCommentSchema,
 } from '@/schemas/courses';
 import type {
   AdminCoursesList,
@@ -19,9 +17,7 @@ import type {
   CreateResourcePayload,
   CreateResourceResponse,
   MyCoursesResponse,
-  ResourceCommentsList,
   ResourceDetail,
-  ResourceComment,
 } from '@/schemas/courses';
 
 function parseOrThrow<T>(schema: z.ZodType<T>, payload: unknown, context: string): T {
@@ -67,28 +63,3 @@ export async function fetchResource(resourceId: string, token: string): Promise<
   const raw = await apiGet(`/courses/resources/${encodeURIComponent(resourceId)}`, token);
   return parseOrThrow(resourceDetailSchema, raw, 'resourceDetail');
 }
-
-export async function fetchResourceComments(
-  resourceId: string,
-  token: string,
-  params?: { cursor?: string; limit?: number; parent_id?: string },
-): Promise<ResourceCommentsList> {
-  const query: string[] = [];
-  if (params?.cursor) query.push(`cursor=${encodeURIComponent(params.cursor)}`);
-  if (typeof params?.limit === 'number') query.push(`limit=${params.limit}`);
-  if (params?.parent_id) query.push(`parent_id=${encodeURIComponent(params.parent_id)}`);
-  const suffix = query.length ? `?${query.join('&')}` : '';
-  const raw = await apiGet(`/courses/resources/${encodeURIComponent(resourceId)}/comments${suffix}`, token);
-  return parseOrThrow(resourceCommentsListSchema, raw, 'resourceComments');
-}
-
-export async function postResourceComment(
-  resourceId: string,
-  comment: Pick<ResourceComment, 'body' | 'sentiment' | 'parent_id'>,
-  token: string,
-): Promise<ResourceComment> {
-  const payload = resourceCommentSchema.pick({ body: true, sentiment: true, parent_id: true }).parse(comment);
-  const raw = await apiPost(`/courses/resources/${encodeURIComponent(resourceId)}/comments`, payload, token);
-  return parseOrThrow(resourceCommentSchema, raw?.comment ?? raw, 'resourceComment');
-}
-

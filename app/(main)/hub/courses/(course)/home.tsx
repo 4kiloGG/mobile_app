@@ -176,6 +176,7 @@ export default function CourseHomeTab() {
                 modules={weeklyModules}
                 onSessionPress={handleSessionPress}
                 onResourcePress={handleModuleResourcePress}
+                onQuizPress={weekId => router.push({ pathname: '/(main)/hub/courses/quiz', params: { weekId } })}
                 isolateActiveWeek
               />
             ) : (

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import Card from '@/components/primitives/Card';
@@ -9,10 +10,12 @@ import {
   listMyRegistrationRequests,
   respondToRegistrationRequest,
 } from '@/services/course-runs';
+import { reloadAfterRegistration } from '@/hooks/useCourseRegistration';
 import type { CourseRegistrationRequestItem } from '@/schemas/course-runs';
 
 export default function CourseInvitationsScreen() {
   const { token } = useAuth();
+  const client = useQueryClient();
   const { colors, spacing } = useThemeTokens();
   const [items, setItems] = useState<CourseRegistrationRequestItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,6 +43,7 @@ export default function CourseInvitationsScreen() {
     setBusyId(item.id);
     try {
       await respondToRegistrationRequest(token, item.id, decision);
+      if (decision === 'accept') reloadAfterRegistration(client);
       await load();
       Alert.alert(
         decision === 'accept' ? 'Registered' : 'Declined',
