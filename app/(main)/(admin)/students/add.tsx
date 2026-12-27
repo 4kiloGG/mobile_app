@@ -1,0 +1,142 @@
+import { useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import Button from '@/components/primitives/Button';
+import TextField from '@/components/primitives/TextField';
+import { Typography } from '@/components/primitives/Typography';
+import Select from '@/components/primitives/Select';
+import { useAuth } from '@/contexts/AuthContext';
+import { useThemeTokens } from '@/contexts/ThemeContext';
+import { createAdminStudent } from '@/services/admin';
+import { adminStudentInputSchema, AdminStudentFormInput } from '@/schemas/admin-student';
+import { departmentOptions, batchYearOptions } from '@/utils/profile-options';
+
+const emptyForm: AdminStudentFormInput = {
+  first_name: '', last_name: '', email: '', password: '', phone: '', department: '',
+  academic_year: '', batch_year: '', joined_on: '',
+};
+type FieldErrors = Partial<Record<keyof AdminStudentFormInput, string>>;
+
+export default function AddAdminStudentScreen() {
+  const { token } = useAuth();
+  const { colors } = useThemeTokens();
+  const router = useRouter();
+  const [form, setForm] = useState(emptyForm);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const update = (field: keyof AdminStudentFormInput, value: string) => {
+    setForm(current => ({ ...current, [field]: value }));
+    setErrors(current => ({ ...current, [field]: undefined }));
+    setFormError('');
+  };
+
+  const submit = async () => {
+    const parsed = adminStudentInputSchema.safeParse(form);
+    if (!parsed.success) {
+      const next: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const field = issue.path[0] as keyof AdminStudentFormInput;
+        if (field && !next[field]) next[field] = issue.message;
+      }
+      setErrors(next);
+      setFormError('Please fix the highlighted fields.');
+      return;
+    }
+    if (!token) { setFormError('Your session expired. Sign in again.'); return; }
+
+    const input = parsed.data;
+    const batchYear = input.batch_year ? Number(input.batch_year) : undefined;
+    const payload = {
+      first_name: input.first_name,
+      last_name: input.last_name,
+      email: input.email,
+      password: input.password,
+      phone: input.phone || undefined,
+      department: input.department || undefined,
+      academic_year: input.academic_year || undefined,
+      batch_year: batchYear,
+      joined_on: input.joined_on || undefined,
+    };
+    setSaving(true);
+    setErrors({});
+    setFormError('');
+    try {
+      await createAdminStudent(payload, token);
+      router.replace('/students');
+    } catch (error: any) {
+      const validationErrors = error?.meta?.validationErrors;
+      const next: FieldErrors = {};
+      if (Array.isArray(validationErrors)) {
+        for (const detail of validationErrors) {
+          const rawField = detail?.loc?.[detail.loc.length - 1];
+          if (typeof rawField === 'string' && rawField in emptyForm) {
+            const field = rawField as keyof AdminStudentFormInput;
+            if (!next[field]) next[field] = String(detail?.msg || 'Invalid value');
+          }
+        }
+      }
+      if (!Object.keys(next).length && /email|already registered|already exists/i.test(error?.message || '')) {
+        next.email = error.message;
+      }
+      setErrors(next);
+      setFormError(Object.keys(next).length ? 'Check the highlighted fields and try again.' : error?.message || 'Could not add student.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const fields: { key: keyof AdminStudentFormInput; label: string; keyboardType?: 'email-address' | 'phone-pad' | 'numeric'; secureTextEntry?: boolean; autoCapitalize?: 'none' | 'words' }[] = [
+    { key: 'first_name', label: 'First name', autoCapitalize: 'words' },
+    { key: 'last_name', label: 'Last name', autoCapitalize: 'words' },
+    { key: 'email', label: 'Email', keyboardType: 'email-address', autoCapitalize: 'none' },
+    { key: 'password', label: 'Initial password', secureTextEntry: true, autoCapitalize: 'none' },
+    { key: 'phone', label: 'Phone', keyboardType: 'phone-pad' },
+    { key: 'academic_year', label: 'Academic year (e.g. 2)', keyboardType: 'numeric' },
+    { key: 'joined_on', label: 'Joined on (YYYY-MM-DD, optional)', autoCapitalize: 'none' },
+  ];
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+      <Button title="Back to students" variant="ghost" onPress={() => router.back()} style={{ alignSelf: 'flex-start', marginBottom: 12 }} />
+      <Typography variant="headingMd">Add student</Typography>
+      <Typography variant="bodySmMuted" style={{ marginTop: 4, marginBottom: 18 }}>The account will be active immediately. Any valid email address is accepted.</Typography>
+      {fields.map(field => (
+        <View key={field.key} style={{ marginBottom: 12 }}>
+          <TextField
+            label={field.label}
+            variant="floating"
+            value={form[field.key]}
+            onChangeText={value => update(field.key, value)}
+            error={errors[field.key]}
+            keyboardType={field.keyboardType}
+            secureTextEntry={field.secureTextEntry}
+            autoCapitalize={field.autoCapitalize}
+          />
+        </View>
+      ))}
+      <View style={{ marginBottom: 12 }}>
+        <Typography variant="bodySm" style={{ color: colors.textMuted, marginBottom: 6 }}>Batch (E.C. year joined)</Typography>
+        <Select
+          value={form.batch_year || null}
+          options={batchYearOptions}
+          onChange={value => update('batch_year', value)}
+          error={errors.batch_year}
+          placeholder="Select batch year"
+        />
+      </View>
+      <View style={{ marginBottom: 12 }}>
+        <Typography variant="bodySm" style={{ color: colors.textMuted, marginBottom: 6 }}>Department</Typography>
+        <Select
+          value={form.department || null}
+          options={departmentOptions}
+          onChange={value => update('department', value)}
+          error={errors.department}
+          placeholder="Select department"
+        />
+      </View>
+      {formError ? <Text accessibilityRole="alert" style={{ color: colors.statusError, marginBottom: 12 }}>{formError}</Text> : null}
+      <Button title="Create student" onPress={submit} loading={saving} disabled={saving} />
+    </ScrollView>
+  );
+}

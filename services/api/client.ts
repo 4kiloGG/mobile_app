@@ -123,7 +123,8 @@ function normalizeError(input: any, status?: number): ApiErrorShape {
 
     const friendly = friendlyMap[code] || (lower ? friendlyMap[lower] : undefined);
     const message = friendly || trimmed || 'Unknown error';
-    return { code, message, status };
+    const validationErrors = Array.isArray((input as any).detail) ? (input as any).detail : undefined;
+    return { code, message, status, meta: validationErrors ? { validationErrors } : undefined };
   }
   return { code: 'API_ERROR', message: String(input || 'Unknown error'), status };
 }

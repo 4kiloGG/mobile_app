@@ -24,6 +24,7 @@ export const familyChangeRequestItemSchema = z.object({
   decided_by: z.string().nullable().optional(),
   decided_at: z.string().nullable().optional(),
   created_at: z.string().nullable().optional(),
+  warnings: z.array(z.string()).default([]),
 });
 
 export const familyChangeRequestListResponseSchema = z.object({

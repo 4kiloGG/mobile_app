@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import Card from '@/components/primitives/Card';
@@ -14,6 +16,7 @@ import type {
   FamilyChangeRequestItem,
   FamilyChangeRequestStatus,
 } from '@/schemas/family-change-requests';
+import { adminKeys } from '@/services/cache/keys-admin';
 
 const FILTERS: Array<{ label: string; value?: FamilyChangeRequestStatus }> = [
   { label: 'Pending', value: 'pending' },
@@ -25,6 +28,8 @@ const FILTERS: Array<{ label: string; value?: FamilyChangeRequestStatus }> = [
 export default function AdminFamilyChangeRequestsScreen() {
   const { token } = useAuth();
   const { colors, spacing } = useThemeTokens();
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const [filter, setFilter] = useState<FamilyChangeRequestStatus | undefined>('pending');
   const [items, setItems] = useState<FamilyChangeRequestItem[]>([]);
   const [families, setFamilies] = useState<Array<{ id: string; code: string; name?: string | null; active?: boolean }>>([]);
@@ -55,11 +60,26 @@ export default function AdminFamilyChangeRequestsScreen() {
     void load();
   }, [load]);
 
-  const handleDecide = async (item: FamilyChangeRequestItem, decision: 'approve' | 'reject') => {
+  const handleDecide = async (item: FamilyChangeRequestItem, decision: 'approve' | 'reject', confirmed = false) => {
     if (!token) return;
     const assigned_family_id = selectedFamily[item.id];
     if (decision === 'approve' && !assigned_family_id) {
       Alert.alert('Select a family', 'Choose the new family to assign before approving.');
+      return;
+    }
+    if (decision === 'approve' && !confirmed) {
+      const target = families.find(f => f.id === assigned_family_id);
+      const warningText = item.warnings.length
+        ? `Warnings:\n${item.warnings.map(w => `• ${w}`).join('\n')}`
+        : 'No family leadership warnings were returned.';
+      Alert.alert(
+        'Confirm family change',
+        `This moves ${item.student_name || 'the student'} from ${item.current_family_code || 'their current family'} to ${target?.code || 'the selected family'}.\n\n${warningText}\n\nContinue?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Approve & Assign', onPress: () => void handleDecide(item, decision, true) },
+        ]
+      );
       return;
     }
     setBusyId(item.id);
@@ -70,6 +90,7 @@ export default function AdminFamilyChangeRequestsScreen() {
         note: notes[item.id]?.trim() || undefined,
       });
       await load();
+      await queryClient.invalidateQueries({ queryKey: adminKeys.stats() });
       Alert.alert('Done', decision === 'approve' ? 'Family change approved.' : 'Request rejected.');
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Failed to decide request');
@@ -84,6 +105,8 @@ export default function AdminFamilyChangeRequestsScreen() {
       contentContainerStyle={{ padding: 20, gap: spacing[4], paddingBottom: 72 }}
     >
       <Typography variant="headingLg">Family Change Requests</Typography>
+      <Button title="View Family Leave Requests" variant="outline" onPress={() => router.push('/(main)/(admin)/leave-requests' as any)} />
+      <Button title="Allocate Unassigned Students" variant="outline" onPress={() => router.push('/(main)/(admin)/allocation-preview' as any)} />
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {FILTERS.map(f => {
@@ -133,6 +156,12 @@ export default function AdminFamilyChangeRequestsScreen() {
                 {[item.member_id, `Current: ${item.current_family_code || 'Unassigned'}`].filter(Boolean).join(' · ')}
               </Typography>
               <Typography variant="bodySm">{item.reason}</Typography>
+              {item.warnings.length ? (
+                <View accessibilityRole="alert" style={{ borderRadius: 8, padding: 10, backgroundColor: colors.surfaceAlt }}>
+                  <Typography variant="bodySm" style={{ color: colors.statusError, fontWeight: '600' }}>Approval warnings</Typography>
+                  {item.warnings.map((warning, index) => <Typography key={`${item.id}-warning-${index}`} variant="bodySmMuted">• {warning}</Typography>)}
+                </View>
+              ) : null}
               {item.assigned_family_code ? (
                 <Typography variant="bodySmMuted">Assigned: {item.assigned_family_code}</Typography>
               ) : null}

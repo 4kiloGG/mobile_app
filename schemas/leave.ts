@@ -13,6 +13,7 @@ export const leaveRequestSchema = z.object({
   admin_approved: z.boolean().default(false),
   resolved_at: z.string().datetime().optional().nullable(),
   cancelled_at: z.string().datetime().optional().nullable(),
+  warnings: z.array(z.string()).default([]),
 });
 export type LeaveRequest = z.infer<typeof leaveRequestSchema>;
 

@@ -68,6 +68,17 @@ export async function listStudents(
   try { return studentsListResponseSchema.parse(raw); } catch { return raw; }
 }
 
+export async function listAllUnassignedStudents(token: string, search?: string) {
+  const items: StudentsListResponse['items'] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await listStudents(token, { unassigned_only: true, search, limit: 100, cursor });
+    items.push(...page.items);
+    cursor = page.next_cursor || undefined;
+  } while (cursor);
+  return items;
+}
+
 // Placeholder leader candidates endpoints (D2)
 export interface LeaderCandidatesPayload { mother_ids: string[]; father_ids: string[]; apostle_ids: string[]; }
 export async function saveLeaderCandidates(token: string, payload: LeaderCandidatesPayload) {

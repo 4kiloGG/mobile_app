@@ -2,6 +2,7 @@ import { apiGet, apiPost, apiRequest } from './api/client';
 import {
   CourseRegistration,
   CourseRegistrationRequestItem,
+  CourseRegistrationRequestListResponse,
   CourseRun,
   CourseRunDispatchResponse,
   DispatchChannel,
@@ -85,12 +86,12 @@ export async function listRunRegistrationRequests(
   token: string,
   runId: string,
   status?: RegistrationRequestStatus
-): Promise<CourseRegistrationRequestItem[]> {
+): Promise<CourseRegistrationRequestListResponse> {
   const qs = status ? `?status=${encodeURIComponent(status)}` : '';
   const raw = await apiGet(`/course-runs/${encodeURIComponent(runId)}/registration-requests${qs}`, token);
   const parsed = courseRegistrationRequestListResponseSchema.safeParse(raw);
   if (!parsed.success) throw new Error('Malformed registration requests response');
-  return parsed.data.items;
+  return parsed.data;
 }
 
 export async function listMyRegistrationRequests(

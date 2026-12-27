@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { ScrollView, View, Pressable, TextInput, ActivityIndicator } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { Typography } from '@/components/primitives/Typography';
 import Button from '@/components/primitives/Button';
 import { useThemeTokens } from '@/contexts/ThemeContext';
-import { previewAllocation, commitAllocation, listStudents, getLeaderCandidates } from '@/services/families';
+import { previewAllocation, commitAllocation, listAllUnassignedStudents, getLeaderCandidates } from '@/services/families';
 import { spacing } from '@/theme/spacing';
 import { useToast } from '@/components/primitives/Toast';
 import Card from '@/components/primitives/Card';
@@ -20,9 +20,8 @@ export default function AllocationPreviewScreen(){
   const [preview, setPreview] = useState<any>(null);
   const [committing, setCommitting] = useState(false);
   const [students, setStudents] = useState<StudentSummary[]>([]);
-  const [assignedIds, setAssignedIds] = useState<Set<string>>(new Set());
   const [namesLoading, setNamesLoading] = useState(false);
-  const [freshmenSelected, setFreshmenSelected] = useState<Set<string>>(new Set());
+  const [studentsSelected, setStudentsSelected] = useState<Set<string>>(new Set());
   const [leaderMothers, setLeaderMothers] = useState<string[]>([]);
   const [leaderFathers, setLeaderFathers] = useState<string[]>([]);
   const [apostles, setApostles] = useState<string[]>([]);
@@ -31,43 +30,20 @@ export default function AllocationPreviewScreen(){
   const [allowNewFamilies, setAllowNewFamilies] = useState(true);
   const [replaceApostles, setReplaceApostles] = useState(true);
 
-  // Only show unassigned Year-1 students (by computed year_of_study or legacy academic_year)
-  const freshmen = useMemo(
-    () =>
-      students.filter(
-        s =>
-          (s.year_of_study === 1 ||
-            (s.year_of_study == null && (s.academic_year === '1' || s.academic_year === 'freshman'))) &&
-          !assignedIds.has(s.id)
-      ),
-    [students, assignedIds]
-  );
-
   const load = useCallback(async () => {
     if(!token) return;
     setLoading(true);
     setNamesLoading(true);
     try {
-      // Fetch all students and leader candidates
+      // Fetch every unassigned student page and the leader candidate lists.
       const [stu, lc] = await Promise.all([
-        listStudents(token, { limit: 500, search: search || undefined }),
+        listAllUnassignedStudents(token, search || undefined),
         getLeaderCandidates(token)
       ]);
-      setStudents(stu.items || []);
+      setStudents(stu);
       setLeaderMothers(lc.mothers || []);
       setLeaderFathers(lc.fathers || []);
       setApostles(lc.apostles || []);
-      // Fetch assigned family members to filter out assigned freshmen
-      // We'll use the /families endpoint to get all families and their members
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_BASE_URL || ''}/families`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const fams = await res.json();
-      const ids = new Set<string>();
-      (fams.items || []).forEach((fam: any) => {
-        (fam.members || []).forEach((m: any) => ids.add(m.user_id || m.student_id));
-      });
-      setAssignedIds(ids);
       setNamesLoading(false);
     } catch (err: any) {
       let msg = 'Load failed';
@@ -81,8 +57,8 @@ export default function AllocationPreviewScreen(){
   }, [token, search, show]);
   useEffect(() => { load(); }, [load]);
 
-  const toggleFreshman = useCallback((id: string) => {
-    setFreshmenSelected(prev => {
+  const toggleStudent = useCallback((id: string) => {
+    setStudentsSelected(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
       return next;
@@ -91,11 +67,11 @@ export default function AllocationPreviewScreen(){
 
   const doPreview = async () => {
     if(!token) return;
-    if (freshmenSelected.size === 0) { show('Select freshmen first','error'); return; }
+    if (studentsSelected.size === 0) { show('Select unassigned students first','error'); return; }
     setLoading(true); setPreview(null);
     try {
       const res = await previewAllocation(token, {
-        freshmen_ids: Array.from(freshmenSelected),
+        freshmen_ids: Array.from(studentsSelected),
         mother_ids: leaderMothers,
         father_ids: leaderFathers,
         apostle_ids: apostles,
@@ -118,7 +94,7 @@ export default function AllocationPreviewScreen(){
     setCommitting(true);
     try {
       await commitAllocation(token, {
-        freshmen_ids: Array.from(freshmenSelected),
+        freshmen_ids: Array.from(studentsSelected),
         mother_ids: leaderMothers,
         father_ids: leaderFathers,
         apostle_ids: apostles,
@@ -127,7 +103,8 @@ export default function AllocationPreviewScreen(){
         accepted_preview_hash: preview.hash,
       });
       show('Allocation committed','success');
-      setPreview(null); setFreshmenSelected(new Set());
+      setPreview(null); setStudentsSelected(new Set());
+      await load();
     } catch (err: any) {
       let msg = 'Commit failed';
       if (err && typeof err === 'object') {
@@ -144,13 +121,13 @@ export default function AllocationPreviewScreen(){
       <Card style={{ marginBottom: spacing[4], backgroundColor: colors.surfaceDepth }}>
         <Typography variant="bodySmMuted">
           <Typography variant="bodySm" style={{ fontWeight: 'bold' }}>What is Allocation?</Typography>{'\n'}
-          Assign only new students (e.g., freshmen) and optionally new leaders to existing or new families. Existing family members are not changed. Use this to add newcomers to the current family structure without a full reset.
+          Assign students who are not currently in a family, and optionally add new leaders to existing or new families. Existing family members are not changed. Use this to add unassigned students to the current family structure without a full reset.
         </Typography>
       </Card>
       <View style={{ marginBottom: spacing[5] }}>
-        <Typography variant="headingSm" style={{ marginBottom: spacing[2] }}>1. Select Freshmen (unassigned)</Typography>
+        <Typography variant="headingSm" style={{ marginBottom: spacing[2] }}>1. Select Unassigned Students</Typography>
         <TextInput
-          placeholder="Search freshmen"
+          placeholder="Search unassigned students"
             value={search}
           onChangeText={setSearch}
           style={{ borderWidth:1, borderColor: colors.borderSubtle, borderRadius: 10, paddingHorizontal: spacing[3], paddingVertical: spacing[2], marginBottom: spacing[3], color: colors.charcoal, backgroundColor: colors.surfaceDepth }}
@@ -163,10 +140,10 @@ export default function AllocationPreviewScreen(){
             </View>
           ) : (
             <ScrollView style={{ maxHeight: 240 }}>
-              {freshmen.map(f => {
-                const sel = freshmenSelected.has(f.id);
+              {students.map(f => {
+                const sel = studentsSelected.has(f.id);
                 return (
-                  <Pressable key={f.id} onPress={() => toggleFreshman(f.id)} style={{ paddingVertical: 8, paddingHorizontal: 8, flexDirection:'row', alignItems:'center', backgroundColor: sel ? colors.primary + '22' : 'transparent', borderRadius: 8 }}>
+                  <Pressable key={f.id} onPress={() => toggleStudent(f.id)} style={{ paddingVertical: 8, paddingHorizontal: 8, flexDirection:'row', alignItems:'center', backgroundColor: sel ? colors.primary + '22' : 'transparent', borderRadius: 8 }}>
                     <View style={{ flex:1 }}>
                       <Typography variant="bodySm" numberOfLines={1}>{f.full_name || f.id}</Typography>
                       <Typography variant="bodyXs" style={{ opacity:0.6 }}>{[f.department, formatBatchAndYear(f.batch_year, f.year_of_study, f.academic_year)].filter(Boolean).join(' • ')}</Typography>
@@ -175,10 +152,10 @@ export default function AllocationPreviewScreen(){
                   </Pressable>
                 );
               })}
-              {freshmen.length === 0 && <Typography variant="bodySmMuted" style={{ padding: 8 }}>No unassigned freshmen found.</Typography>}
+              {students.length === 0 && <Typography variant="bodySmMuted" style={{ padding: 8 }}>No unassigned students found.</Typography>}
             </ScrollView>
           )}
-          <Typography variant="bodyXs" style={{ marginTop: 6, opacity:0.7 }}>{freshmenSelected.size} selected</Typography>
+          <Typography variant="bodyXs" style={{ marginTop: 6, opacity:0.7 }}>{studentsSelected.size} selected</Typography>
         </Card>
       </View>
       <View style={{ marginBottom: spacing[5] }}>
@@ -205,7 +182,7 @@ export default function AllocationPreviewScreen(){
           )}
         </Card>
       </View>
-      <Button title={loading ? 'Loading...' : '3. Generate Preview'} disabled={loading || freshmenSelected.size===0} onPress={doPreview} />
+      <Button title={loading ? 'Loading...' : '3. Generate Preview'} disabled={loading || studentsSelected.size===0} onPress={doPreview} />
       {preview && (
         <View style={{ marginTop: spacing[5] }}>
           <Typography variant="headingSm" style={{ marginBottom: spacing[2] }}>Preview Result</Typography>
