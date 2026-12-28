@@ -178,9 +178,11 @@ export default function RecordingScreen() {
       ) : (
         <Text style={{ color: colors.textMuted }}>No audio available for this recording.</Text>
       )}
-      <View style={{ marginTop: 32 }}>
-        <RecordingCommentsSection recordingId={id} />
-      </View>
+      {recording ? (
+        <View style={{ marginTop: 32 }}>
+          <RecordingCommentsSection recordingId={recording.id} />
+        </View>
+      ) : null}
     </ScrollView>
   );
 }

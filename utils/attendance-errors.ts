@@ -1,7 +1,9 @@
 /** The student scanned a code for registering in a course at attendance. */
 export function isRegistrationCodeError(error: any): boolean {
+  const code = String(error?.code ?? '');
   const raw = String(error?.meta?.rawMessage ?? error?.message ?? '');
-  return raw.includes('course_qr_is_for_registration') || raw.includes('use_course_run_registration_qr');
+  const hay = `${code} ${raw}`;
+  return hay.includes('course_qr_is_for_registration') || hay.includes('use_course_run_registration_qr');
 }
 
 export function formatAttendanceError(error: any): { title: string; message: string } {

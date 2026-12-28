@@ -127,6 +127,19 @@ describe('scanning a registration code at attendance', () => {
     buttons[1].onPress();
     expect(mockPush).toHaveBeenCalledWith('/(main)/hub/register-course');
   });
+
+  it('sends HTTP 410 use_course_run_registration_qr to course registration', async () => {
+    jest.mocked(markAttendanceQR).mockRejectedValue({
+      code: 'use_course_run_registration_qr',
+      message: 'Please use the course run registration QR code.',
+      status: 410,
+    });
+    await scan('course:c1');
+    const [title, , buttons] = alert.mock.calls[0];
+    expect(title).toBe('Course Registration Code');
+    buttons[1].onPress();
+    expect(mockPush).toHaveBeenCalledWith('/(main)/hub/register-course');
+  });
 });
 
 describe('quiz', () => {
