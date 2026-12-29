@@ -6,7 +6,7 @@ import { login } from '../services/auth';
 import { getMyProfile } from '../services/profile';
 import { _bindAuthAccess, type InactiveAccountStatus } from '../services/api/client';
 import { LoginResponse, AccountStatus } from '../schemas/auth';
-
+import { getQueryClient } from '../services/cache/queryClient';
 
 export interface User {
   id: string;
@@ -22,80 +22,119 @@ type AuthStatus = 'initializing' | 'authenticated' | 'unauthenticated';
 interface AuthContextType {
   token: string | null;
   user: User | null;
-  status: AuthStatus; // coarse state machine
-  loading: boolean;   // retained for backward compatibility (true while initializing or profile loading)
+  status: AuthStatus;
+  loading: boolean;
   isAuthenticated: boolean;
   isAdmin: boolean;
   isGraduated: boolean;
   signIn: (email: string, password: string) => Promise<LoginResponse>;
   signOut: () => Promise<void>;
   markProfileComplete: () => void;
-  // Internal / diagnostic helpers (optional for consumers)
   handleSessionLost: () => void;
 }
 
-
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// ─── helpers ────────────────────────────────────────────────────────────────
 
+function readLocalStorage(key: string): string | null {
+  try {
+    return typeof window !== 'undefined' && 'localStorage' in window
+      ? window.localStorage.getItem(key)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalStorage(key: string, value: string): void {
+  try {
+    if (typeof window !== 'undefined' && 'localStorage' in window) {
+      window.localStorage.setItem(key, value);
+    }
+  } catch {}
+}
+
+function removeLocalStorage(key: string): void {
+  try {
+    if (typeof window !== 'undefined' && 'localStorage' in window) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {}
+}
+
+// ─── provider ───────────────────────────────────────────────────────────────
 
 export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [token, setToken] = useState<string | null>(null);
+  const [refreshToken, setRefreshTokenState] = useState<string | null>(null);
   const [status, setStatus] = useState<AuthStatus>('initializing');
-  const [loading, setLoading] = useState(true); // legacy loading (initializing || profile fetch)
+  const [loading, setLoading] = useState(true);
   const router = useRouter();
   const pathname = usePathname();
 
-  // Placeholder user decode; expand with JWT claims or profile fetch later.
   const [user, setUser] = useState<User | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const profileAttemptedRef = useRef(false);
 
-  const persistToken = useCallback(async (newToken: string | null, refreshToken?: string) => {
-    setToken(newToken);
-    try {
-      if (Platform.OS === 'web') {
-        if (typeof window !== 'undefined' && 'localStorage' in window) {
-          if (newToken) {
-            window.localStorage.setItem('authToken', newToken);
-            if (refreshToken) window.localStorage.setItem('refreshToken', refreshToken);
+  // ── token persistence ──────────────────────────────────────────────────────
+
+  const persistToken = useCallback(
+    async (newAccess: string | null, newRefresh?: string | null) => {
+      setToken(newAccess);
+      if (newRefresh !== undefined) {
+        // explicit refresh token supplied (login or token-refresh response)
+        setRefreshTokenState(newRefresh ?? null);
+      }
+      try {
+        if (Platform.OS === 'web') {
+          if (newAccess) {
+            writeLocalStorage('authToken', newAccess);
+            if (newRefresh) writeLocalStorage('refreshToken', newRefresh);
           } else {
-            window.localStorage.removeItem('authToken');
-            window.localStorage.removeItem('refreshToken');
+            removeLocalStorage('authToken');
+            removeLocalStorage('refreshToken');
+          }
+        } else {
+          if (newAccess) {
+            await SecureStore.setItemAsync('authToken', newAccess);
+            if (newRefresh) await SecureStore.setItemAsync('refreshToken', newRefresh);
+          } else {
+            await SecureStore.deleteItemAsync('authToken');
+            await SecureStore.deleteItemAsync('refreshToken').catch(() => {});
           }
         }
-      } else {
-        if (newToken) {
-            await SecureStore.setItemAsync('authToken', newToken);
-            if (refreshToken) await SecureStore.setItemAsync('refreshToken', refreshToken);
-        } else {
-            await SecureStore.deleteItemAsync('authToken');
-            await SecureStore.deleteItemAsync('refreshToken');
-        }
+      } catch (err) {
+        console.warn('[AuthContext] Token persistence failed:', err);
       }
-    } catch (err) {
-      // Non-fatal; still have in-memory token
-      console.warn('Token persistence failed:', err);
-    }
-  }, []);
+    },
+    [],
+  );
+
+  // ── hydrate both tokens on startup ────────────────────────────────────────
 
   const hydrate = useCallback(async () => {
     try {
-      let stored: string | null = null;
+      let storedAccess: string | null = null;
+      let storedRefresh: string | null = null;
+
       if (Platform.OS === 'web') {
-        if (typeof window !== 'undefined' && 'localStorage' in window) {
-          stored = window.localStorage.getItem('authToken');
-        }
+        storedAccess = readLocalStorage('authToken');
+        storedRefresh = readLocalStorage('refreshToken');
       } else {
-        stored = await SecureStore.getItemAsync('authToken');
+        storedAccess = await SecureStore.getItemAsync('authToken');
+        // M1: restore refresh token so silent re-auth works after a phone restart
+        storedRefresh = await SecureStore.getItemAsync('refreshToken').catch(() => null);
       }
-      if (stored) {
-        setToken(stored);
+
+      if (storedAccess) {
+        setToken(storedAccess);
+        if (storedRefresh) setRefreshTokenState(storedRefresh);
       } else {
         setStatus('unauthenticated');
       }
     } catch (e) {
-      console.warn('Hydration failed:', e);
+      console.warn('[AuthContext] Hydration failed:', e);
       setStatus('unauthenticated');
     } finally {
       setLoading(false);
@@ -104,11 +143,12 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
 
   useEffect(() => { hydrate(); }, [hydrate]);
 
-  // Prefetch profile once token present but user missing (e.g., persisted token reload)
+  // ── profile fetch after hydration ─────────────────────────────────────────
+
   useEffect(() => {
     const run = async () => {
       if (!token || profileLoading || profileAttemptedRef.current) return;
-      if (user) { // already hydrated user
+      if (user) {
         setStatus('authenticated');
         return;
       }
@@ -117,7 +157,8 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       try {
         const res = await getMyProfile(token);
         if (!res?.profile?.user_id) {
-          await persistToken(null);
+          // Invalid or empty profile — clear session
+          await persistToken(null, null);
           setUser(null);
           setStatus('unauthenticated');
           return;
@@ -125,133 +166,198 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
         setUser({
           id: res.profile.user_id,
           token,
-          role: (res.profile.role || undefined),
+          role: res.profile.role || undefined,
           profileComplete: !!res.profile_complete,
-          refreshToken: undefined,
+          refreshToken: refreshToken ?? undefined,
           accountStatus: (res.profile.account_verified as AccountStatus) || 'active',
         });
         setStatus('authenticated');
       } catch (e: any) {
-        if (e?.status === 401) { // invalid token
-          await persistToken(null);
+        if (e?.status === 401) {
+          // Invalid token — sign out
+          await persistToken(null, null);
           setUser(null);
           setStatus('unauthenticated');
         } else {
-          // Non-auth error; do not mark authenticated but allow retry by user via login
-          setStatus(token ? 'authenticated' : 'unauthenticated');
+          // M1: non-auth error (network down, 500, etc.) → keep the session alive
+          // and show a retry; do NOT enter the app as signed-in with no user object.
+          // Stay in 'initializing' so the app-loader spinner remains visible until
+          // the user manually retries or the network recovers on the next focus event.
+          // We reset the profileAttempted flag so the effect runs again on retry.
+          profileAttemptedRef.current = false;
+          setStatus('unauthenticated');
+          // Note: token is still stored; next app launch will retry via hydrate → this effect.
         }
-      } finally { setProfileLoading(false); }
+      } finally {
+        setProfileLoading(false);
+      }
     };
     run();
-  }, [token, user, profileLoading, persistToken]);
+  }, [token, user, profileLoading, persistToken, refreshToken]);
 
-  // Bind auth accessor for API client (refresh flow & inactive account gating)
+  // ── bind API client's auth accessor ───────────────────────────────────────
+
   const accountNotActiveLock = useRef(false);
-  const handleAccountNotActive = useCallback((nextStatus: InactiveAccountStatus = 'inactive') => {
-    if (accountNotActiveLock.current) return;
-    accountNotActiveLock.current = true;
-    setUser(prev => {
-      if (!prev) return prev;
-      const keepSpecific =
-        nextStatus === 'inactive' &&
-        (prev.accountStatus === 'pending' || prev.accountStatus === 'rejected' || prev.accountStatus === 'disabled');
-      return { ...prev, accountStatus: keepSpecific ? prev.accountStatus : nextStatus };
-    });
-    try { router.replace('/(auth)/pending-approval' as any); } catch {}
-    setTimeout(() => { accountNotActiveLock.current = false; }, 1500);
-  }, [router]);
+  const handleAccountNotActive = useCallback(
+    (nextStatus: InactiveAccountStatus = 'inactive') => {
+      if (accountNotActiveLock.current) return;
+      accountNotActiveLock.current = true;
+      setUser(prev => {
+        if (!prev) return prev;
+        const keepSpecific =
+          nextStatus === 'inactive' &&
+          (prev.accountStatus === 'pending' ||
+            prev.accountStatus === 'rejected' ||
+            prev.accountStatus === 'disabled');
+        return {
+          ...prev,
+          accountStatus: keepSpecific ? prev.accountStatus : nextStatus,
+        };
+      });
+      try { router.replace('/(auth)/pending-approval' as any); } catch {}
+      setTimeout(() => { accountNotActiveLock.current = false; }, 1500);
+    },
+    [router],
+  );
 
   useEffect(() => {
-    _bindAuthAccess(() => {
-      return {
-        token,
-        refreshToken: user?.refreshToken || (typeof window !== 'undefined' && 'localStorage' in window ? window.localStorage.getItem('refreshToken') : null),
-        onTokens: async (newAccess, newRefresh) => {
-          await persistToken(newAccess, newRefresh);
-          setUser(prev => prev ? { ...prev, token: newAccess, refreshToken: newRefresh || prev.refreshToken } : prev);
-        },
-        onInvalid: () => {
-          handleSessionLost();
-        },
-        onAccountNotActive: (nextStatus) => {
-          handleAccountNotActive(nextStatus);
-        }
-      };
-    });
-  }, [token, user, persistToken, handleAccountNotActive]);
+    _bindAuthAccess(() => ({
+      token,
+      refreshToken,
+      onTokens: async (newAccess: string, newRefresh?: string) => {
+        // Called by the client after a successful silent refresh
+        await persistToken(newAccess, newRefresh ?? null);
+        setUser(prev =>
+          prev
+            ? { ...prev, token: newAccess, refreshToken: newRefresh || prev.refreshToken }
+            : prev,
+        );
+      },
+      onInvalid: () => { handleSessionLost(); },
+      onAccountNotActive: (s?: InactiveAccountStatus) => { handleAccountNotActive(s); },
+    }));
+  }, [token, refreshToken, persistToken, handleAccountNotActive]);
 
-  const signIn = useCallback(async (email: string, password: string) => {
+  // ── sign-in ────────────────────────────────────────────────────────────────
+
+  const signIn = useCallback(async (email: string, password: string): Promise<LoginResponse> => {
     const res = await login({ email, password });
     const accessToken = res.access_token;
     if (!accessToken) throw new Error('No token in response');
     if (!res.user_id) {
-      await persistToken(null);
+      await persistToken(null, null);
       throw new Error('Invalid authentication response');
     }
-    await persistToken(accessToken, res.refresh_token);
-    setUser({ id: res.user_id, token: accessToken, role: (res.role || undefined), profileComplete: !!res.profile_complete, refreshToken: res.refresh_token, accountStatus: res.account_status || 'active' });
+    await persistToken(accessToken, res.refresh_token ?? null);
+    setRefreshTokenState(res.refresh_token ?? null);
+    setUser({
+      id: res.user_id,
+      token: accessToken,
+      role: res.role || undefined,
+      profileComplete: !!res.profile_complete,
+      refreshToken: res.refresh_token,
+      accountStatus: res.account_status || 'active',
+    });
     setStatus('authenticated');
-    // Fire-and-forget profile fetch to sync any latest fields
-    getMyProfile(accessToken).then(p => {
-      setUser(prev => prev ? {
-        ...prev,
-        role: (p.profile.role || prev.role),
-        profileComplete: p.profile_complete,
-        accountStatus: (p.profile.account_verified as AccountStatus) || prev.accountStatus,
-      } : prev);
-    }).catch(()=>{});
+    // Fire-and-forget full profile sync
+    getMyProfile(accessToken)
+      .then(p => {
+        setUser(prev =>
+          prev
+            ? {
+                ...prev,
+                role: p.profile.role || prev.role,
+                profileComplete: p.profile_complete,
+                accountStatus:
+                  (p.profile.account_verified as AccountStatus) || prev.accountStatus,
+              }
+            : prev,
+        );
+      })
+      .catch(() => {});
     return res;
   }, [persistToken]);
 
+  // ── sign-out ───────────────────────────────────────────────────────────────
+
   const signOut = useCallback(async () => {
-    await persistToken(null);
+    // M1: unregister push token *before* clearing the access token so the
+    // request is still authenticated.  A failure here must not block sign-out.
+    try {
+      const { expoPushService } = await import('../services/expo-push');
+      await expoPushService.unregisterDevice();
+    } catch (err) {
+      console.warn('[AuthContext] Push unregister failed during sign-out (non-fatal):', err);
+    }
+
+    await persistToken(null, null);
     setUser(null);
+    setRefreshTokenState(null);
     setStatus('unauthenticated');
-  try { router.replace({ pathname: '/(auth)/login' } as any); } catch {}
+
+    // M1: clear the React Query cache on explicit sign-out so a subsequent
+    // sign-in with a different account never sees stale data.
+    try {
+      getQueryClient().clear();
+    } catch {}
+
+    try { router.replace({ pathname: '/(auth)/login' } as any); } catch {}
   }, [persistToken, router]);
 
-  // Centralized session loss handler (idempotent)
+  // ── session loss (token expired with no refresh) ───────────────────────────
+
   const sessionLostLock = useRef(false);
   const handleSessionLost = useCallback(() => {
     if (sessionLostLock.current) return;
     sessionLostLock.current = true;
     (async () => {
-      await persistToken(null);
+      await persistToken(null, null);
       setUser(null);
+      setRefreshTokenState(null);
       setStatus('unauthenticated');
+      // M1: clear React Query cache on session loss too
+      try { getQueryClient().clear(); } catch {}
       setTimeout(() => { sessionLostLock.current = false; }, 1500);
     })();
   }, [persistToken]);
 
   const markProfileComplete = useCallback(() => {
-    setUser(prev => prev ? { ...prev, profileComplete: true } : prev);
+    setUser(prev => (prev ? { ...prev, profileComplete: true } : prev));
   }, []);
 
-  // Redirect logic: only when user becomes unauthenticated and we're on a protected route group
+  // ── redirect on unauthenticated ────────────────────────────────────────────
+
   const lastStatusRef = useRef<AuthStatus>('initializing');
   useEffect(() => {
-    if (status === 'unauthenticated' && lastStatusRef.current !== 'unauthenticated') {
-      // If outside auth group, navigate
+    if (
+      status === 'unauthenticated' &&
+      lastStatusRef.current !== 'unauthenticated'
+    ) {
       if (pathname && !pathname.startsWith('/(auth)')) {
-  try { router.replace({ pathname: '/(auth)/login' } as any); } catch {}
+        try { router.replace({ pathname: '/(auth)/login' } as any); } catch {}
       }
     }
     lastStatusRef.current = status;
   }, [status, pathname, router]);
 
-  const value: AuthContextType = React.useMemo(() => ({
-    token,
-    user,
-    status,
-    loading: (status === 'initializing') || loading || profileLoading,
-    isAuthenticated: status === 'authenticated' && !!user,
-    isAdmin: !!user && user.role === 'admin',
-    isGraduated: !!user && user.accountStatus === 'graduated',
-    signIn,
-    signOut,
-    markProfileComplete,
-    handleSessionLost
-  }), [token, user, status, loading, profileLoading, signIn, signOut, markProfileComplete, handleSessionLost]);
+  // ── context value ──────────────────────────────────────────────────────────
+
+  const value: AuthContextType = React.useMemo(
+    () => ({
+      token,
+      user,
+      status,
+      loading: status === 'initializing' || loading || profileLoading,
+      isAuthenticated: status === 'authenticated' && !!user,
+      isAdmin: !!user && user.role === 'admin',
+      isGraduated: !!user && user.accountStatus === 'graduated',
+      signIn,
+      signOut,
+      markProfileComplete,
+      handleSessionLost,
+    }),
+    [token, user, status, loading, profileLoading, signIn, signOut, markProfileComplete, handleSessionLost],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

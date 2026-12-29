@@ -59,7 +59,17 @@ export default function CompleteProfileScreen() {
         Alert.alert('Still incomplete', 'Please fill all fields to continue');
       }
     } catch (e: any) {
-      Alert.alert('Update failed', e.message || 'Unknown error');
+      // M1: handle batch_year_too_old returned by the backend
+      const code = e?.code || '';
+      const msg: string = e?.message || '';
+      if (code === 'batch_year_too_old' || msg.toLowerCase().includes('batch_year_too_old')) {
+        Alert.alert(
+          'Batch year too old',
+          'The year you selected is too far in the past. Please choose a more recent batch year.',
+        );
+      } else {
+        Alert.alert('Update failed', msg || 'Unknown error');
+      }
     } finally {
       setSaving(false);
     }

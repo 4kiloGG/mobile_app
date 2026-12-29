@@ -1,5 +1,11 @@
 import '@testing-library/jest-native/extend-expect';
 
+// Mock AsyncStorage so every test suite can import it without the native module error.
+// The real module requires a native build; in Jest we use the official mock.
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock')
+);
+
 // Silence React Native animation/reanimated warnings in tests if needed.
 const animatedHelperCandidates = [
 	'react-native/Libraries/Animated/NativeAnimatedHelper',

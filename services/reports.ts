@@ -17,7 +17,9 @@ import {
   scheduledRunResultSchema,
 } from '@/schemas/reports';
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'https://backend-service-0duc.onrender.com';
+// M1: derive the base URL from the env var in one place (via the shared client
+// build helper) instead of duplicating a fallback here.
+const BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL || '').replace(/\/$/, '');
 
 export interface CreateReportTemplatePayload {
   name: string;

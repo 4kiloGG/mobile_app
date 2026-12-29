@@ -4,15 +4,16 @@ import * as ImagePicker from 'expo-image-picker';
 import { Typography } from '../primitives/Typography';
 import Button from '../primitives/Button';
 import { useAuth } from '../../contexts/AuthContext';
+import { apiUpload } from '../../services/api/client';
 
 interface PickedImage { path: string; url: string; alt?: string | null }
 
 interface Props {
   entity: 'announcement' | 'event';
-  entityId?: string; // existing id when editing
+  entityId?: string;
   value?: PickedImage | null;
   onChange: (v: PickedImage | null) => void;
-  maxSizeMB?: number; // optional client pre-check
+  maxSizeMB?: number;
 }
 
 export const MediaImagePicker: React.FC<Props> = ({ entity, entityId, value, onChange, maxSizeMB = 6 }) => {
@@ -26,7 +27,7 @@ export const MediaImagePicker: React.FC<Props> = ({ entity, entityId, value, onC
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) { setError('Permission denied'); return; }
       const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: [ImagePicker.MediaType.Images],
+        mediaTypes: ['images'],
         quality: 0.9,
         allowsMultipleSelection: false,
       });
@@ -43,23 +44,22 @@ export const MediaImagePicker: React.FC<Props> = ({ entity, entityId, value, onC
         name: asset.fileName || `upload.${(asset.mimeType || 'image/jpeg').split('/')[1] || 'jpg'}`,
         type: asset.mimeType || 'image/jpeg',
       } as any);
-
-      const base = (process.env.EXPO_PUBLIC_API_BASE_URL || '').replace(/\/$/, '') || 'https://backend-service-0duc.onrender.com';
-      const url = `${base}/media/upload?entity=${entity}${entityId ? `&entity_id=${entityId}` : ''}`;
-      const headers: Record<string, string> = { Accept: 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      let uploadRes: Response;
-      try { uploadRes = await fetch(url, { method: 'POST', body: form, headers }); } catch (networkErr: any) {
-        console.warn('upload network error', networkErr); throw new Error('Network error during upload');
-      }
-      let data: any = null; try { data = await uploadRes.json(); } catch { }
-      if (!uploadRes.ok) { console.warn('upload failed status', uploadRes.status, data); throw new Error(data?.detail || data?.error?.message || `Upload failed (${uploadRes.status})`); }
-      if (!data?.path || !data?.url) { console.warn('upload response missing path/url', data); throw new Error('Upload response incomplete'); }
+      const params = new URLSearchParams({ entity });
+      if (entityId) params.append('entity_id', entityId);
+      // M1: use the shared apiUpload helper so this request gets token-refresh
+      // and the same error normalisation as every other API call.
+      const data = await apiUpload<{ path: string; url: string }>(
+        `/media/upload?${params.toString()}`,
+        form,
+        token || undefined,
+      );
+      if (!data?.path || !data?.url) throw new Error('Upload response incomplete');
       onChange({ path: data.path, url: data.url, alt: value?.alt });
     } catch (e: any) {
       setError(e.message || 'Upload failed');
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (

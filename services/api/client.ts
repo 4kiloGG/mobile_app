@@ -10,7 +10,20 @@ export interface ApiErrorShape {
 
 export type InactiveAccountStatus = 'pending' | 'rejected' | 'disabled' | 'inactive';
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'https://backend-service-0duc.onrender.com';
+// M1: fail fast when the env var is not set so the developer notices immediately
+// rather than silently hitting the shared production server.
+const BASE_URL = (() => {
+  const url = process.env.EXPO_PUBLIC_API_BASE_URL;
+  if (!url || !url.trim()) {
+    // During Jest tests there is no native env; allow tests to proceed.
+    if (process.env.NODE_ENV === 'test') return 'http://localhost:8000';
+    throw new Error(
+      '[API] EXPO_PUBLIC_API_BASE_URL is not set. ' +
+        'Add it to mobile_app/.env and restart with `npx expo start -c`.',
+    );
+  }
+  return url.trim();
+})();
 
 function buildUrl(path: string) {
   if (!path.startsWith('/')) path = '/' + path;
@@ -140,35 +153,53 @@ let getAuth: AuthAccessor = () => null;
 
 export function _bindAuthAccess(fn: AuthAccessor) { getAuth = fn; }
 
+// M1: coalesce parallel 401 refreshes — when multiple inflight requests all get
+// 401 at the same time, only one refresh call goes to the server; the rest
+// wait for the same promise and all retry with the new access token.
+let inflightRefresh: Promise<RefreshResult> | null = null;
+
 type RefreshResult =
   | { kind: 'ok'; accessToken: string }
   | { kind: 'inactive'; status: InactiveAccountStatus }
   | { kind: 'failed' };
 
 async function attemptRefreshOnce(): Promise<RefreshResult> {
+  // M1: if a refresh is already in flight, reuse its result instead of sending
+  // a second refresh request to the server.
+  if (inflightRefresh) return inflightRefresh;
+
   const auth = getAuth();
   if (!auth || !auth.refreshToken) return { kind: 'failed' };
-  try {
-    const res = await fetch(buildUrl('/auth/refresh'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({ refresh_token: auth.refreshToken }),
-    });
-    const data = await parseJSON(res);
-    if (!res.ok) {
-      if (res.status === 403) {
-        const inactiveStatus = detectInactiveStatus(data, res.status) ?? 'inactive';
-        try { auth.onAccountNotActive?.(inactiveStatus); } catch {}
-        return { kind: 'inactive', status: inactiveStatus };
+
+  inflightRefresh = (async (): Promise<RefreshResult> => {
+    try {
+      const res = await fetch(buildUrl('/auth/refresh'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ refresh_token: auth.refreshToken }),
+      });
+      const data = await parseJSON(res);
+      if (!res.ok) {
+        if (res.status === 403) {
+          const inactiveStatus = detectInactiveStatus(data, res.status) ?? 'inactive';
+          try { auth.onAccountNotActive?.(inactiveStatus); } catch {}
+          return { kind: 'inactive', status: inactiveStatus };
+        }
+        return { kind: 'failed' };
       }
+      const access = data?.access_token;
+      const refresh = data?.refresh_token;
+      if (access && auth.onTokens) auth.onTokens(access, refresh);
+      return access ? { kind: 'ok', accessToken: access } : { kind: 'failed' };
+    } catch {
       return { kind: 'failed' };
     }
-    const access = data?.access_token;
-    const refresh = data?.refresh_token;
-    if (access && auth.onTokens) auth.onTokens(access, refresh);
-    return access ? { kind: 'ok', accessToken: access } : { kind: 'failed' };
-  } catch {
-    return { kind: 'failed' };
+  })();
+
+  try {
+    return await inflightRefresh;
+  } finally {
+    inflightRefresh = null;
   }
 }
 
