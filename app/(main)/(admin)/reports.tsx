@@ -1,18 +1,27 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   Switch,
   TextInput,
   View,
 } from 'react-native';
+import { useRouter } from 'expo-router';
+
+import { LoadError } from '@/components/composite/LoadError';
+import Button from '@/components/primitives/Button';
+import Card from '@/components/primitives/Card';
+import { EmptyState } from '@/components/primitives/EmptyState';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
+import { StatusBadge } from '@/components/primitives/StatusBadge';
+import { Typography } from '@/components/primitives/Typography';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
-import Card from '@/components/primitives/Card';
-import Button from '@/components/primitives/Button';
-import { Typography } from '@/components/primitives/Typography';
 import type {
   ReportArchiveSummary,
   ReportDataSourceName,
@@ -61,10 +70,13 @@ function parseOptionalInt(text: string): number | undefined {
 export default function AdminReportsScreen() {
   const { token } = useAuth();
   const { colors, spacing } = useThemeTokens();
+  const router = useRouter();
 
   const [templates, setTemplates] = useState<ReportTemplateItem[]>([]);
   const [archives, setArchives] = useState<ReportArchiveSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   // Builder state
@@ -80,9 +92,12 @@ export default function AdminReportsScreen() {
   const [footerApprovedBy, setFooterApprovedBy] = useState('');
   const [scheduleFrequency, setScheduleFrequency] = useState<ScheduleFrequency | null>(null);
 
+  const horizontalPad = spacing?.[4] ?? 16;
+
   const load = useCallback(async () => {
     if (!token) return;
     setLoading(true);
+    setError(null);
     try {
       const [tpls, archs] = await Promise.all([
         listReportTemplates(token),
@@ -90,8 +105,9 @@ export default function AdminReportsScreen() {
       ]);
       setTemplates(tpls);
       setArchives(archs);
+      setLoaded(true);
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Failed to load reports');
+      setError(e?.message || 'Failed to load reports');
     } finally {
       setLoading(false);
     }
@@ -128,7 +144,7 @@ export default function AdminReportsScreen() {
           footer_prepared_by: includeFooter ? footerPreparedBy.trim() || null : null,
           footer_approved_by: includeFooter ? footerApprovedBy.trim() || null : null,
         },
-        token
+        token,
       );
       Alert.alert('Report Archived', `${created.title} (${created.format.toUpperCase()}, ${created.row_count} rows)`);
       await load();
@@ -161,7 +177,7 @@ export default function AdminReportsScreen() {
           schedule_frequency: scheduleFrequency,
           schedule_enabled: scheduleFrequency !== null,
         },
-        token
+        token,
       );
       setTitle('');
       await load();
@@ -236,9 +252,13 @@ export default function AdminReportsScreen() {
   const renderPill = (label: string, selected: boolean, onPress: () => void, key: string) => (
     <Pressable
       key={key}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
       onPress={onPress}
       style={{
-        paddingHorizontal: 12,
+        minHeight: 36,
+        justifyContent: 'center',
+        paddingHorizontal: 14,
         paddingVertical: 7,
         borderRadius: 999,
         borderWidth: 1,
@@ -248,7 +268,7 @@ export default function AdminReportsScreen() {
     >
       <Typography
         variant="bodySm"
-        style={{ color: selected ? colors.primaryContrast : colors.charcoal }}
+        style={{ color: selected ? colors.primaryContrast : colors.charcoal, fontWeight: '600' }}
       >
         {label}
       </Typography>
@@ -258,218 +278,263 @@ export default function AdminReportsScreen() {
   const hasScheduled = templates.some(t => t.schedule_enabled);
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 56 }}
-      contentContainerStyle={{ padding: 20, gap: spacing[4], paddingBottom: 72 }}
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={{ flex: 1, backgroundColor: colors.bg }}
     >
-      <Typography variant="headingLg">Reports</Typography>
+      <ProfessionalHeader
+        title="Reports"
+        subtitle="Build, schedule & export fellowship reports"
+        icon="document-text-outline"
+        onBack={() => router.back()}
+      />
 
-      {/* Builder */}
-      <Card padded style={{ gap: 10 }}>
-        <Typography variant="headingSm">Build Report</Typography>
-        <TextInput
-          placeholder="Report title (supports English & Amharic)"
-          placeholderTextColor={colors.textMuted}
-          value={title}
-          onChangeText={setTitle}
-          style={inputStyle}
-        />
-
-        <Typography variant="bodySmMuted">Data Source</Typography>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {DATA_SOURCE_OPTIONS.map(opt =>
-            renderPill(opt.label, dataSource === opt.key, () => setDataSource(opt.key), opt.key)
-          )}
-        </View>
-
-        <Typography variant="bodySmMuted">Format</Typography>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {FORMAT_OPTIONS.map(opt =>
-            renderPill(opt.label, format === opt.key, () => setFormat(opt.key), opt.key)
-          )}
-        </View>
-
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <TextInput
-            placeholder="E.C. Year (optional)"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="number-pad"
-            value={ecYearText}
-            onChangeText={setEcYearText}
-            style={[inputStyle, { flex: 1 }]}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: horizontalPad, gap: horizontalPad, paddingBottom: 72 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading && loaded}
+            onRefresh={() => void load()}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
+        }
+      >
+        {/* Builder */}
+        <Card padded style={{ gap: 10 }}>
+          <Typography variant="headingSm">Build Report</Typography>
           <TextInput
-            placeholder="Batch Year (optional)"
+            accessibilityLabel="Report title"
+            placeholder="Report title (supports English & Amharic)"
             placeholderTextColor={colors.textMuted}
-            keyboardType="number-pad"
-            value={batchYearText}
-            onChangeText={setBatchYearText}
-            style={[inputStyle, { flex: 1 }]}
+            value={title}
+            onChangeText={setTitle}
+            style={inputStyle}
           />
-        </View>
 
-        {dataSource === 'attendance' ? (
-          <View style={{ gap: 6 }}>
-            <Typography variant="bodySmMuted">Graduated students</Typography>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {([
-                { value: null, label: 'Automatic' },
-                { value: true, label: 'Include' },
-                { value: false, label: 'Exclude' },
-              ] as const).map(option =>
-                renderPill(
-                  option.label,
-                  includeGraduated === option.value,
-                  () => setIncludeGraduated(option.value),
-                  `graduated-${String(option.value)}`
-                )
-              )}
-            </View>
-            <Typography variant="bodyXs">
-              Automatic includes graduates for a past E.C. year and excludes them for the current year or all years.
-            </Typography>
+          <Typography variant="bodySmMuted">Data Source</Typography>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {DATA_SOURCE_OPTIONS.map(opt =>
+              renderPill(opt.label, dataSource === opt.key, () => setDataSource(opt.key), opt.key),
+            )}
           </View>
-        ) : null}
 
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Typography variant="bodySm">Include Stamp & Signature Footer</Typography>
-          <Switch value={includeFooter} onValueChange={setIncludeFooter} />
-        </View>
+          <Typography variant="bodySmMuted">Format</Typography>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {FORMAT_OPTIONS.map(opt =>
+              renderPill(opt.label, format === opt.key, () => setFormat(opt.key), opt.key),
+            )}
+          </View>
 
-        {includeFooter ? (
-          <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
             <TextInput
-              placeholder="Organization"
+              accessibilityLabel="E.C. Year"
+              placeholder="E.C. Year (optional)"
               placeholderTextColor={colors.textMuted}
-              value={footerOrg}
-              onChangeText={setFooterOrg}
-              style={inputStyle}
+              keyboardType="number-pad"
+              value={ecYearText}
+              onChangeText={setEcYearText}
+              style={[inputStyle, { flex: 1 }]}
             />
             <TextInput
-              placeholder="Prepared By"
+              accessibilityLabel="Batch Year"
+              placeholder="Batch Year (optional)"
               placeholderTextColor={colors.textMuted}
-              value={footerPreparedBy}
-              onChangeText={setFooterPreparedBy}
-              style={inputStyle}
-            />
-            <TextInput
-              placeholder="Approved By"
-              placeholderTextColor={colors.textMuted}
-              value={footerApprovedBy}
-              onChangeText={setFooterApprovedBy}
-              style={inputStyle}
+              keyboardType="number-pad"
+              value={batchYearText}
+              onChangeText={setBatchYearText}
+              style={[inputStyle, { flex: 1 }]}
             />
           </View>
-        ) : null}
 
-        <Typography variant="bodySmMuted">Template Schedule</Typography>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {SCHEDULE_OPTIONS.map(opt =>
-            renderPill(
-              opt.label,
-              scheduleFrequency === opt.key,
-              () => setScheduleFrequency(opt.key),
-              opt.key ?? 'on-demand'
-            )
-          )}
-        </View>
-
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <Button title="Generate Report" disabled={busy} onPress={() => void handleGenerate()} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button
-              title="Save Template"
-              variant="outline"
-              disabled={busy}
-              onPress={() => void handleSaveTemplate()}
-            />
-          </View>
-        </View>
-      </Card>
-
-      {/* Saved Templates */}
-      <View style={{ gap: 10 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Typography variant="headingSm">Saved Templates</Typography>
-          {hasScheduled ? (
-            <Button
-              title="Run Due Schedules"
-              variant="outline"
-              disabled={busy}
-              onPress={() => void handleRunScheduled()}
-            />
-          ) : null}
-        </View>
-        {loading ? (
-          <ActivityIndicator />
-        ) : templates.length === 0 ? (
-          <Card padded>
-            <Typography variant="bodySmMuted">No saved report templates yet.</Typography>
-          </Card>
-        ) : (
-          templates.map(tpl => (
-            <Card key={tpl.id} padded style={{ gap: 8 }}>
-              <Typography variant="headingSm">{tpl.name}</Typography>
-              <Typography variant="bodySmMuted">
-                {`${tpl.data_source} · ${tpl.default_format.toUpperCase()} · ${
-                  tpl.schedule_enabled && tpl.schedule_frequency
-                    ? `Scheduled (${tpl.schedule_frequency})`
-                    : 'On-Demand'
-                }`}
-              </Typography>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <Button
-                    title="Run Now"
-                    disabled={busy}
-                    onPress={() => void handleRunTemplate(tpl)}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Button
-                    title="Delete"
-                    variant="outline"
-                    disabled={busy}
-                    onPress={() => void handleDeleteTemplate(tpl)}
-                  />
-                </View>
+          {dataSource === 'attendance' ? (
+            <View style={{ gap: 6 }}>
+              <Typography variant="bodySmMuted">Graduated students</Typography>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {([
+                  { value: null, label: 'Automatic' },
+                  { value: true, label: 'Include' },
+                  { value: false, label: 'Exclude' },
+                ] as const).map(option =>
+                  renderPill(
+                    option.label,
+                    includeGraduated === option.value,
+                    () => setIncludeGraduated(option.value),
+                    `graduated-${String(option.value)}`,
+                  ),
+                )}
               </View>
-            </Card>
-          ))
-        )}
-      </View>
+              <Typography variant="bodyXs">
+                Automatic includes graduates for a past E.C. year and excludes them for the current year or all years.
+              </Typography>
+            </View>
+          ) : null}
 
-      {/* Immutable Archived Reports */}
-      <View style={{ gap: 10 }}>
-        <Typography variant="headingSm">Archived Reports</Typography>
-        {loading ? (
-          <ActivityIndicator />
-        ) : archives.length === 0 ? (
-          <Card padded>
-            <Typography variant="bodySmMuted">No archived reports yet.</Typography>
-          </Card>
-        ) : (
-          archives.map(arch => (
-            <Card key={arch.id} padded style={{ gap: 6 }}>
-              <Typography variant="headingSm">{arch.title}</Typography>
-              <Typography variant="bodySmMuted">
-                {`${arch.data_source} · ${arch.format.toUpperCase()} · ${arch.row_count} rows · ${arch.trigger_source}`}
-              </Typography>
-              <Typography variant="bodySmMuted">
-                {`SHA-256: ${arch.sha256.slice(0, 12)}…`}
-              </Typography>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Typography variant="bodySm">Include Stamp & Signature Footer</Typography>
+            <Switch
+              accessibilityLabel="Include stamp and signature footer"
+              value={includeFooter}
+              onValueChange={setIncludeFooter}
+            />
+          </View>
+
+          {includeFooter ? (
+            <View style={{ gap: 8 }}>
+              <TextInput
+                placeholder="Organization"
+                placeholderTextColor={colors.textMuted}
+                value={footerOrg}
+                onChangeText={setFooterOrg}
+                style={inputStyle}
+              />
+              <TextInput
+                placeholder="Prepared By"
+                placeholderTextColor={colors.textMuted}
+                value={footerPreparedBy}
+                onChangeText={setFooterPreparedBy}
+                style={inputStyle}
+              />
+              <TextInput
+                placeholder="Approved By"
+                placeholderTextColor={colors.textMuted}
+                value={footerApprovedBy}
+                onChangeText={setFooterApprovedBy}
+                style={inputStyle}
+              />
+            </View>
+          ) : null}
+
+          <Typography variant="bodySmMuted">Template Schedule</Typography>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {SCHEDULE_OPTIONS.map(opt =>
+              renderPill(
+                opt.label,
+                scheduleFrequency === opt.key,
+                () => setScheduleFrequency(opt.key),
+                opt.key ?? 'on-demand',
+              ),
+            )}
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Button title="Generate Report" disabled={busy} onPress={() => void handleGenerate()} />
+            </View>
+            <View style={{ flex: 1 }}>
               <Button
-                title="Download / Share"
+                title="Save Template"
                 variant="outline"
                 disabled={busy}
-                onPress={() => void handleDownload(arch)}
+                onPress={() => void handleSaveTemplate()}
               />
-            </Card>
-          ))
-        )}
-      </View>
-    </ScrollView>
+            </View>
+          </View>
+        </Card>
+
+        {error && !loaded ? (
+          <LoadError message={error} onRetry={() => void load()} />
+        ) : null}
+
+        {/* Saved Templates */}
+        <View style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <Typography variant="headingSm">Saved Templates</Typography>
+            {hasScheduled ? (
+              <Button
+                title="Run Due Schedules"
+                variant="outline"
+                disabled={busy}
+                onPress={() => void handleRunScheduled()}
+              />
+            ) : null}
+          </View>
+          {loading && !loaded ? (
+            <ListSkeleton count={2} />
+          ) : templates.length === 0 ? (
+            <EmptyState
+              icon="bookmarks-outline"
+              title="No saved templates"
+              description="No saved report templates yet."
+            />
+          ) : (
+            templates.map(tpl => (
+              <Card key={tpl.id} padded style={{ gap: 8 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <Typography variant="headingSm" style={{ flex: 1 }}>
+                    {tpl.name}
+                  </Typography>
+                  <StatusBadge label={tpl.default_format.toUpperCase()} tone="info" />
+                </View>
+                <Typography variant="bodySmMuted">
+                  {`${tpl.data_source} · ${tpl.default_format.toUpperCase()} · ${
+                    tpl.schedule_enabled && tpl.schedule_frequency
+                      ? `Scheduled (${tpl.schedule_frequency})`
+                      : 'On-Demand'
+                  }`}
+                </Typography>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Button
+                      title="Run Now"
+                      disabled={busy}
+                      onPress={() => void handleRunTemplate(tpl)}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Button
+                      title="Delete"
+                      variant="outline"
+                      disabled={busy}
+                      onPress={() => void handleDeleteTemplate(tpl)}
+                    />
+                  </View>
+                </View>
+              </Card>
+            ))
+          )}
+        </View>
+
+        {/* Immutable Archived Reports */}
+        <View style={{ gap: 10 }}>
+          <Typography variant="headingSm">Archived Reports</Typography>
+          {loading && !loaded ? (
+            <ListSkeleton count={2} />
+          ) : archives.length === 0 ? (
+            <EmptyState
+              icon="archive-outline"
+              title="No archived reports"
+              description="No archived reports yet."
+            />
+          ) : (
+            archives.map(arch => (
+              <Card key={arch.id} padded style={{ gap: 6 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <Typography variant="headingSm" style={{ flex: 1 }}>
+                    {arch.title}
+                  </Typography>
+                  <StatusBadge label={arch.format.toUpperCase()} tone="info" />
+                </View>
+                <Typography variant="bodySmMuted">
+                  {`${arch.data_source} · ${arch.format.toUpperCase()} · ${arch.row_count} rows · ${arch.trigger_source}`}
+                </Typography>
+                <Typography variant="bodySmMuted">
+                  {`SHA-256: ${arch.sha256.slice(0, 12)}…`}
+                </Typography>
+                <Button
+                  title="Download / Share"
+                  variant="outline"
+                  disabled={busy}
+                  onPress={() => void handleDownload(arch)}
+                />
+              </Card>
+            ))
+          )}
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
