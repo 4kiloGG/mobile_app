@@ -1,24 +1,34 @@
 import React, { useMemo } from 'react';
-import { ScrollView, View, Pressable, ActivityIndicator, Platform } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import * as WebBrowser from 'expo-web-browser';
+
+import { LoadError } from '@/components/composite/LoadError';
+import InlineYouTube from '@/components/media/InlineYouTube';
+import { Button } from '@/components/primitives/Button';
+import Card from '@/components/primitives/Card';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
+import { Typography } from '@/components/primitives/Typography';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
-import { Typography } from '@/components/primitives/Typography';
-import { getSignedDownloadUrl } from '@/services/resources';
-import { LoadError } from '@/components/composite/LoadError';
 import { useResource } from '@/hooks/useResource';
+import { getSignedDownloadUrl } from '@/services/resources';
 import { errorMessage } from '@/utils/error-message';
-import * as WebBrowser from 'expo-web-browser';
-import InlineYouTube from '@/components/media/InlineYouTube';
 
 export default function SongDetailIndex() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useAuth();
-  const { colors } = useThemeTokens();
-  const { data, error, isLoading, refetch } = useResource(String(id ?? ''));
+  const { colors, spacing } = useThemeTokens();
+  const router = useRouter();
+  const { data, error, isLoading, isFetching, refetch } = useResource(String(id ?? ''));
+  const horizontalPad = spacing?.[4] ?? 16;
 
   const openLink = async (url: string) => {
-    try { await WebBrowser.openBrowserAsync(url); } catch {}
+    try {
+      await WebBrowser.openBrowserAsync(url);
+    } catch {}
   };
 
   const openAsset = async (asset: any) => {
@@ -42,7 +52,6 @@ export default function SongDetailIndex() {
           return u.searchParams.get('v');
         }
         const seg = u.pathname.split('/').filter(Boolean);
-        // e.g. /shorts/{id} or /embed/{id}
         if (seg.length >= 2 && (seg[0] === 'shorts' || seg[0] === 'embed' || seg[0] === 'live')) {
           return seg[1];
         }
@@ -52,83 +61,124 @@ export default function SongDetailIndex() {
   };
 
   const youTubeId = useMemo(() => getYouTubeId(data?.media_url), [data?.media_url]);
-  const youTubeEmbedUrl = youTubeId ? `https://www.youtube.com/watch?v=${youTubeId}` : null;
 
   return (
-    <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal:20, paddingTop:56, paddingBottom:72 }}>
-      {isLoading ? <ActivityIndicator color={colors.forest || '#111'} /> : null}
-      {!data && error ? <LoadError message={errorMessage(error, 'Failed to load.')} onRetry={() => refetch()} /> : null}
-      {data ? (
-        <View style={{ gap: 12 }}>
-          <Typography variant="headingLg" className="font-inter-semibold">{data.title}</Typography>
-          {youTubeId ? (
-            <InlineYouTube url={data.media_url} />
-          ) : data.media_url ? (
-            <Pressable onPress={() => openLink(data.media_url)} style={{ paddingVertical:12, alignItems:'center', backgroundColor: '#2563eb', borderRadius:8 }}>
-              <Typography className="text-white">Open link</Typography>
-            </Pressable>
-          ) : null}
-          {youTubeId && data.media_url ? (
-            <Pressable onPress={() => openLink(data.media_url)} style={{ paddingVertical:10, alignItems:'center', backgroundColor: colors.surface || '#fff', borderRadius:8, borderWidth:1, borderColor: colors.forest || '#E5E7EB' }}>
-              <Typography className="text-blue-600">Open in YouTube ↗</Typography>
-            </Pressable>
-          ) : null}
-          {data.lyrics_text ? (
-            <View style={{ backgroundColor: colors.surface || '#fff', borderRadius:12, padding:16, borderWidth:1, borderColor: colors.forest || '#E5E7EB' }}>
-              <Typography className="font-inter-semibold mb-2">Lyrics</Typography>
-              <Typography>{data.lyrics_text}</Typography>
-            </View>
-          ) : null}
-          {Array.isArray(data.assets) && data.assets.length > 0 ? (
-            <View style={{ marginTop: 8 }}>
-              <Typography className="mb-2 font-inter-semibold">Files</Typography>
-              {data.assets.map((a: any) => {
-                const k = String(a.kind || '').toLowerCase();
-                const icon = k === 'image' ? '🖼️' : '📄';
-                const tintBg = k === 'pdf' ? '#FEE2E2' : k === 'doc' ? '#E0E7FF' : '#ECFDF5';
-                const label = k === 'pdf' ? 'PDF document' : k === 'doc' ? 'Document' : 'Image';
-                return (
-                  <Pressable
-                    key={a.id}
-                    onPress={() => openAsset(a)}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: 14,
-                      borderRadius: 12,
-                      backgroundColor: colors.surface || '#fff',
-                      borderWidth: 1,
-                      borderColor: colors.forest || '#E5E7EB',
-                      marginBottom: 8,
-                    }}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <View
-                        style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 18,
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ProfessionalHeader
+        title={data?.title || 'Orthodox Chant'}
+        subtitle="Audio, video & lyrics"
+        icon="musical-notes-outline"
+        onBack={() => router.back()}
+      />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: horizontalPad, gap: 12, paddingBottom: 72 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={Boolean(isFetching && !isLoading)}
+            onRefresh={() => void refetch()}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+      >
+        {isLoading && !data ? <ListSkeleton count={3} /> : null}
+        {!data && error ? (
+          <LoadError message={errorMessage(error, 'Failed to load.')} onRetry={() => void refetch()} />
+        ) : null}
+        {data ? (
+          <View style={{ gap: 12 }}>
+            <Typography variant="headingMd" style={{ color: colors.charcoal }}>
+              {data.title}
+            </Typography>
+            {youTubeId ? (
+              <InlineYouTube url={data.media_url} />
+            ) : data.media_url ? (
+              <Button
+                title="Open link"
+                variant="solid"
+                fullWidth
+                onPress={() => void openLink(data.media_url)}
+              />
+            ) : null}
+            {youTubeId && data.media_url ? (
+              <Button
+                title="Open in YouTube"
+                variant="outline"
+                fullWidth
+                onPress={() => void openLink(data.media_url)}
+              />
+            ) : null}
+            {data.lyrics_text ? (
+              <Card padded style={{ gap: 8, borderWidth: 1, borderColor: colors.borderSubtle }}>
+                <Typography variant="headingSm" style={{ color: colors.charcoal }}>
+                  Lyrics
+                </Typography>
+                <Typography variant="body" style={{ color: colors.charcoal }}>
+                  {data.lyrics_text}
+                </Typography>
+              </Card>
+            ) : null}
+            {Array.isArray(data.assets) && data.assets.length > 0 ? (
+              <View style={{ gap: 8, marginTop: 4 }}>
+                <Typography variant="headingSm" style={{ color: colors.charcoal }}>
+                  Files
+                </Typography>
+                {data.assets.map((a: any) => {
+                  const k = String(a.kind || '').toLowerCase();
+                  const icon: keyof typeof Ionicons.glyphMap =
+                    k === 'image' ? 'image-outline' : 'document-text-outline';
+                  const label = k === 'pdf' ? 'PDF document' : k === 'doc' ? 'Document' : 'Image';
+                  return (
+                    <Card
+                      key={a.id}
+                      padded={false}
+                      style={{ overflow: 'hidden', borderWidth: 1, borderColor: colors.borderSubtle }}
+                    >
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open ${label}`}
+                        android_ripple={{ color: colors.surfacePressed }}
+                        onPress={() => void openAsset(a)}
+                        style={({ pressed }) => ({
+                          flexDirection: 'row',
                           alignItems: 'center',
-                          justifyContent: 'center',
-                          backgroundColor: tintBg,
-                        }}
+                          minHeight: 64,
+                          paddingHorizontal: 14,
+                          paddingVertical: 12,
+                          gap: 12,
+                          backgroundColor: pressed ? colors.surfaceHover : 'transparent',
+                        })}
                       >
-                        <Typography>{icon}</Typography>
-                      </View>
-                      <View style={{ marginLeft: 12, maxWidth: '70%' }}>
-                        <Typography className="font-inter-semibold">{label}</Typography>
-                        <Typography variant="bodySmMuted">{a.mime || 'Tap to open'}</Typography>
-                      </View>
-                    </View>
-                    <Typography className="text-blue-600">Open →</Typography>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-    </ScrollView>
+                        <View
+                          style={{
+                            width: 40,
+                            height: 40,
+                            borderRadius: 20,
+                            backgroundColor: `${colors.primary}18`,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Ionicons name={icon} size={20} color={colors.primary} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Typography variant="body" style={{ color: colors.charcoal, fontFamily: 'Inter_600SemiBold' }}>
+                            {label}
+                          </Typography>
+                          <Typography variant="bodySmMuted">{a.mime || 'Tap to open'}</Typography>
+                        </View>
+                        <Ionicons name="open-outline" size={18} color={colors.primary} />
+                      </Pressable>
+                    </Card>
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </ScrollView>
+    </View>
   );
 }
