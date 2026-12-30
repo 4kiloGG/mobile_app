@@ -1,46 +1,124 @@
 import React, { useState } from 'react';
-import { ScrollView, View, TextInput, Pressable, Alert } from 'react-native';
-import { useAuth } from '@/contexts/AuthContext';
-import { useThemeTokens } from '@/contexts/ThemeContext';
-import { Typography } from '@/components/primitives/Typography';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  TextInput,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
+
+import { Button } from '@/components/primitives/Button';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import { useAuth } from '@/contexts/AuthContext';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 import { contentKeys } from '@/services/cache/keys-content';
 import { createResource } from '@/services/resources';
 
 export default function SongsNewScreen() {
   const { isAdmin, token } = useAuth();
-  const { colors } = useThemeTokens();
+  const { colors, spacing } = useThemeTokens();
   const router = useRouter();
   const client = useQueryClient();
   const [title, setTitle] = useState('');
   const [mediaUrl, setMediaUrl] = useState('');
   const [lyrics, setLyrics] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const horizontalPad = spacing?.[4] ?? 16;
+
+  const inputStyle = {
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: 10,
+    padding: 12,
+    backgroundColor: colors.surface,
+    color: colors.charcoal,
+  };
 
   const onSave = async () => {
     if (!isAdmin) return;
-    if (!title.trim()) { Alert.alert('Validation', 'Title is required'); return; }
-    if (!mediaUrl.trim() || !lyrics.trim()) { Alert.alert('Validation', 'Media URL and Lyrics are required'); return; }
+    if (!title.trim()) {
+      Alert.alert('Validation', 'Title is required');
+      return;
+    }
+    if (!mediaUrl.trim() || !lyrics.trim()) {
+      Alert.alert('Validation', 'Media URL and Lyrics are required');
+      return;
+    }
     try {
-      await createResource({ type: 'song', title: title.trim(), media_url: mediaUrl.trim(), lyrics_text: lyrics }, token || undefined);
+      setSaving(true);
+      await createResource(
+        { type: 'song', title: title.trim(), media_url: mediaUrl.trim(), lyrics_text: lyrics },
+        token || undefined,
+      );
       void client.invalidateQueries({ queryKey: contentKeys.library.lists() });
       router.back();
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Failed to create');
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
-    <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal:20, paddingTop:56, paddingBottom:72 }}>
-      <Typography variant="headingLg" className="mb-6 font-inter-semibold">New Orthodox Chant</Typography>
-      <View style={{ gap: 12 }}>
-  <TextInput placeholder="Title" placeholderTextColor={colors.textPlaceholder} value={title} onChangeText={setTitle} style={{ borderWidth:1, borderColor: colors.borderSubtle || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.charcoal || '#111' }} />
-  <TextInput placeholder="Media URL (YouTube, etc.)" placeholderTextColor={colors.textPlaceholder} value={mediaUrl} onChangeText={setMediaUrl} autoCapitalize='none' autoCorrect={false} style={{ borderWidth:1, borderColor: colors.borderSubtle || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.charcoal || '#111' }} />
-  <TextInput placeholder="Lyrics" placeholderTextColor={colors.textPlaceholder} value={lyrics} onChangeText={setLyrics} multiline style={{ borderWidth:1, borderColor: colors.borderSubtle || '#E5E7EB', borderRadius:8, padding:12, minHeight:140, backgroundColor: colors.surface || '#fff', color: colors.charcoal || '#111' }} />
-        <Pressable onPress={onSave} style={{ paddingVertical:12, alignItems:'center', backgroundColor: '#2563eb', borderRadius:8 }}>
-          <Typography className="text-white">Save</Typography>
-        </Pressable>
-      </View>
-    </ScrollView>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={{ flex: 1, backgroundColor: colors.bg }}
+    >
+      <ProfessionalHeader
+        title="New Orthodox Chant"
+        subtitle="Add YouTube or audio link with lyrics"
+        icon="musical-notes-outline"
+        onBack={() => router.back()}
+      />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: horizontalPad, gap: 12, paddingBottom: 72 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <TextInput
+          accessibilityLabel="Chant title"
+          placeholder="Title"
+          placeholderTextColor={colors.textPlaceholder}
+          value={title}
+          onChangeText={setTitle}
+          style={inputStyle}
+        />
+        <TextInput
+          accessibilityLabel="Media URL"
+          placeholder="Media URL (YouTube, etc.)"
+          placeholderTextColor={colors.textPlaceholder}
+          value={mediaUrl}
+          onChangeText={setMediaUrl}
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={inputStyle}
+        />
+        <TextInput
+          accessibilityLabel="Lyrics"
+          placeholder="Lyrics"
+          placeholderTextColor={colors.textPlaceholder}
+          value={lyrics}
+          onChangeText={setLyrics}
+          multiline
+          style={[inputStyle, { minHeight: 140, textAlignVertical: 'top' }]}
+        />
+        {isAdmin ? (
+          <View style={{ marginTop: 4 }}>
+            <Button
+              title={saving ? 'Saving…' : 'Save'}
+              variant="solid"
+              loading={saving}
+              disabled={saving}
+              onPress={onSave}
+            />
+          </View>
+        ) : null}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
