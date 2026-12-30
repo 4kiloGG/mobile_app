@@ -1,33 +1,51 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, TextInput, View } from 'react-native';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  TextInput,
+  View,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+
+import { LoadError } from '@/components/composite/LoadError';
+import Button from '@/components/primitives/Button';
+import Card from '@/components/primitives/Card';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
+import { Typography } from '@/components/primitives/Typography';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
-import Card from '@/components/primitives/Card';
-import Button from '@/components/primitives/Button';
-import { Typography } from '@/components/primitives/Typography';
-import { ethiopianYear } from '@/utils/ethiopian-calendar';
 import {
   autoCompleteExpiredRuns,
   listSemesters,
   upsertSemester,
 } from '@/services/semesters';
+import { ethiopianYear } from '@/utils/ethiopian-calendar';
 
 export default function AdminSemestersScreen() {
   const { token } = useAuth();
   const { colors, spacing } = useThemeTokens();
+  const router = useRouter();
   const [ecYearInput, setEcYearInput] = useState(String(ethiopianYear()));
   const [s1Start, setS1Start] = useState('');
   const [s1End, setS1End] = useState('');
   const [s2Start, setS2Start] = useState('');
   const [s2End, setS2End] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const parsedYear = Number(ecYearInput.trim());
+  const horizontalPad = spacing?.[4] ?? 16;
 
   const load = useCallback(async () => {
     if (!token || !Number.isInteger(parsedYear) || parsedYear < 1990) return;
     setLoading(true);
+    setError(null);
     try {
       const items = await listSemesters(token, parsedYear);
       const sem1 = items.find(i => i.semester_number === 1);
@@ -36,8 +54,9 @@ export default function AdminSemestersScreen() {
       setS1End(sem1?.ends_on || '');
       setS2Start(sem2?.starts_on || '');
       setS2End(sem2?.ends_on || '');
+      setLoaded(true);
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Failed to load semesters');
+      setError(e?.message || 'Failed to load semesters');
     } finally {
       setLoading(false);
     }
@@ -94,82 +113,104 @@ export default function AdminSemestersScreen() {
   };
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 56 }}
-      contentContainerStyle={{ padding: 20, gap: spacing[4], paddingBottom: 72 }}
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={{ flex: 1, backgroundColor: colors.bg }}
     >
-      <Typography variant="headingLg">Semesters</Typography>
+      <ProfessionalHeader
+        title="Semesters"
+        subtitle="Configure Ethiopian calendar semester dates"
+        icon="calendar-outline"
+        onBack={() => router.back()}
+      />
 
-      <Card padded style={{ gap: 8 }}>
-        <Typography variant="headingSm">Ethiopian Year (E.C.)</Typography>
-        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-          <TextInput
-            value={ecYearInput}
-            onChangeText={setEcYearInput}
-            keyboardType="number-pad"
-            accessibilityLabel="Ethiopian year"
-            style={[inputStyle, { flex: 1 }]}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: horizontalPad, gap: horizontalPad, paddingBottom: 72 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading && loaded}
+            onRefresh={() => void load()}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
-          <Button title="Load" onPress={() => void load()} disabled={busy} />
-        </View>
-      </Card>
+        }
+      >
+        <Card padded style={{ gap: 8 }}>
+          <Typography variant="headingSm">Ethiopian Year (E.C.)</Typography>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+            <TextInput
+              value={ecYearInput}
+              onChangeText={setEcYearInput}
+              keyboardType="number-pad"
+              accessibilityLabel="Ethiopian year"
+              style={[inputStyle, { flex: 1 }]}
+            />
+            <Button title="Load" onPress={() => void load()} disabled={busy} />
+          </View>
+        </Card>
 
-      {loading ? (
-        <ActivityIndicator />
-      ) : (
-        <>
-          <Card padded style={{ gap: 10 }}>
-            <Typography variant="headingSm">Semester 1</Typography>
-            <TextInput
-              placeholder="Start date (YYYY-MM-DD)"
-              placeholderTextColor={colors.textMuted}
-              value={s1Start}
-              onChangeText={setS1Start}
-              style={inputStyle}
-            />
-            <TextInput
-              placeholder="End date (YYYY-MM-DD)"
-              placeholderTextColor={colors.textMuted}
-              value={s1End}
-              onChangeText={setS1End}
-              style={inputStyle}
-            />
-            <Button title="Save Semester 1" onPress={() => void handleSave(1)} disabled={busy} />
-          </Card>
+        {loading && !loaded ? (
+          <ListSkeleton count={2} />
+        ) : error && !loaded ? (
+          <LoadError message={error} onRetry={() => void load()} />
+        ) : (
+          <>
+            <Card padded style={{ gap: 10 }}>
+              <Typography variant="headingSm">Semester 1</Typography>
+              <TextInput
+                placeholder="Start date (YYYY-MM-DD)"
+                placeholderTextColor={colors.textMuted}
+                value={s1Start}
+                onChangeText={setS1Start}
+                style={inputStyle}
+              />
+              <TextInput
+                placeholder="End date (YYYY-MM-DD)"
+                placeholderTextColor={colors.textMuted}
+                value={s1End}
+                onChangeText={setS1End}
+                style={inputStyle}
+              />
+              <Button title="Save Semester 1" onPress={() => void handleSave(1)} disabled={busy} />
+            </Card>
 
-          <Card padded style={{ gap: 10 }}>
-            <Typography variant="headingSm">Semester 2</Typography>
-            <TextInput
-              placeholder="Start date (YYYY-MM-DD)"
-              placeholderTextColor={colors.textMuted}
-              value={s2Start}
-              onChangeText={setS2Start}
-              style={inputStyle}
-            />
-            <TextInput
-              placeholder="End date (YYYY-MM-DD)"
-              placeholderTextColor={colors.textMuted}
-              value={s2End}
-              onChangeText={setS2End}
-              style={inputStyle}
-            />
-            <Button title="Save Semester 2" onPress={() => void handleSave(2)} disabled={busy} />
-          </Card>
-        </>
-      )}
+            <Card padded style={{ gap: 10 }}>
+              <Typography variant="headingSm">Semester 2</Typography>
+              <TextInput
+                placeholder="Start date (YYYY-MM-DD)"
+                placeholderTextColor={colors.textMuted}
+                value={s2Start}
+                onChangeText={setS2Start}
+                style={inputStyle}
+              />
+              <TextInput
+                placeholder="End date (YYYY-MM-DD)"
+                placeholderTextColor={colors.textMuted}
+                value={s2End}
+                onChangeText={setS2End}
+                style={inputStyle}
+              />
+              <Button title="Save Semester 2" onPress={() => void handleSave(2)} disabled={busy} />
+            </Card>
+          </>
+        )}
 
-      <Card padded style={{ gap: 8 }}>
-        <Typography variant="headingSm">Course Run Completion</Typography>
-        <Typography variant="bodySmMuted">
-          Automatically mark any course runs past their end date (or extended date) as completed.
-        </Typography>
-        <Button
-          title="Auto-Complete Expired Runs"
-          variant="outline"
-          disabled={busy}
-          onPress={() => void handleAutoComplete()}
-        />
-      </Card>
-    </ScrollView>
+        <Card padded style={{ gap: 8 }}>
+          <Typography variant="headingSm">Course Run Completion</Typography>
+          <Typography variant="bodySmMuted">
+            Automatically mark any course runs past their end date (or extended date) as completed.
+          </Typography>
+          <Button
+            title="Auto-Complete Expired Runs"
+            variant="outline"
+            disabled={busy}
+            onPress={() => void handleAutoComplete()}
+          />
+        </Card>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

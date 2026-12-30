@@ -9,6 +9,18 @@ jest.mock('@/services/repeat-requests', () => ({
   decideRepeatRequest: jest.fn(),
 }));
 
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+}));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock('expo-linear-gradient', () => ({
+  LinearGradient: ({ children }: any) => children,
+}));
+jest.mock('@expo/vector-icons', () => ({
+  Ionicons: () => null,
+}));
 jest.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ token: 'admin-tok' }),
 }));

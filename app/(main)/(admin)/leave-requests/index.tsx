@@ -1,19 +1,27 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ActivityIndicator, FlatList, Pressable, Alert } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, FlatList, RefreshControl, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
+
+import { LoadError } from '@/components/composite/LoadError';
+import Button from '@/components/primitives/Button';
+import Card from '@/components/primitives/Card';
+import { EmptyState } from '@/components/primitives/EmptyState';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import Select from '@/components/primitives/Select';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
+import { StatusBadge } from '@/components/primitives/StatusBadge';
+import { Typography } from '@/components/primitives/Typography';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
-import Card from '@/components/primitives/Card';
-import Button from '@/components/primitives/Button';
-import TagChip from '@/components/primitives/TagChip';
-import Select from '@/components/primitives/Select';
-import { listLeaveRequests, adminDecideLeaveRequest } from '@/services/families';
-import { adminKeys } from '@/services/cache/keys-admin';
 import type { LeaveRequest } from '@/schemas/leave';
+import { adminKeys } from '@/services/cache/keys-admin';
+import { adminDecideLeaveRequest, listLeaveRequests } from '@/services/families';
 
 export default function AdminLeaveRequests() {
   const { token } = useAuth();
-  const { colors } = useThemeTokens();
+  const { colors, spacing } = useThemeTokens();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [items, setItems] = useState<LeaveRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -21,10 +29,13 @@ export default function AdminLeaveRequests() {
   const [filter, setFilter] = useState<'pending' | 'closed'>('pending');
   const [decidingId, setDecidingId] = useState<string | null>(null);
 
-  async function load() {
+  const horizontalPad = spacing?.[4] ?? 16;
+
+  const load = useCallback(async () => {
     if (!token) return;
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
       const res = await listLeaveRequests(token);
       setItems(res?.items || []);
     } catch (e: any) {
@@ -32,9 +43,11 @@ export default function AdminLeaveRequests() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [token]);
 
-  useEffect(() => { load(); }, [token]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const filtered = useMemo(() => {
     return items.filter((r) => {
@@ -43,7 +56,10 @@ export default function AdminLeaveRequests() {
     });
   }, [items, filter]);
 
-  async function decide(id: string, decision: { admin_approved?: boolean; father_approved?: boolean; mother_approved?: boolean }) {
+  async function decide(
+    id: string,
+    decision: { admin_approved?: boolean; father_approved?: boolean; mother_approved?: boolean },
+  ) {
     if (!token) return;
     try {
       setDecidingId(id);
@@ -62,55 +78,99 @@ export default function AdminLeaveRequests() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, padding: 16 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-        <Text style={{ fontSize: 18, fontWeight: '700', color: colors.charcoal }}>Leave Requests</Text>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ProfessionalHeader
+        title="Leave Requests"
+        subtitle="Review family leave approvals"
+        icon="exit-outline"
+        onBack={() => router.back()}
+      />
+
+      <View style={{ paddingHorizontal: horizontalPad, paddingTop: 12, paddingBottom: 8 }}>
         <Select
           value={filter}
           onChange={(v) => setFilter(v as 'pending' | 'closed')}
-          options={[{ label: 'Pending', value: 'pending' }, { label: 'Closed', value: 'closed' }]}
+          options={[
+            { label: 'Pending', value: 'pending' },
+            { label: 'Closed', value: 'closed' },
+          ]}
         />
       </View>
-      {loading ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator />
+
+      {loading && items.length === 0 ? (
+        <View style={{ padding: horizontalPad }}>
+          <ListSkeleton count={3} />
         </View>
-      ) : error ? (
-        <View style={{ padding: 12 }}>
-          <Card padded>
-            <Text style={{ color: colors.statusError }}>{error}</Text>
-          </Card>
+      ) : error && items.length === 0 ? (
+        <View style={{ padding: horizontalPad }}>
+          <LoadError message={error} onRetry={() => void load()} />
         </View>
       ) : (
         <FlatList
           data={filtered}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingBottom: 24 }}
+          contentContainerStyle={{ padding: horizontalPad, paddingBottom: 32, gap: 12 }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={loading && items.length > 0}
+              onRefresh={() => void load()}
+              tintColor={colors.primary}
+              colors={[colors.primary]}
+            />
+          }
+          ListEmptyComponent={
+            <EmptyState
+              icon="exit-outline"
+              title="No leave requests"
+              description="No leave requests in this view."
+            />
+          }
           renderItem={({ item }) => {
             const isClosed = !!(item.resolved_at || item.cancelled_at);
             const pending = !isClosed;
             return (
-              <Card padded style={{ marginBottom: 12, borderColor: colors.borderSubtle, borderWidth: 1 }}>
-                <Text style={{ color: colors.charcoal, fontWeight: '600', marginBottom: 4 }}>Request {item.id.slice(0, 8)}…</Text>
-                <Text style={{ color: colors.textMuted, marginBottom: 8 }}>{item.description || 'No description'}</Text>
+              <Card padded style={{ gap: 8, borderColor: colors.borderSubtle, borderWidth: 1 }}>
+                <Typography variant="headingSm" style={{ color: colors.charcoal }}>
+                  Request {item.id.slice(0, 8)}…
+                </Typography>
+                <Typography variant="bodySmMuted">
+                  {item.description || 'No description'}
+                </Typography>
                 {(item.warnings ?? []).length ? (
-                  <View accessibilityRole="alert" style={{ borderRadius: 8, padding: 10, marginBottom: 8, backgroundColor: colors.surfaceAlt }}>
-                    <Text style={{ color: colors.statusError, fontWeight: '600', marginBottom: 4 }}>Approval warnings</Text>
-                    {(item.warnings ?? []).map((warning, index) => <Text key={`${item.id}-warning-${index}`} style={{ color: colors.textMuted, marginBottom: 2 }}>• {warning}</Text>)}
+                  <View accessibilityRole="alert" style={{ borderRadius: 8, padding: 10, backgroundColor: colors.surfaceAlt, gap: 2 }}>
+                    <Typography variant="bodySm" style={{ color: colors.statusError, fontWeight: '600' }}>
+                      Approval warnings
+                    </Typography>
+                    {(item.warnings ?? []).map((warning, index) => (
+                      <Typography key={`${item.id}-warning-${index}`} variant="bodySmMuted">
+                        • {warning}
+                      </Typography>
+                    ))}
                   </View>
                 ) : null}
-                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-                  <TagChip label={`Father ${item.father_approved ? 'approved' : 'pending'}`} tone={item.father_approved ? 'success' : 'neutral'} size="sm" />
-                  <TagChip label={`Mother ${item.mother_approved ? 'approved' : 'pending'}`} tone={item.mother_approved ? 'success' : 'neutral'} size="sm" />
-                  <TagChip label={`Admin ${item.admin_approved ? 'approved' : 'pending'}`} tone={item.admin_approved ? 'success' : 'neutral'} size="sm" />
-                  {isClosed && (item.cancelled_at ? (
-                    <TagChip label="Cancelled" tone="neutral" size="sm" />
-                  ) : (
-                    <TagChip label="Resolved" tone="success" size="sm" />
-                  ))}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  <StatusBadge
+                    label={`Father ${item.father_approved ? 'approved' : 'pending'}`}
+                    tone={item.father_approved ? 'success' : 'neutral'}
+                  />
+                  <StatusBadge
+                    label={`Mother ${item.mother_approved ? 'approved' : 'pending'}`}
+                    tone={item.mother_approved ? 'success' : 'neutral'}
+                  />
+                  <StatusBadge
+                    label={`Admin ${item.admin_approved ? 'approved' : 'pending'}`}
+                    tone={item.admin_approved ? 'success' : 'neutral'}
+                  />
+                  {isClosed ? (
+                    <StatusBadge
+                      label={item.cancelled_at ? 'Cancelled' : 'Resolved'}
+                      tone={item.cancelled_at ? 'neutral' : 'success'}
+                    />
+                  ) : null}
                 </View>
                 {pending ? (
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
                     <Button
                       title={decidingId === item.id ? 'Approving…' : 'Approve'}
                       onPress={() => {
@@ -122,10 +182,14 @@ export default function AdminLeaveRequests() {
                         const leaderStatus = needsCosign
                           ? '\n\nOne or both family leaders have not approved. Admin approval may resolve the request without both approvals.'
                           : '';
-                        Alert.alert('Confirm leave approval', `${impact}${leaderStatus}\n\nApprove this request and remove the student from the family?`, [
-                          { text: 'Cancel', style: 'cancel' },
-                          { text: 'Approve', style: 'destructive', onPress: () => decide(item.id, { admin_approved: true }) },
-                        ]);
+                        Alert.alert(
+                          'Confirm leave approval',
+                          `${impact}${leaderStatus}\n\nApprove this request and remove the student from the family?`,
+                          [
+                            { text: 'Cancel', style: 'cancel' },
+                            { text: 'Approve', style: 'destructive', onPress: () => decide(item.id, { admin_approved: true }) },
+                          ],
+                        );
                       }}
                       loading={decidingId === item.id}
                     />
@@ -136,8 +200,12 @@ export default function AdminLeaveRequests() {
                     />
                   </View>
                 ) : (
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <Button title="Reopen" variant="outline" onPress={() => decide(item.id, { admin_approved: false })} />
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                    <Button
+                      title="Reopen"
+                      variant="outline"
+                      onPress={() => decide(item.id, { admin_approved: false })}
+                    />
                   </View>
                 )}
               </Card>
