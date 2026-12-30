@@ -1,38 +1,41 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, Pressable, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useThemeTokens } from '@/contexts/ThemeContext';
-import { Typography } from '@/components/primitives/Typography';
-import Card from '@/components/primitives/Card';
-import { useAuth } from '@/contexts/AuthContext';
-import Button from '@/components/primitives/Button';
+import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
+
 import AttendanceScreen from '@/components/AttendanceScreen';
 import ProfileHeader from '@/components/composite/ProfileHeader';
-import { getMyProfile, getProfilePhotoSignedUrl } from '@/services/profile';
-import { useFocusEffect } from '@react-navigation/native';
+import Button from '@/components/primitives/Button';
+import Card from '@/components/primitives/Card';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import { StatusBadge } from '@/components/primitives/StatusBadge';
+import { Typography } from '@/components/primitives/Typography';
+import { useAuth } from '@/contexts/AuthContext';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 import type { Profile } from '@/schemas/profile';
+import { getMyProfile, getProfilePhotoSignedUrl } from '@/services/profile';
 import { formatMemberIdentity } from '@/utils/ethiopian-calendar';
 
-// Helper function to format academic year
-function formatAcademicYear(year: string | null | undefined): string {
-  if (!year) return 'Not specified';
-  return year.charAt(0).toUpperCase() + year.slice(1).replace(/_/g, ' ');
-}
-
-// Helper function to format department
 function formatDepartment(dept: string | null | undefined): string {
   if (!dept) return 'Not specified';
   return dept.charAt(0).toUpperCase() + dept.slice(1).replace(/_/g, ' ');
 }
 
-// Helper function to get full name
 function getFullName(profile: Profile | null): string {
   if (!profile) return 'Your Profile';
   const first = profile.first_name?.trim() || '';
   const last = profile.last_name?.trim() || '';
   const fullName = `${first} ${last}`.trim();
   return fullName || profile.email || 'Your Profile';
+}
+
+interface HubLink {
+  key: string;
+  title: string;
+  subtitle: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  route: string;
 }
 
 export default function HubScreen() {
@@ -42,6 +45,7 @@ export default function HubScreen() {
   const [showAttendance, setShowAttendance] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const isGraduated = authGraduated || profile?.account_verified === 'graduated';
 
   const loadProfile = useCallback(async () => {
@@ -50,7 +54,6 @@ export default function HubScreen() {
       const res = await getMyProfile(token);
       setProfile(res.profile);
 
-      // Try to get signed URL if profile has an image path (more reliable than public URL)
       if (res.profile.profile_image_path) {
         try {
           const signedResponse = await getProfilePhotoSignedUrl(token, 3600);
@@ -58,73 +61,131 @@ export default function HubScreen() {
             setProfileImageUrl(signedResponse.url);
             return;
           }
-        } catch (signedErr) {
-          console.warn('Failed to get signed URL, falling back to public URL:', signedErr);
+        } catch {
+          // Fall back to public URL
         }
       }
 
-      // Fallback to public URL
       setProfileImageUrl((res.profile.profile_image_url as string) || null);
-    } catch { }
+    } catch {
+      // Keep last known profile state
+    }
   }, [token]);
 
-  useEffect(() => { loadProfile(); }, [loadProfile]);
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
+
   useFocusEffect(
     useCallback(() => {
-      // Refresh when returning to this screen
-      loadProfile();
-    }, [loadProfile])
+      void loadProfile();
+    }, [loadProfile]),
   );
 
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await loadProfile();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadProfile]);
+
   if (showAttendance) {
-    return (
-      <AttendanceScreen
-        onBack={() => setShowAttendance(false)}
-      />
-    );
+    return <AttendanceScreen onBack={() => setShowAttendance(false)} />;
   }
+
+  const hubLinks: HubLink[] = [
+    {
+      key: 'yearly-wrap',
+      title: 'Yearly Wrap & History',
+      subtitle: 'Review your courses, attendance, events, family, and batch history by year.',
+      icon: 'sparkles-outline',
+      route: '/(main)/hub/yearly-wrap',
+    },
+    {
+      key: 'my-family',
+      title: 'My Family',
+      subtitle: 'See your family and members.',
+      icon: 'people-outline',
+      route: '/(main)/hub/my-family',
+    },
+    {
+      key: 'my-courses',
+      title: 'My Courses',
+      subtitle: 'Browse your enrolled courses and on-demand resources.',
+      icon: 'book-outline',
+      route: '/(main)/hub/my-courses',
+    },
+    ...(!isGraduated
+      ? [
+          {
+            key: 'register-course',
+            title: 'Register for a Course',
+            subtitle: 'See the courses open to your batch, or scan a registration QR.',
+            icon: 'add-circle-outline' as const,
+            route: '/(main)/hub/register-course',
+          },
+          {
+            key: 'course-invitations',
+            title: 'Course Invitations',
+            subtitle: 'Accept or decline course registration requests for your batch.',
+            icon: 'mail-unread-outline' as const,
+            route: '/(main)/hub/course-invitations',
+          },
+        ]
+      : []),
+    {
+      key: 'scorecard',
+      title: 'Attendance Scorecard',
+      subtitle: 'Separate figures for your course sessions and events attended.',
+      icon: 'stats-chart-outline',
+      route: '/(main)/hub/scorecard',
+    },
+  ];
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {/* Header with QR Scanner Button */}
-      <View style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 20,
-        paddingTop: 56,
-        paddingBottom: 16
-      }}>
-        <Typography variant="headingLg">My Hub</Typography>
-        {!isGraduated ? (
-          <Pressable
-            accessibilityLabel="Open QR scanner"
-            onPress={() => setShowAttendance(true)}
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              backgroundColor: colors.accent,
-              alignItems: 'center',
-              justifyContent: 'center',
-              shadowColor: colors.shadowTint,
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.1,
-              shadowRadius: 4,
-              elevation: 3,
-            }}
-          >
-            <Ionicons name="qr-code" size={24} color={colors.surface} />
-          </Pressable>
-        ) : null}
-      </View>
+      <ProfessionalHeader
+        title="My Hub"
+        subtitle={isGraduated ? 'Alumni · Read-Only' : 'Profile, courses, family & attendance'}
+        icon="person-circle-outline"
+        rightActions={
+          !isGraduated ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open QR scanner"
+              onPress={() => setShowAttendance(true)}
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                backgroundColor: 'rgba(255,255,255,0.22)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="qr-code" size={22} color="#FFFFFF" />
+            </Pressable>
+          ) : undefined
+        }
+      />
 
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 72 }}
+        contentContainerStyle={{ padding: spacing[4], gap: spacing[3], paddingBottom: 112 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void handleRefresh()}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+        showsVerticalScrollIndicator={false}
       >
         {isGraduated ? (
-          <Card className="mb-4" style={{ borderColor: colors.borderSubtle, borderWidth: 1 }}>
+          <Card style={{ borderColor: colors.borderSubtle, borderWidth: 1 }}>
             <Typography variant="headingSm" style={{ marginBottom: 4 }}>
               Graduated · Read-Only
             </Typography>
@@ -135,17 +196,16 @@ export default function HubScreen() {
             </Typography>
           </Card>
         ) : null}
-        <Card className="mb-4">
+
+        <Card>
           <ProfileHeader
             title={getFullName(profile)}
             subtitle={profile?.email || undefined}
             imageUrl={profileImageUrl}
           />
 
-          {/* Profile Information Section */}
           <View style={{ marginTop: spacing[4], gap: spacing[3] }}>
-            {/* Email */}
-            {profile?.email && (
+            {profile?.email ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
                 <Ionicons name="mail-outline" size={18} color={colors.textMuted} />
                 <View style={{ flex: 1 }}>
@@ -153,10 +213,9 @@ export default function HubScreen() {
                   <Typography variant="body">{profile.email}</Typography>
                 </View>
               </View>
-            )}
+            ) : null}
 
-            {/* Phone */}
-            {profile?.phone && (
+            {profile?.phone ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
                 <Ionicons name="call-outline" size={18} color={colors.textMuted} />
                 <View style={{ flex: 1 }}>
@@ -164,21 +223,24 @@ export default function HubScreen() {
                   <Typography variant="body">{profile.phone}</Typography>
                 </View>
               </View>
-            )}
+            ) : null}
 
-            {/* Member ID, Batch & Year */}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
               <Ionicons name="school-outline" size={18} color={colors.textMuted} />
               <View style={{ flex: 1 }}>
                 <Typography variant="bodySmMuted" style={{ marginBottom: 2 }}>Member ID & Batch</Typography>
                 <Typography variant="body">
-                  {formatMemberIdentity(profile?.member_id, profile?.batch_year, profile?.year_of_study, profile?.academic_year) || 'Not set — pick your batch in Edit Profile'}
+                  {formatMemberIdentity(
+                    profile?.member_id,
+                    profile?.batch_year,
+                    profile?.year_of_study,
+                    profile?.academic_year,
+                  ) || 'Not set — pick your batch in Edit Profile'}
                 </Typography>
               </View>
             </View>
 
-            {/* Department */}
-            {profile?.department && (
+            {profile?.department ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
                 <Ionicons name="library-outline" size={18} color={colors.textMuted} />
                 <View style={{ flex: 1 }}>
@@ -186,42 +248,36 @@ export default function HubScreen() {
                   <Typography variant="body">{formatDepartment(profile.department)}</Typography>
                 </View>
               </View>
-            )}
+            ) : null}
 
-            {/* Role */}
-            {profile?.role && (
+            {profile?.role ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
                 <Ionicons name="person-outline" size={18} color={colors.textMuted} />
                 <View style={{ flex: 1 }}>
                   <Typography variant="bodySmMuted" style={{ marginBottom: 2 }}>Role</Typography>
-                  <Typography variant="body">{profile.role.charAt(0).toUpperCase() + profile.role.slice(1)}</Typography>
+                  <Typography variant="body">
+                    {profile.role.charAt(0).toUpperCase() + profile.role.slice(1)}
+                  </Typography>
                 </View>
               </View>
-            )}
+            ) : null}
 
-            {/* Profile Completion Status */}
-            <View style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: spacing[2],
-              marginTop: spacing[2],
-              paddingTop: spacing[3],
-              borderTopWidth: 1,
-              borderTopColor: colors.borderSubtle
-            }}>
-              <Ionicons
-                name={user?.profileComplete ? "checkmark-circle" : "alert-circle-outline"}
-                size={18}
-                color={user?.profileComplete ? colors.statusSuccess : colors.statusDraft}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginTop: spacing[2],
+                paddingTop: spacing[3],
+                borderTopWidth: 1,
+                borderTopColor: colors.borderSubtle,
+              }}
+            >
+              <Typography variant="bodySmMuted">Profile Status</Typography>
+              <StatusBadge
+                label={user?.profileComplete ? 'Complete' : 'Incomplete'}
+                tone={user?.profileComplete ? 'success' : 'warning'}
               />
-              <View style={{ flex: 1 }}>
-                <Typography variant="bodySmMuted" style={{ marginBottom: 2 }}>Profile Status</Typography>
-                <Typography variant="body" style={{
-                  color: user?.profileComplete ? colors.statusSuccess : colors.statusDraft
-                }}>
-                  {user?.profileComplete ? 'Complete' : 'Incomplete'}
-                </Typography>
-              </View>
             </View>
           </View>
 
@@ -230,58 +286,58 @@ export default function HubScreen() {
               <Button
                 title="Edit Profile"
                 variant="solid"
+                fullWidth
                 onPress={() => router.push('/(main)/more/settings/profile' as any)}
               />
             ) : null}
-            <Button title="Logout" variant="outline" onPress={() => signOut()} />
+            <Button title="Logout" variant="outline" fullWidth onPress={() => signOut()} />
           </View>
         </Card>
-        <Card className="mb-4">
-          <Typography variant="body" className="font-inter-semibold text-base mb-1">Yearly Wrap & History</Typography>
-          <Typography variant="bodySmMuted" className="mb-2">Review your courses, attendance, events, family, and batch history by year.</Typography>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/yearly-wrap' as any)}>
-            <Typography variant="body" className="text-primary">Open</Typography>
-          </Pressable>
-        </Card>
-        <Card className="mb-4">
-          <Typography variant="body" className="font-inter-semibold text-base mb-1">My Family</Typography>
-          <Typography variant="bodySmMuted" className="mb-2">See your family and members.</Typography>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/my-family' as any)}>
-            <Typography variant="body" className="text-primary">Open</Typography>
-          </Pressable>
-        </Card>
-        <Card className="mb-4">
-          <Typography variant="body" className="font-inter-semibold text-base mb-1">My Courses</Typography>
-          <Typography variant="bodySmMuted" className="mb-2">Browse your enrolled courses and on-demand resources.</Typography>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/my-courses' as any)}>
-            <Typography variant="body" className="text-primary">Open</Typography>
-          </Pressable>
-        </Card>
-        {!isGraduated ? (
-          <Card className="mb-4">
-            <Typography variant="body" className="font-inter-semibold text-base mb-1">Register for a Course</Typography>
-            <Typography variant="bodySmMuted" className="mb-2">See the courses open to your batch, or scan a registration QR.</Typography>
-            <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/register-course' as any)}>
-              <Typography variant="body" className="text-primary">Open</Typography>
+
+        {hubLinks.map(link => (
+          <Card key={link.key} padded={false} style={{ overflow: 'hidden' }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${link.title}. ${link.subtitle}`}
+              android_ripple={{ color: colors.surfacePressed }}
+              onPress={() => router.push(link.route as any)}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                minHeight: 68,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                gap: 14,
+                backgroundColor: pressed ? colors.surfaceHover : 'transparent',
+              })}
+            >
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 12,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: colors.primary + '16',
+                }}
+              >
+                <Ionicons name={link.icon} size={22} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Typography
+                  variant="bodyMd"
+                  style={{ color: colors.charcoal, fontFamily: 'Inter_600SemiBold' }}
+                >
+                  {link.title}
+                </Typography>
+                <Typography variant="bodySmMuted" numberOfLines={2}>
+                  {link.subtitle}
+                </Typography>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
             </Pressable>
           </Card>
-        ) : null}
-        {!isGraduated ? (
-          <Card className="mb-4">
-            <Typography variant="body" className="font-inter-semibold text-base mb-1">Course Invitations</Typography>
-            <Typography variant="bodySmMuted" className="mb-2">Accept or decline course registration requests for your batch.</Typography>
-            <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/course-invitations' as any)}>
-              <Typography variant="body" className="text-primary">Open</Typography>
-            </Pressable>
-          </Card>
-        ) : null}
-        <Card>
-          <Typography variant="body" className="font-inter-semibold text-base mb-1">Attendance Scorecard</Typography>
-          <Typography variant="bodySmMuted" className="mb-2">Separate figures for your course sessions and events attended.</Typography>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/(main)/hub/scorecard' as any)}>
-            <Typography variant="body" className="text-primary">Open</Typography>
-          </Pressable>
-        </Card>
+        ))}
       </ScrollView>
     </View>
   );

@@ -1,30 +1,43 @@
-import React, { useState } from 'react';
-import { Alert, ScrollView, RefreshControl, Pressable, View, ActivityIndicator } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, RefreshControl, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 
-import AnimatedFloatingButton from '@/components/primitives/AnimatedFloatingButton';
-import { Typography } from '@/components/primitives/Typography';
 import EnhancedEventCard from '@/components/cards/EnhancedEventCard';
 import EventsHeader from '@/components/composite/events/EventsHeader';
+import { LoadError } from '@/components/composite/LoadError';
+import AnimatedFloatingButton from '@/components/primitives/AnimatedFloatingButton';
+import Button from '@/components/primitives/Button';
+import { EmptyState } from '@/components/primitives/EmptyState';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useEventsList } from '@/hooks/useEventsList';
-import { runDueEventReminders } from '@/services/events/eventsAdmin';
 import type { EventWhen } from '@/schemas/events';
+import type { EventSummary } from '@/services/events/events';
+import { runDueEventReminders } from '@/services/events/eventsAdmin';
 import { errorMessage } from '@/utils/error-message';
 
 export default function EventsScreen() {
   const [when, setWhen] = useState<EventWhen>('upcoming');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [runningReminders, setRunningReminders] = useState(false);
   const { user, token } = useAuth();
   const { colors } = useThemeTokens();
   const router = useRouter();
   const isAdmin = user?.role === 'admin';
-  const [runningReminders, setRunningReminders] = useState(false);
   const list = useEventsList(when);
   const events = list.items;
 
-  const handleRunReminders = async () => {
+  const filteredEvents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return events;
+    return events.filter(ev => {
+      const hay = `${ev.title || ''} ${ev.location || ''} ${ev.description || ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [events, searchQuery]);
+
+  const handleRunReminders = useCallback(async () => {
     if (!token || runningReminders) return;
     setRunningReminders(true);
     try {
@@ -35,164 +48,166 @@ export default function EventsScreen() {
     } finally {
       setRunningReminders(false);
     }
-  };
+  }, [token, runningReminders]);
+
+  const handleOpenEvent = useCallback(
+    (id: string) => {
+      router.push({ pathname: '/(main)/events/[id]', params: { id } } as any);
+    },
+    [router],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: EventSummary }) => (
+      <EnhancedEventCard
+        title={item.title}
+        starts_at={item.starts_at}
+        location={item.location || undefined}
+        description={item.description || undefined}
+        attended={Boolean(item.attended)}
+        onPress={() => handleOpenEvent(item.id)}
+      />
+    ),
+    [handleOpenEvent],
+  );
+
+  const header = useMemo(
+    () => (
+      <View>
+        <EventsHeader
+          when={when}
+          onChange={setWhen}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+        />
+        {isAdmin ? (
+          <View style={{ paddingHorizontal: 20, marginBottom: 8, alignItems: 'flex-end' }}>
+            <Button
+              title={runningReminders ? 'Sending Reminders…' : 'Send Due Reminders'}
+              variant="outline"
+              size="sm"
+              loading={runningReminders}
+              disabled={runningReminders}
+              onPress={() => void handleRunReminders()}
+            />
+          </View>
+        ) : null}
+      </View>
+    ),
+    [when, searchQuery, isAdmin, runningReminders, handleRunReminders],
+  );
+
+  const isFiltered = searchQuery.trim().length > 0;
+
+  const emptyComponent = useMemo(() => {
+    if (list.loading && events.length === 0) {
+      return (
+        <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
+          <ListSkeleton count={4} />
+        </View>
+      );
+    }
+    if (list.error && events.length === 0) {
+      return (
+        <LoadError
+          message={errorMessage(list.error, 'Failed to load events.')}
+          onRetry={() => void list.refresh()}
+        />
+      );
+    }
+    if (isFiltered && filteredEvents.length === 0 && events.length > 0) {
+      return (
+        <EmptyState
+          compact
+          icon="search-outline"
+          title="No Matching Events"
+          description={`No ${when} events match “${searchQuery.trim()}”.`}
+          action={
+            <Button
+              title="Clear search"
+              variant="outline"
+              onPress={() => setSearchQuery('')}
+            />
+          }
+        />
+      );
+    }
+    if (list.isEmpty) {
+      return (
+        <EmptyState
+          compact
+          icon="calendar-outline"
+          title={when === 'upcoming' ? 'No Upcoming Events' : 'No Past Events'}
+          description={
+            when === 'upcoming'
+              ? 'Check back later for upcoming fellowship events and activities.'
+              : 'Events that have taken place will appear here.'
+          }
+        />
+      );
+    }
+    return null;
+  }, [list.loading, list.error, list.isEmpty, list.refresh, events.length, isFiltered, filteredEvents.length, when, searchQuery]);
+
+  const footerComponent = useMemo(() => {
+    if (list.loadingMore) {
+      return (
+        <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+          <ActivityIndicator size="small" color={colors.primary} />
+        </View>
+      );
+    }
+    if (list.hasMore && !isFiltered) {
+      return (
+        <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
+          <Button
+            title="Load More Events"
+            variant="outline"
+            fullWidth
+            onPress={() => void list.loadMore()}
+          />
+        </View>
+      );
+    }
+    return null;
+  }, [list.loadingMore, list.hasMore, list.loadMore, isFiltered, colors.primary]);
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingBottom: 100 }}
-      refreshControl={<RefreshControl refreshing={list.refreshing} onRefresh={() => void list.refresh()} />}
-    >
-      <EventsHeader when={when} onChange={setWhen} />
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <FlatList
+        data={filteredEvents}
+        keyExtractor={item => item.id}
+        renderItem={renderItem}
+        ListHeaderComponent={header}
+        ListEmptyComponent={emptyComponent}
+        ListFooterComponent={footerComponent}
+        contentContainerStyle={{ paddingBottom: 112, flexGrow: 1 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={list.refreshing}
+            onRefresh={() => void list.refresh()}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+        onEndReached={() => {
+          if (list.hasMore && !list.loadingMore && !isFiltered) {
+            void list.loadMore();
+          }
+        }}
+        onEndReachedThreshold={0.4}
+        removeClippedSubviews
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      />
 
       {isAdmin ? (
-        <View style={{ paddingHorizontal: 20, marginBottom: 8, alignItems: 'flex-end' }}>
-          <Pressable
-            accessibilityRole="button"
-            disabled={runningReminders}
-            onPress={() => void handleRunReminders()}
-            style={{
-              paddingHorizontal: 14,
-              paddingVertical: 8,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: colors.primary,
-              backgroundColor: colors.surface,
-              opacity: runningReminders ? 0.6 : 1,
-            }}
-          >
-            <Typography variant="bodySm" style={{ color: colors.primary, fontWeight: '600' }}>
-              {runningReminders ? 'Sending Reminders…' : 'Send Due Reminders'}
-            </Typography>
-          </Pressable>
-        </View>
-      ) : null}
-
-      {/* Loading State */}
-      {list.loading && events.length === 0 && (
-        <View>
-          {[0, 1, 2, 3].map(i => (
-            <EnhancedEventCard key={i} title="" starts_at="" onPress={() => {}} loading={true} />
-          ))}
-        </View>
-      )}
-
-      {/* Error State */}
-      {list.error && events.length === 0 && !list.loading && (
-        <View style={{
-          backgroundColor: colors.surfaceElevated,
-          borderRadius: 20,
-          margin: 20,
-          padding: 24,
-          alignItems: 'center',
-          borderWidth: 1,
-          borderColor: colors.danger,
-        }}>
-          <Typography variant="bodySm" style={{ color: colors.danger, textAlign: 'center', marginBottom: 12 }}>
-            {errorMessage(list.error, 'Failed to load events.')}
-          </Typography>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Try loading events again"
-            onPress={() => void list.refresh()}
-            style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.primary, minHeight: 44, justifyContent: 'center' }}
-          >
-            <Typography style={{ color: colors.surface, fontFamily: 'Inter_600SemiBold' }}>Try again</Typography>
-          </Pressable>
-        </View>
-      )}
-
-      {/* Empty State */}
-      {list.isEmpty && (
-        <View style={{
-          backgroundColor: colors.surfaceElevated,
-          borderRadius: 20,
-          margin: 20,
-          padding: 32,
-          alignItems: 'center',
-          borderWidth: 2,
-          borderColor: colors.primary + '40',
-          borderStyle: 'dashed',
-        }}>
-          <View style={{
-            width: 80,
-            height: 80,
-            borderRadius: 40,
-            backgroundColor: colors.primary + '20',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 16,
-          }}>
-            <Typography style={{ fontSize: 32 }}>📅</Typography>
-          </View>
-          <Typography
-            variant="headingSm"
-            style={{ color: colors.charcoal, textAlign: 'center', marginBottom: 8, fontFamily: 'Inter_600SemiBold' }}
-          >
-            {when === 'upcoming' ? 'No Upcoming Events' : 'No Past Events'}
-          </Typography>
-          <Typography variant="bodySmMuted" style={{ color: colors.textMuted, textAlign: 'center', lineHeight: 20 }}>
-            {when === 'upcoming'
-              ? 'Check back later for exciting events and activities!'
-              : 'Events that have happened will appear here.'}
-          </Typography>
-        </View>
-      )}
-
-      {/* Events List */}
-      {events.map(event => (
-        <EnhancedEventCard
-          key={event.id}
-          title={event.title}
-          starts_at={event.starts_at}
-          location={event.location || undefined}
-          description={event.description || undefined}
-          attended={Boolean(event.attended)}
-          onPress={() => router.push({ pathname: '/(main)/events/[id]', params: { id: event.id } } as any)}
-        />
-      ))}
-
-      {/* Load More */}
-      {list.hasMore && (
-        <View style={{ paddingHorizontal: 20, marginTop: 8 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Load more events"
-            onPress={() => void list.loadMore()}
-            disabled={list.loadingMore}
-            style={{
-              backgroundColor: colors.surfaceElevated,
-              borderRadius: 12,
-              padding: 16,
-              alignItems: 'center',
-              borderWidth: 1,
-              borderColor: colors.primary + '40',
-              flexDirection: 'row',
-              justifyContent: 'center',
-            }}
-          >
-            {list.loadingMore ? (
-              <ActivityIndicator size="small" color={colors.primary} />
-            ) : (
-              <>
-                <Typography style={{ color: colors.primary, fontFamily: 'Inter_600SemiBold', marginRight: 8 }}>
-                  Load More Events
-                </Typography>
-                <Ionicons name="chevron-down" size={16} color={colors.primary} />
-              </>
-            )}
-          </Pressable>
-        </View>
-      )}
-
-      {/* Animated Floating Action Button for Admin */}
-      {isAdmin && (
         <AnimatedFloatingButton
           onPress={() => router.push({ pathname: '/(main)/events/create' } as any)}
           icon="add"
           colors={colors}
         />
-      )}
-    </ScrollView>
+      ) : null}
+    </View>
   );
 }
