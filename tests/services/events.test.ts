@@ -109,14 +109,17 @@ describe('events service', () => {
 
   it('refreshes event lists and home events after a delete', async () => {
     const client = getQueryClient();
-    const spy = jest.spyOn(client, 'invalidateQueries');
+    const invalidateSpy = jest.spyOn(client, 'invalidateQueries');
+    const removeSpy = jest.spyOn(client, 'removeQueries');
     apiDelete.mockResolvedValueOnce(undefined);
 
     await deleteEvent('e1', 'tok');
 
     expect(apiDelete).toHaveBeenCalledWith('/events/e1', 'tok');
-    expect(spy).toHaveBeenCalledWith({ queryKey: eventKeys.all });
-    expect(spy).toHaveBeenCalledWith({ queryKey: contentKeys.home.events() });
+    expect(removeSpy).toHaveBeenCalledWith({ queryKey: eventKeys.detail('e1') });
+    expect(removeSpy).toHaveBeenCalledWith({ queryKey: eventKeys.attendees('e1') });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: eventKeys.lists() });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: contentKeys.home.events() });
   });
 
   it('refreshes event lists after an update', async () => {

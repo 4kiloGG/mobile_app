@@ -15,11 +15,11 @@ const page = (ids: string[], next_cursor: string | null = null) => ({
 describe('useEventsList', () => {
   beforeEach(() => {
     jest.resetAllMocks();
-    jest.mocked(listEvents).mockImplementation(async params => {
-      if (params.when === 'past') {
+    jest.mocked(listEvents).mockImplementation(async (params: any) => {
+      if (params?.when === 'past') {
         return params.cursor ? page(['p2']) : page(['p1'], 'past-cursor');
       }
-      return params.cursor ? page(['u2']) : page(['u1'], 'upcoming-cursor');
+      return params?.cursor ? page(['u2']) : page(['u1'], 'upcoming-cursor');
     });
   });
 

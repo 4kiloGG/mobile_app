@@ -70,7 +70,7 @@ export type CourseRegistrationRequestItem = z.infer<typeof courseRegistrationReq
 
 export const courseRegistrationRequestListResponseSchema = z.object({
   items: z.array(courseRegistrationRequestItemSchema),
-  telegram_counts: z.record(z.string(), z.number().int().nonnegative()).optional(),
+  telegram_counts: z.record(z.string(), z.number().int().nonnegative()).nullable().optional(),
 });
 export type CourseRegistrationRequestListResponse = z.infer<typeof courseRegistrationRequestListResponseSchema>;
 

@@ -59,8 +59,6 @@ export function useCourseSchedule(
       return getCurrentSessionWindow(offeringId, token);
     },
     enabled: windowEnabled,
-    // Keep the visible scan action in sync as an offering window opens or closes.
-    refetchInterval: windowEnabled ? 30_000 : false,
   });
 
   const refresh = useCallback(async () => {

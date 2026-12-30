@@ -187,20 +187,22 @@ export default function QRCodeGenerator({
     fetchQRRef.current = fetchQR;
   }, [fetchQR]);
 
-  // Auto-fetch when the modal opens; cancel pending timers/requests when closed
+  // Auto-fetch when the modal opens; cancel pending timers/requests and clear stale codes when closed or target changes
   useEffect(() => {
     if (!visible) {
       requestIdRef.current += 1;
       clearTimers();
+      setCurrentQR(null);
       setSecondsLeft(null);
       return;
     }
+    setCurrentQR(null);
     void fetchQRRef.current({ silent: false });
     return () => {
       requestIdRef.current += 1;
       clearTimers();
     };
-  }, [visible, targetId, targetType, token, clearTimers]);
+  }, [visible, targetId, targetType, token, clearTimers, setCurrentQR]);
 
   // A phone coming back from the background may have slept through the refresh timer.
   useEffect(() => {

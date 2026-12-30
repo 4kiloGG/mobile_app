@@ -23,6 +23,13 @@ const targets: { value: BroadcastTargetType; label: string }[] = [
 ];
 const priorities: BroadcastPriority[] = ['low', 'medium', 'high', 'urgent'];
 
+const getErrorMessage = (error: unknown, fallback: string): string => {
+  if (error && typeof error === 'object' && 'message' in error && typeof (error as any).message === 'string' && (error as any).message) {
+    return (error as any).message;
+  }
+  return fallback;
+};
+
 export default function AdminBroadcastScreen() {
   const { token } = useAuth();
   const { colors, spacing } = useThemeTokens();
@@ -49,7 +56,7 @@ export default function AdminBroadcastScreen() {
       setHistory(recent);
       setStats(summary);
     } catch (error) {
-      Alert.alert('Broadcast history unavailable', error instanceof Error ? error.message : 'Could not load broadcast history.');
+      Alert.alert('Broadcast history unavailable', getErrorMessage(error, 'Could not load broadcast history.'));
     } finally {
       setLoading(false);
     }
@@ -65,7 +72,7 @@ export default function AdminBroadcastScreen() {
       const result = await previewBroadcastTargets(token, target);
       setPreviewCount(result.target_count);
     } catch (error) {
-      setPreviewError(error instanceof Error ? error.message : 'Could not preview recipients.');
+      setPreviewError(getErrorMessage(error, 'Could not preview recipients.'));
     }
   };
 
@@ -121,7 +128,7 @@ export default function AdminBroadcastScreen() {
         await loadHistory();
       }
     } catch (error) {
-      Alert.alert('Broadcast failed', error instanceof Error ? error.message : 'Could not send the broadcast.');
+      Alert.alert('Broadcast failed', getErrorMessage(error, 'Could not send the broadcast.'));
     } finally {
       sendingRef.current = false;
       setBusy(false);
@@ -163,7 +170,7 @@ export default function AdminBroadcastScreen() {
         {(['in_app', 'push', 'email'] as const).map(channel => (
           <View key={channel} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Typography variant="bodySm">{channel === 'in_app' ? 'In app' : channel.toUpperCase()}</Typography>
-            <Switch value={channels[channel]} onValueChange={value => setChannels(previous => ({ ...previous, [channel]: value }))} />
+            <Switch disabled={busy} value={channels[channel]} onValueChange={value => setChannels(previous => ({ ...previous, [channel]: value }))} />
           </View>
         ))}
         {target === 'specific_users' ? (

@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, View, Text, TextInput, Pressable, ScrollView } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Modal, View, Text, TextInput, Pressable } from 'react-native';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import Button from '@/components/primitives/Button';
 import { meetingDayEnum } from '@/schemas/courses';
@@ -16,19 +16,6 @@ export interface OfferingFormValues {
   release_offset_minutes?: number;
 }
 
-function initialOfferingValues(initial?: Partial<OfferingFormValues> & { course_id: string }): OfferingFormValues {
-  return {
-    course_id: initial?.course_id || '',
-    label: initial?.label || '',
-    cohort: initial?.cohort || '',
-    meeting_day: (initial?.meeting_day as any) || 'monday',
-    meeting_time: initial?.meeting_time || '09:00',
-    timezone: initial?.timezone || 'Africa/Addis_Ababa',
-    attendance_window_minutes: initial?.attendance_window_minutes ?? 30,
-    release_offset_minutes: initial?.release_offset_minutes ?? 0,
-  };
-}
-
 export default function OfferingForm({
   visible,
   onClose,
@@ -41,18 +28,19 @@ export default function OfferingForm({
   onSubmit: (values: OfferingFormValues) => Promise<void> | void;
 }) {
   const { colors } = useThemeTokens();
-  const [values, setValues] = useState<OfferingFormValues>(() => initialOfferingValues(initial));
+  const [values, setValues] = useState<OfferingFormValues>(() => ({
+    course_id: initial?.course_id || '',
+    label: initial?.label || '',
+    cohort: initial?.cohort || '',
+    meeting_day: (initial?.meeting_day as any) || 'monday',
+    meeting_time: initial?.meeting_time || '09:00',
+    timezone: initial?.timezone || 'Africa/Addis_Ababa',
+    attendance_window_minutes: initial?.attendance_window_minutes ?? 30,
+    release_offset_minutes: initial?.release_offset_minutes ?? 0,
+  }));
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const days = useMemo(() => (meetingDayEnum.options as unknown as string[]), []);
-
-  useEffect(() => {
-    if (visible) {
-      setValues(initialOfferingValues(initial));
-      setError(null);
-    }
-  }, [visible, initial?.course_id, initial?.label, initial?.cohort, initial?.meeting_day, initial?.meeting_time, initial?.timezone, initial?.attendance_window_minutes, initial?.release_offset_minutes]);
 
   function patch<K extends keyof OfferingFormValues>(k: K, v: OfferingFormValues[K]) {
     setValues((prev) => ({ ...prev, [k]: v }));
@@ -66,47 +54,26 @@ export default function OfferingForm({
           <Pressable onPress={onClose}><Text style={{ color: colors.primary }}>Close</Text></Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={{ gap:12, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-          <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: '600' }}>Offering label (optional)</Text>
+        <View style={{ gap:12 }}>
           <TextInput placeholder="Label (optional)" value={values.label ?? ''} onChangeText={(t)=>patch('label', t)} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderWidth:1, padding:12, borderRadius:8, color: colors.charcoal }} />
-          <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: '600' }}>Cohort (optional)</Text>
           <TextInput placeholder="Cohort (optional)" value={values.cohort ?? ''} onChangeText={(t)=>patch('cohort', t)} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderWidth:1, padding:12, borderRadius:8, color: colors.charcoal }} />
 
-          <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: '600' }}>Meeting day</Text>
-          <View style={{ flexDirection:'row', flexWrap: 'wrap', gap:8 }}>
+          <View style={{ flexDirection:'row', gap:8 }}>
             {days.map((d) => (
               <Pressable key={d} onPress={()=>patch('meeting_day', d as any)} style={{ paddingHorizontal:12, paddingVertical:6, borderRadius:16, borderWidth:1, borderColor: values.meeting_day===d? colors.primary: colors.borderSubtle, backgroundColor: values.meeting_day===d? colors.primary: colors.surface }}>
-                <Text style={{ color: values.meeting_day===d? colors.bg: colors.textSubtle, fontWeight:'700' }}>{d.charAt(0).toUpperCase() + d.slice(1)}</Text>
+                <Text style={{ color: values.meeting_day===d? colors.bg: colors.textSubtle, fontWeight:'700' }}>{d.slice(0,3)}</Text>
               </Pressable>
             ))}
           </View>
 
-          <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: '600' }}>Meeting time (24-hour, local to the timezone)</Text>
-          <TextInput placeholder="HH:MM, e.g. 09:00" value={values.meeting_time} onChangeText={(t)=>patch('meeting_time', t)} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderWidth:1, padding:12, borderRadius:8, color: colors.charcoal }} />
-          <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: '600' }}>Timezone (IANA name)</Text>
-          <TextInput placeholder="e.g. Africa/Addis_Ababa" value={values.timezone} onChangeText={(t)=>patch('timezone', t)} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderWidth:1, padding:12, borderRadius:8, color: colors.charcoal }} />
+          <TextInput placeholder="Meeting Time (HH:MM)" value={values.meeting_time} onChangeText={(t)=>patch('meeting_time', t)} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderWidth:1, padding:12, borderRadius:8, color: colors.charcoal }} />
+          <TextInput placeholder="Timezone" value={values.timezone} onChangeText={(t)=>patch('timezone', t)} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderWidth:1, padding:12, borderRadius:8, color: colors.charcoal }} />
 
-          <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: '600' }}>Attendance window after meeting (minutes)</Text>
-          <Text style={{ color: colors.textMuted, fontSize: 11 }}>How many minutes after the scheduled start attendance stays open (0–180).</Text>
-          <TextInput placeholder="30 minutes" keyboardType="numeric" value={String(values.attendance_window_minutes ?? 30)} onChangeText={(t)=>patch('attendance_window_minutes', Number(t||0))} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderWidth:1, padding:12, borderRadius:8, color: colors.charcoal }} />
-          <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: '600' }}>Release offset before meeting (minutes)</Text>
-          <Text style={{ color: colors.textMuted, fontSize: 11 }}>How many minutes before the scheduled start attendance opens (0–720).</Text>
-          <TextInput placeholder="0 minutes" keyboardType="numeric" value={String(values.release_offset_minutes ?? 0)} onChangeText={(t)=>patch('release_offset_minutes', Number(t||0))} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderWidth:1, padding:12, borderRadius:8, color: colors.charcoal }} />
+          <TextInput placeholder="Attendance window (min)" keyboardType="numeric" value={String(values.attendance_window_minutes ?? 30)} onChangeText={(t)=>patch('attendance_window_minutes', Number(t||0))} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderWidth:1, padding:12, borderRadius:8, color: colors.charcoal }} />
+          <TextInput placeholder="Release offset (min)" keyboardType="numeric" value={String(values.release_offset_minutes ?? 0)} onChangeText={(t)=>patch('release_offset_minutes', Number(t||0))} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderWidth:1, padding:12, borderRadius:8, color: colors.charcoal }} />
 
-          {error ? <Text accessibilityRole="alert" style={{ color: colors.statusError }}>{error}</Text> : null}
-          <Button title={saving ? 'Saving…' : (initial ? 'Save' : 'Create Offering')} disabled={saving} onPress={async () => {
-            setSaving(true);
-            setError(null);
-            try {
-              await onSubmit(values);
-              onClose();
-            } catch (err) {
-              setError(err instanceof Error ? err.message : 'Could not save offering. Please try again.');
-            } finally {
-              setSaving(false);
-            }
-          }} />
-        </ScrollView>
+          <Button title={saving ? 'Saving…' : (initial ? 'Save' : 'Create Offering')} onPress={async () => { setSaving(true); try { await onSubmit(values); onClose(); } finally { setSaving(false); } }} />
+        </View>
       </View>
     </Modal>
   );

@@ -19,7 +19,7 @@ export default function OfferingSummaryCard({ offering }: OfferingSummaryCardPro
           {offering.label ?? 'Course Schedule'}
         </Text>
         <Text style={{ color: colors.textMuted }}>
-          {offering.meeting_day} • {offering.meeting_time.slice(0, 5)} ({offering.timezone})
+          {offering.meeting_day} • {offering.meeting_time} ({offering.timezone})
         </Text>
         {offering.cohort ? (
           <Text style={{ color: colors.textMuted }}>Cohort: {offering.cohort}</Text>

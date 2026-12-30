@@ -49,4 +49,13 @@ describe('useRunRegistrationRequests', () => {
     unmount();
     client.clear();
   });
+
+  it('parses telegram_counts: null from student registration requests response', () => {
+    const { courseRegistrationRequestListResponseSchema } = require('@/schemas/course-runs');
+    const parsed = courseRegistrationRequestListResponseSchema.safeParse({
+      items: [],
+      telegram_counts: null,
+    });
+    expect(parsed.success).toBe(true);
+  });
 });

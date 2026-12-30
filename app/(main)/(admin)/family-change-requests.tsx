@@ -84,14 +84,19 @@ export default function AdminFamilyChangeRequestsScreen() {
     }
     setBusyId(item.id);
     try {
-      await decideFamilyChangeRequest(token, item.id, {
+      const result = await decideFamilyChangeRequest(token, item.id, {
         decision,
         assigned_family_id: decision === 'approve' ? assigned_family_id : undefined,
         note: notes[item.id]?.trim() || undefined,
       });
       await load();
       await queryClient.invalidateQueries({ queryKey: adminKeys.stats() });
-      Alert.alert('Done', decision === 'approve' ? 'Family change approved.' : 'Request rejected.');
+      const replyWarnings = Array.isArray(result?.warnings) ? result.warnings : [];
+      const baseMsg = decision === 'approve' ? 'Family change approved.' : 'Request rejected.';
+      const warningSuffix = replyWarnings.length
+        ? `\n\nWarnings:\n${replyWarnings.map(w => `• ${w}`).join('\n')}`
+        : '';
+      Alert.alert('Done', `${baseMsg}${warningSuffix}`);
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Failed to decide request');
     } finally {

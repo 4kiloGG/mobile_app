@@ -33,4 +33,14 @@ describe('useAdminStats', () => {
     expect(mockGetAdminStats).toHaveBeenCalledWith('admin-token');
     expect(result.current.data?.family_leave_requests_waiting).toBe(4);
   });
+
+  it('surfaces error state when GET /admin/stats fails', async () => {
+    mockUseAuth.mockReturnValue({ token: 'admin-token' } as ReturnType<typeof useAuth>);
+    mockGetAdminStats.mockRejectedValue({ code: '500', message: 'Stats unavailable', status: 500 });
+
+    const { result } = renderHook(() => useAdminStats(), queryWrapper());
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect((result.current.error as any)?.message).toBe('Stats unavailable');
+  });
 });

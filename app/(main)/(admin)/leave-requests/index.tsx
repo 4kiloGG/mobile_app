@@ -47,9 +47,13 @@ export default function AdminLeaveRequests() {
     if (!token) return;
     try {
       setDecidingId(id);
-      await adminDecideLeaveRequest(token, id, decision);
+      const result = await adminDecideLeaveRequest(token, id, decision);
       await load();
       await queryClient.invalidateQueries({ queryKey: adminKeys.stats() });
+      const replyWarnings = Array.isArray(result?.request?.warnings) ? result.request.warnings : [];
+      if (replyWarnings.length) {
+        Alert.alert('Decision saved with warnings', replyWarnings.map((w: string) => `• ${w}`).join('\n'));
+      }
     } catch (e: any) {
       Alert.alert('Action failed', e?.message || 'Failed to apply decision');
     } finally {
@@ -89,10 +93,10 @@ export default function AdminLeaveRequests() {
               <Card padded style={{ marginBottom: 12, borderColor: colors.borderSubtle, borderWidth: 1 }}>
                 <Text style={{ color: colors.charcoal, fontWeight: '600', marginBottom: 4 }}>Request {item.id.slice(0, 8)}…</Text>
                 <Text style={{ color: colors.textMuted, marginBottom: 8 }}>{item.description || 'No description'}</Text>
-                {item.warnings.length ? (
+                {(item.warnings ?? []).length ? (
                   <View accessibilityRole="alert" style={{ borderRadius: 8, padding: 10, marginBottom: 8, backgroundColor: colors.surfaceAlt }}>
                     <Text style={{ color: colors.statusError, fontWeight: '600', marginBottom: 4 }}>Approval warnings</Text>
-                    {item.warnings.map((warning, index) => <Text key={`${item.id}-warning-${index}`} style={{ color: colors.textMuted, marginBottom: 2 }}>• {warning}</Text>)}
+                    {(item.warnings ?? []).map((warning, index) => <Text key={`${item.id}-warning-${index}`} style={{ color: colors.textMuted, marginBottom: 2 }}>• {warning}</Text>)}
                   </View>
                 ) : null}
                 <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
@@ -111,8 +115,9 @@ export default function AdminLeaveRequests() {
                       title={decidingId === item.id ? 'Approving…' : 'Approve'}
                       onPress={() => {
                         const needsCosign = !(item.father_approved && item.mother_approved);
-                        const impact = item.warnings.length
-                          ? `Warnings:\n${item.warnings.map(w => `• ${w}`).join('\n')}`
+                        const warnings = item.warnings ?? [];
+                        const impact = warnings.length
+                          ? `Warnings:\n${warnings.map(w => `• ${w}`).join('\n')}`
                           : 'No family leadership warnings were returned.';
                         const leaderStatus = needsCosign
                           ? '\n\nOne or both family leaders have not approved. Admin approval may resolve the request without both approvals.'

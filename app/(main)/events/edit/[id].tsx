@@ -11,7 +11,7 @@ import { useToast } from '@/components/primitives/Toast';
 import EventEditor from '@/components/composite/EventEditor';
 import { useEvent } from '@/hooks/useEvent';
 import { updateEvent, deleteEvent } from '@/services/events/eventsAdmin';
-import { invalidateEventsInClient } from '@/services/cache/invalidate-events';
+import { invalidateEventDeleteInClient, invalidateEventsInClient } from '@/services/cache/invalidate-events';
 import { errorMessage } from '@/utils/error-message';
 
 export default function EditEventScreen() {
@@ -66,7 +66,7 @@ export default function EditEventScreen() {
             setDeleting(true);
             try {
               await deleteEvent(event.id, token);
-              invalidateEventsInClient(queryClient);
+              invalidateEventDeleteInClient(event.id, queryClient);
               show('Event deleted', 'success');
               router.replace({ pathname: '/(main)/events' } as any);
             } catch (e) {

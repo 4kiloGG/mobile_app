@@ -70,11 +70,16 @@ export async function listStudents(
 
 export async function listAllUnassignedStudents(token: string, search?: string) {
   const items: StudentsListResponse['items'] = [];
+  const seenCursors = new Set<string>();
   let cursor: string | undefined;
   do {
+    if (cursor) {
+      if (seenCursors.has(cursor)) break;
+      seenCursors.add(cursor);
+    }
     const page = await listStudents(token, { unassigned_only: true, search, limit: 100, cursor });
-    items.push(...page.items);
-    cursor = page.next_cursor || undefined;
+    items.push(...(page?.items ?? []));
+    cursor = page?.next_cursor || undefined;
   } while (cursor);
   return items;
 }

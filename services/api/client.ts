@@ -10,9 +10,7 @@ export interface ApiErrorShape {
 
 export type InactiveAccountStatus = 'pending' | 'rejected' | 'disabled' | 'inactive';
 
-// M1: fail fast when the env var is not set so the developer notices immediately
-// rather than silently hitting the shared production server.
-const BASE_URL = (() => {
+export function getApiBaseUrl(): string {
   const url = process.env.EXPO_PUBLIC_API_BASE_URL;
   if (!url || !url.trim()) {
     // During Jest tests there is no native env; allow tests to proceed.
@@ -23,11 +21,11 @@ const BASE_URL = (() => {
     );
   }
   return url.trim();
-})();
+}
 
-function buildUrl(path: string) {
+export function buildUrl(path: string) {
   if (!path.startsWith('/')) path = '/' + path;
-  return BASE_URL.replace(/\/$/, '') + path;
+  return getApiBaseUrl().replace(/\/$/, '') + path;
 }
 
 async function parseJSON(res: Response) {
@@ -134,6 +132,28 @@ function normalizeError(input: any, status?: number): ApiErrorShape {
       };
     }
 
+    const PRESERVED_DETAIL_CODES = new Set([
+      'telegram_not_configured',
+      'batch_year_too_old',
+      'batch_year_in_future',
+      'week_not_published',
+      'qr_invalid',
+      'qr_expired',
+      'not_registered',
+      'run_completed',
+      'no_course_week',
+      'use_course_run_registration_qr',
+      'course_qr_is_for_registration',
+    ]);
+    if (PRESERVED_DETAIL_CODES.has(lower)) {
+      return {
+        code: lower,
+        message: trimmed,
+        status,
+        meta: { rawMessage: trimmed },
+      };
+    }
+
     const friendly = friendlyMap[code] || (lower ? friendlyMap[lower] : undefined);
     const message = friendly || trimmed || 'Unknown error';
     const validationErrors = Array.isArray((input as any).detail) ? (input as any).detail : undefined;
@@ -145,7 +165,7 @@ function normalizeError(input: any, status?: number): ApiErrorShape {
 type AuthAccessor = () => {
   token?: string | null;
   refreshToken?: string | null;
-  onTokens?: (access: string, refresh?: string) => void;
+  onTokens?: (access: string, refresh?: string) => void | Promise<void>;
   onInvalid?: () => void;
   onAccountNotActive?: (status?: InactiveAccountStatus) => void;
 } | null;
@@ -164,7 +184,7 @@ type RefreshResult =
   | { kind: 'inactive'; status: InactiveAccountStatus }
   | { kind: 'failed' };
 
-async function attemptRefreshOnce(): Promise<RefreshResult> {
+export async function attemptRefreshOnce(): Promise<RefreshResult> {
   // M1: if a refresh is already in flight, reuse its result instead of sending
   // a second refresh request to the server.
   if (inflightRefresh) return inflightRefresh;
@@ -190,7 +210,7 @@ async function attemptRefreshOnce(): Promise<RefreshResult> {
       }
       const access = data?.access_token;
       const refresh = data?.refresh_token;
-      if (access && auth.onTokens) auth.onTokens(access, refresh);
+      if (access && auth.onTokens) await auth.onTokens(access, refresh);
       return access ? { kind: 'ok', accessToken: access } : { kind: 'failed' };
     } catch {
       return { kind: 'failed' };

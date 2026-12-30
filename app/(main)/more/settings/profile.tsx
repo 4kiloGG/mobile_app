@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Alert, ScrollView, AppState, AppStateStatus } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -52,6 +52,7 @@ export default function EditProfileScreen() {
   // Telegram state
   const [telegramLinked, setTelegramLinked] = useState(false);
   const [telegramLoading, setTelegramLoading] = useState(false);
+  const awaitingTelegramLinkRef = useRef(false);
 
   // Form fields
   const [firstName, setFirstName] = useState('');
@@ -82,22 +83,38 @@ export default function EditProfileScreen() {
       setGender(p.gender || null);
       setLanguage(p.language || null);
       setInitialUrl(p.profile_image_url || null);
-      // telegram_linked is derived from the telegram_username field being present
-      setTelegramLinked(!!p.telegram_username);
+      setTelegramLinked(Boolean(p.telegram_linked));
     } catch {}
     finally { setLoading(false); }
   }, [token]);
 
+  const refreshTelegramStatus = useCallback(async () => {
+    if (!token) return;
+    try {
+      const res = await getMyProfile(token);
+      const p = res.profile;
+      setTelegramLinked(Boolean(p.telegram_linked));
+      setProfile(prev =>
+        prev
+          ? { ...prev, telegram_linked: p.telegram_linked, telegram_username: p.telegram_username }
+          : p
+      );
+    } catch {}
+  }, [token]);
+
   useEffect(() => { loadProfile(); }, [loadProfile]);
 
-  // Refetch profile when app returns to foreground (so telegram_linked updates
-  // after the user opens the bot link and comes back).
+  // Refetch Telegram link status only when returning from the bot link flow,
+  // so unsaved edits on other fields are never wiped on normal app resume.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state: AppStateStatus) => {
-      if (state === 'active') loadProfile();
+      if (state === 'active' && awaitingTelegramLinkRef.current) {
+        awaitingTelegramLinkRef.current = false;
+        void refreshTelegramStatus();
+      }
     });
     return () => sub.remove();
-  }, [loadProfile]);
+  }, [refreshTelegramStatus]);
 
   // ── save changes ───────────────────────────────────────────────────────────
 
@@ -110,7 +127,7 @@ export default function EditProfileScreen() {
     if (lastName.trim() !== (profile?.last_name || '')) updates.last_name = lastName.trim() || undefined;
     if (phone.trim() !== (profile?.phone || '')) updates.phone = phone.trim() || undefined;
     if (telegramUsername.trim() !== (profile?.telegram_username || '')) {
-      updates.telegram_username = telegramUsername.trim() || undefined;
+      updates.telegram_username = telegramUsername.trim();
     }
     if (profile?.batch_year == null && batchYear) {
       updates.batch_year = Number(batchYear);
@@ -170,10 +187,11 @@ export default function EditProfileScreen() {
     setTelegramLoading(true);
     try {
       const res = await createTelegramLink(token);
-      // Open the bot deep-link in the in-app browser.
+      // Open the bot deep-link; refresh both on browser dismissal (iOS) and on foreground resume.
+      awaitingTelegramLinkRef.current = true;
       await WebBrowser.openBrowserAsync(res.url);
-      // The AppState listener above will refetch the profile when the user
-      // returns to the app, so telegram_linked will update automatically.
+      awaitingTelegramLinkRef.current = false;
+      await refreshTelegramStatus();
     } catch (e: any) {
       const code = e?.code || '';
       const msg: string = e?.message || '';
@@ -208,8 +226,7 @@ export default function EditProfileScreen() {
             try {
               await unlinkTelegram(token);
               setTelegramLinked(false);
-              setTelegramUsername('');
-              setProfile(prev => prev ? { ...prev, telegram_username: null } : prev);
+              setProfile(prev => prev ? { ...prev, telegram_linked: false } : prev);
             } catch (e: any) {
               Alert.alert('Unlink failed', e?.message || 'Could not unlink Telegram. Try again.');
             } finally {

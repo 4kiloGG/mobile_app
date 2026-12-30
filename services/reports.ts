@@ -2,7 +2,7 @@ import { Share } from 'react-native';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { z } from 'zod';
-import { apiDelete, apiGet, apiPost, apiRequest } from './api/client';
+import { apiDelete, apiGet, apiPost, apiRequest, attemptRefreshOnce, buildUrl } from './api/client';
 import {
   type ReportArchiveSummary,
   type ReportDataSourceMeta,
@@ -16,10 +16,6 @@ import {
   reportTemplateSchema,
   scheduledRunResultSchema,
 } from '@/schemas/reports';
-
-// M1: derive the base URL from the env var in one place (via the shared client
-// build helper) instead of duplicating a fallback here.
-const BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL || '').replace(/\/$/, '');
 
 export interface CreateReportTemplatePayload {
   name: string;
@@ -125,7 +121,7 @@ export async function listReportArchives(
 }
 
 export function getReportDownloadUrl(archiveId: string): string {
-  return `${BASE_URL.replace(/\/$/, '')}/admin/reports/archives/${encodeURIComponent(archiveId)}/download`;
+  return buildUrl(`/admin/reports/archives/${encodeURIComponent(archiveId)}/download`);
 }
 
 export async function downloadAndShareReport(
@@ -135,9 +131,20 @@ export async function downloadAndShareReport(
   const url = getReportDownloadUrl(archive.id);
   const cacheDir = FileSystem.cacheDirectory || '';
   const targetUri = `${cacheDir}${archive.filename}`;
-  const result = await FileSystem.downloadAsync(url, targetUri, {
+  let result = await FileSystem.downloadAsync(url, targetUri, {
     headers: { Authorization: `Bearer ${token}` },
   });
+  if (result.status === 401) {
+    const refreshed = await attemptRefreshOnce();
+    if (refreshed.kind === 'ok') {
+      result = await FileSystem.downloadAsync(url, targetUri, {
+        headers: { Authorization: `Bearer ${refreshed.accessToken}` },
+      });
+    }
+  }
+  if (typeof result.status === 'number' && result.status >= 400) {
+    throw new Error(`Failed to download report (HTTP ${result.status})`);
+  }
   const canShare = await Sharing.isAvailableAsync();
   if (canShare) {
     await Sharing.shareAsync(result.uri, {

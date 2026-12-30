@@ -12,7 +12,7 @@ import { deleteAttendance } from '@/services/attendance';
 import { invalidateAttendanceInClient } from '@/services/cache/invalidate-attendance';
 import { spacing } from '@/theme/spacing';
 import { canUndoAttendance } from '@/utils/attendance-permissions';
-import { errorMessage } from '@/utils/error-message';
+import { formatAttendanceError } from '@/utils/attendance-errors';
 
 interface AttendanceRecordListProps {
   params: AttendanceListParams;
@@ -39,7 +39,7 @@ export default function AttendanceRecordList({
       invalidateAttendanceInClient(client);
     },
     onError: error => {
-      show(errorMessage(error, 'Failed to undo attendance.'), 'error');
+      show(formatAttendanceError(error).message, 'error');
     },
   });
 

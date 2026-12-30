@@ -75,7 +75,16 @@ export default function RegistrationForm({
       // Always show email verification success message
       setShowSuccess(true);
     } catch (e: any) {
-      setErrors(prev => ({ ...prev, email: e.message || 'Registration failed' }));
+      const code = String(e?.code || '').toLowerCase();
+      const msg = String(e?.message || 'Registration failed');
+      if (code === 'batch_year_too_old' || msg.toLowerCase().includes('batch_year_too_old')) {
+        setErrors(prev => ({
+          ...prev,
+          batch_year: 'That batch year is too far in the past. Please select one of the last 5 years.',
+        }));
+      } else {
+        setErrors(prev => ({ ...prev, email: msg }));
+      }
     } finally {
       setInternalLoading(false);
     }

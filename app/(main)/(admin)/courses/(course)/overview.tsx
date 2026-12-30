@@ -22,17 +22,13 @@ export default function AdminCourseOverview() {
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CourseOfferingDetail | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = async () => {
     if (!token || !courseId) return;
     setLoading(true);
-    setLoadError(null);
     try {
       const list = await getCourseOfferings(courseId, token);
       setOfferings(list || []);
-    } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'Could not load course offerings.');
     } finally {
       setLoading(false);
     }
@@ -56,7 +52,6 @@ export default function AdminCourseOverview() {
         <ActivityIndicator />
       ) : (
         <View style={{ gap: 8 }}>
-          {loadError ? <Text accessibilityRole="alert" style={{ color: colors.statusError }}>{loadError}</Text> : null}
           {offerings.length === 0 ? (
             <Text style={{ color: colors.textMuted }}>No offerings yet. Create one to start publishing weeks.</Text>
           ) : null}
@@ -64,9 +59,15 @@ export default function AdminCourseOverview() {
             <Pressable
               key={o.id}
               onPress={() => { setEditing(o); setModalOpen(true); }}
-              style={{ borderRadius:12 }}
+              style={{ borderWidth:1, borderColor: colors.borderSubtle, borderRadius:12, backgroundColor: colors.surface, padding:12 }}
             >
-              <OfferingSummaryCard offering={o} />
+              <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between' }}>
+                <Text style={{ color: colors.charcoal, fontWeight:'700' }}>{o.label || o.cohort || o.id.slice(0,6)}</Text>
+                <Text style={{ color: colors.textMuted }}>{o.meeting_day.slice(0,3).toUpperCase()} • {o.meeting_time} ({o.timezone})</Text>
+              </View>
+              <View style={{ marginTop:8 }}>
+                <OfferingSummaryCard offering={{ id: o.id } as any} />
+              </View>
             </Pressable>
           ))}
         </View>

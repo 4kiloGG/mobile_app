@@ -68,7 +68,7 @@ import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import { _bindAuthAccess, apiGet } from '../../services/api/client';
+import { _bindAuthAccess, apiGet, getApiBaseUrl } from '../../services/api/client';
 import { AuthProvider, useAuth } from '../../contexts/AuthContext';
 import { getQueryClient } from '../../services/cache/queryClient';
 
@@ -379,5 +379,54 @@ describe('sign-out through AuthContext', () => {
 describe('missing EXPO_PUBLIC_API_BASE_URL', () => {
   it('client module loads without throwing in test mode', () => {
     expect(typeof apiGet).toBe('function');
+  });
+
+  it('throws outside test mode when EXPO_PUBLIC_API_BASE_URL is unset', () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
+    try {
+      (process.env as any).NODE_ENV = 'production';
+      delete process.env.EXPO_PUBLIC_API_BASE_URL;
+      expect(() => getApiBaseUrl()).toThrow('EXPO_PUBLIC_API_BASE_URL is not set');
+    } finally {
+      (process.env as any).NODE_ENV = prevNodeEnv;
+      process.env.EXPO_PUBLIC_API_BASE_URL = prevUrl;
+    }
+  });
+});
+
+describe('startup non-401 profile failure', () => {
+  it('keeps session in initializing without looping and recovers on retryProfile()', async () => {
+    const qc = freshQueryClient();
+    store['authToken'] = 'valid-access-token';
+    store['refreshToken'] = 'valid-refresh-token';
+    let calls = 0;
+
+    mockFetch.mockImplementation(async (url: string) => {
+      if (String(url).includes('/profile/me')) {
+        calls += 1;
+        if (calls === 1) return jsonResponse({ detail: 'server_down' }, 500);
+        return jsonResponse({
+          profile: { user_id: 'user-retry', role: 'student', account_verified: 'active' },
+          profile_complete: true,
+        });
+      }
+      return jsonResponse({}, 200);
+    });
+
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(qc) });
+
+    await waitFor(() => expect(result.current.profileError).toBeTruthy());
+    expect(result.current.status).toBe('initializing');
+    expect(result.current.isAuthenticated).toBe(false);
+    expect(calls).toBe(1);
+
+    await act(async () => {
+      await result.current.retryProfile();
+    });
+    await waitFor(() => expect(result.current.status).toBe('authenticated'));
+    expect(result.current.profileError).toBeNull();
+    expect(result.current.user?.id).toBe('user-retry');
+    expect(calls).toBe(2);
   });
 });

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/primitives/Button';
 import TextField from '@/components/primitives/TextField';
 import { Typography } from '@/components/primitives/Typography';
@@ -8,6 +9,7 @@ import Select from '@/components/primitives/Select';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { createAdminStudent } from '@/services/admin';
+import { adminKeys } from '@/services/cache/keys-admin';
 import { adminStudentInputSchema, AdminStudentFormInput } from '@/schemas/admin-student';
 import { departmentOptions, batchYearOptions } from '@/utils/profile-options';
 
@@ -21,6 +23,7 @@ export default function AddAdminStudentScreen() {
   const { token } = useAuth();
   const { colors } = useThemeTokens();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
@@ -63,7 +66,8 @@ export default function AddAdminStudentScreen() {
     setFormError('');
     try {
       await createAdminStudent(payload, token);
-      router.replace('/students');
+      await queryClient.invalidateQueries({ queryKey: adminKeys.stats() });
+      router.back();
     } catch (error: any) {
       const validationErrors = error?.meta?.validationErrors;
       const next: FieldErrors = {};
@@ -76,8 +80,13 @@ export default function AddAdminStudentScreen() {
           }
         }
       }
-      if (!Object.keys(next).length && /email|already registered|already exists/i.test(error?.message || '')) {
-        next.email = error.message;
+      const errCode = String(error?.code || '').toLowerCase();
+      const errMsg = String(error?.message || '');
+      if (!Object.keys(next).length && (errCode === 'batch_year_in_future' || errMsg.toLowerCase().includes('batch_year_in_future'))) {
+        next.batch_year = 'Batch year cannot be in the future.';
+      }
+      if (!Object.keys(next).length && /email|already registered|already exists/i.test(errMsg)) {
+        next.email = errMsg;
       }
       setErrors(next);
       setFormError(Object.keys(next).length ? 'Check the highlighted fields and try again.' : error?.message || 'Could not add student.');

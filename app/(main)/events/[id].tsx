@@ -21,7 +21,7 @@ import EventStaffAttendanceSection from '@/components/composite/events/EventStaf
 import AttendedBadge from '@/components/composite/events/AttendedBadge';
 import { useEvent } from '@/hooks/useEvent';
 import { eventKeys } from '@/services/cache/keys-events';
-import { invalidateEventsInClient } from '@/services/cache/invalidate-events';
+import { invalidateEventDeleteInClient, invalidateEventsInClient } from '@/services/cache/invalidate-events';
 import { isEventStaff } from '@/utils/attendance-permissions';
 import { errorMessage } from '@/utils/error-message';
 
@@ -129,7 +129,7 @@ export default function EventDetailScreen() {
             setDeleting(true);
             try { 
               await deleteEvent(id, token);
-              invalidateEventsInClient(queryClient);
+              invalidateEventDeleteInClient(id, queryClient);
               emitEventDeleted(id);
               show('Event deleted', 'success');
               router.replace({ pathname: '/(main)/events' } as any);

@@ -9,7 +9,7 @@ export function useRunRegistrationRequests(runs: CourseRun[], token: string | nu
       queryKey: courseRunKeys.registrationRequests(run.id),
       queryFn: () => listRunRegistrationRequests(token!, run.id),
       enabled: !!token,
-      refetchInterval: query => (query.state.data?.telegram_counts?.queued ?? 0) > 0 ? 2000 : false,
+      refetchInterval: (query: any) => (query.state.data?.telegram_counts?.queued ?? 0) > 0 ? 2000 : false,
     })),
   });
 }

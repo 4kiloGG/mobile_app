@@ -25,6 +25,8 @@ interface AuthContextType {
   user: User | null;
   status: AuthStatus;
   loading: boolean;
+  profileError: string | null;
+  retryProfile: () => Promise<void>;
   isAuthenticated: boolean;
   isAdmin: boolean;
   isGraduated: boolean;
@@ -76,12 +78,20 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
 
   const [user, setUser] = useState<User | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileRetrySeq, setProfileRetrySeq] = useState(0);
   const profileAttemptedRef = useRef(false);
+  const tokenRef = useRef<string | null>(token);
+
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
 
   // ── token persistence ──────────────────────────────────────────────────────
 
   const persistToken = useCallback(
     async (newAccess: string | null, newRefresh?: string | null) => {
+      tokenRef.current = newAccess;
       setToken(newAccess);
       if (newRefresh !== undefined) {
         // explicit refresh token supplied (login or token-refresh response)
@@ -129,6 +139,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       }
 
       if (storedAccess) {
+        tokenRef.current = storedAccess;
         setToken(storedAccess);
         if (storedRefresh) setRefreshTokenState(storedRefresh);
       } else {
@@ -155,6 +166,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       }
       profileAttemptedRef.current = true;
       setProfileLoading(true);
+      setProfileError(null);
       try {
         const res = await getMyProfile(token);
         if (!res?.profile?.user_id) {
@@ -166,35 +178,42 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
         }
         setUser({
           id: res.profile.user_id,
-          token,
+          token: tokenRef.current ?? token,
           role: res.profile.role || undefined,
           profileComplete: !!res.profile_complete,
           refreshToken: refreshToken ?? undefined,
           accountStatus: (res.profile.account_verified as AccountStatus) || 'active',
         });
+        setProfileError(null);
         setStatus('authenticated');
       } catch (e: any) {
         if (e?.status === 401) {
           // Invalid token — sign out
           await persistToken(null, null);
           setUser(null);
+          setProfileError(null);
           setStatus('unauthenticated');
         } else {
-          // M1: non-auth error (network down, 500, etc.) → keep the session alive
-          // and show a retry; do NOT enter the app as signed-in with no user object.
-          // Stay in 'initializing' so the app-loader spinner remains visible until
-          // the user manually retries or the network recovers on the next focus event.
-          // We reset the profileAttempted flag so the effect runs again on retry.
-          profileAttemptedRef.current = false;
-          setStatus('unauthenticated');
-          // Note: token is still stored; next app launch will retry via hydrate → this effect.
+          // M1: non-auth error (network down, 500, etc.) → keep the session alive,
+          // do NOT loop infinitely and do NOT kick the user to login.
+          setProfileError(
+            typeof e?.message === 'string' && e.message
+              ? e.message
+              : 'Unable to load your profile. Check your connection and try again.',
+          );
         }
       } finally {
         setProfileLoading(false);
       }
     };
     run();
-  }, [token, user, profileLoading, persistToken, refreshToken]);
+  }, [token, user, profileLoading, persistToken, refreshToken, profileRetrySeq]);
+
+  const retryProfile = useCallback(async () => {
+    setProfileError(null);
+    profileAttemptedRef.current = false;
+    setProfileRetrySeq(seq => seq + 1);
+  }, []);
 
   // ── bind API client's auth accessor ───────────────────────────────────────
 
@@ -227,7 +246,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       refreshToken,
       onTokens: async (newAccess: string, newRefresh?: string) => {
         // Called by the client after a successful silent refresh
-        await persistToken(newAccess, newRefresh ?? null);
+        await persistToken(newAccess, newRefresh);
         setUser(prev =>
           prev
             ? { ...prev, token: newAccess, refreshToken: newRefresh || prev.refreshToken }
@@ -293,6 +312,8 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     await persistToken(null, null);
     setUser(null);
     setRefreshTokenState(null);
+    setProfileError(null);
+    profileAttemptedRef.current = false;
     setStatus('unauthenticated');
 
     // M1: clear the React Query cache on explicit sign-out so a subsequent
@@ -314,6 +335,8 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       await persistToken(null, null);
       setUser(null);
       setRefreshTokenState(null);
+      setProfileError(null);
+      profileAttemptedRef.current = false;
       setStatus('unauthenticated');
       // M1: clear React Query cache on session loss too
       try { getQueryClient().clear(); } catch {}
@@ -348,6 +371,8 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       user,
       status,
       loading: status === 'initializing' || loading || profileLoading,
+      profileError,
+      retryProfile,
       isAuthenticated: status === 'authenticated' && !!user,
       isAdmin: !!user && user.role === 'admin',
       isGraduated: !!user && user.accountStatus === 'graduated',
@@ -356,7 +381,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       markProfileComplete,
       handleSessionLost,
     }),
-    [token, user, status, loading, profileLoading, signIn, signOut, markProfileComplete, handleSessionLost],
+    [token, user, status, loading, profileLoading, profileError, retryProfile, signIn, signOut, markProfileComplete, handleSessionLost],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

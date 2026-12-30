@@ -19,6 +19,8 @@ jest.mock('@/services/api/client', () => ({
   apiPost: jest.fn(),
   apiDelete: jest.fn(),
   apiRequest: jest.fn(),
+  attemptRefreshOnce: jest.fn(),
+  buildUrl: (path: string) => `http://localhost:8000${path.startsWith('/') ? '' : '/'}${path}`,
 }));
 
 jest.mock('expo-file-system', () => ({

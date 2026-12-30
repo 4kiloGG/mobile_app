@@ -40,7 +40,7 @@ describe('formatAttendanceError', () => {
         expect.stringContaining('/attendance/qr'),
         expect.objectContaining({ method: 'POST' })
       );
-      expect(caught).toMatchObject({ status: 409, code: '409', message: 'week_not_published' });
+      expect(caught).toMatchObject({ status: 409, code: 'week_not_published', message: 'week_not_published' });
       expect(formatAttendanceError(caught)).toEqual({
         title: 'Week Not Published',
         message: "This week's lesson isn't published yet. Ask your course manager.",
@@ -104,6 +104,10 @@ describe('formatAttendanceError', () => {
     expect(formatAttendanceError({ code: 'invalid_qr_payload' })).toEqual({
       title: 'Invalid QR Code',
       message: 'This QR code is not valid for attendance tracking.',
+    });
+    expect(formatAttendanceError({ code: 'qr_invalid', message: 'qr_invalid', status: 400 })).toEqual({
+      title: 'Invalid QR Code',
+      message: 'This QR code is not valid. Ask the moderator to show a fresh code.',
     });
     expect(formatAttendanceError({ code: 'student_profile_not_found' })).toEqual({
       title: 'Profile Error',
