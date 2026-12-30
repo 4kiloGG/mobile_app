@@ -26,9 +26,11 @@ export function useEntranceAnimations(): EntranceAnimations {
 
   useEffect(() => {
     StatusBar.setBarStyle('light-content', true);
-    
+    let cancelled = false;
+    let stage2: Animated.CompositeAnimation | null = null;
+
     // Stage 1: Hero section with logo animation
-    Animated.parallel([
+    const stage1 = Animated.parallel([
       Animated.timing(heroAnim, {
         toValue: 1,
         duration: timing.pageTransition,
@@ -47,9 +49,12 @@ export function useEntranceAnimations(): EntranceAnimations {
         duration: timing.pageTransition * 1.5,
         useNativeDriver: true,
       }),
-    ]).start(() => {
+    ]);
+
+    stage1.start(({ finished }) => {
+      if (cancelled || !finished) return;
       // Stage 2: Form section with staggered elements
-      Animated.sequence([
+      stage2 = Animated.sequence([
         Animated.parallel([
           Animated.timing(fadeAnim, {
             toValue: 1,
@@ -79,8 +84,15 @@ export function useEntranceAnimations(): EntranceAnimations {
             useNativeDriver: true,
           }),
         ]),
-      ]).start();
+      ]);
+      stage2.start();
     });
+
+    return () => {
+      cancelled = true;
+      stage1.stop();
+      stage2?.stop();
+    };
   }, []);
 
   return {

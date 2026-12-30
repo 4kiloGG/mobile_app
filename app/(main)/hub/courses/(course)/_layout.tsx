@@ -17,6 +17,9 @@ export default function CourseTabsLayout() {
         lazy: true,
         swipeEnabled: true,
       }}
-    />
+    >
+      <TopTabs.Screen name="home" options={{ title: 'Overview' }} />
+      <TopTabs.Screen name="resources" options={{ title: 'Resources' }} />
+    </TopTabs>
   );
 }

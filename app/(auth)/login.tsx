@@ -14,8 +14,6 @@ import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useEntranceAnimations } from '@/hooks/useEntranceAnimations';
 import { AuthHero } from '@/components/composite/auth/AuthHero';
 import { AuthFormContainer } from '@/components/composite/auth/AuthFormContainer';
-import { SocialLoginButtons } from '@/components/composite/auth/SocialLoginButtons';
-import { AuthDivider } from '@/components/composite/auth/AuthDivider';
 import { LoginForm } from '@/components/forms/LoginForm';
 // import { LinearGradient } from 'expo-linear-gradient';
 // import TextField from '../../components/primitives/TextField';
@@ -28,6 +26,7 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [showConfirmNotice, setShowConfirmNotice] = useState(false);
   const [showEmailVerificationNotice, setShowEmailVerificationNotice] = useState(false);
+  const [showForgotPasswordNotice, setShowForgotPasswordNotice] = useState(false);
   const { signIn } = useAuth();
   const router = useRouter();
   const { colors } = useThemeTokens();
@@ -82,11 +81,7 @@ export default function LoginScreen() {
   };
 
   const handleForgotPassword = () => {
-    // TODO: Implement forgot password flow
-  };
-
-  const handleSocialLogin = (provider: 'google' | 'facebook') => {
-    // TODO: Implement social login
+    setShowForgotPasswordNotice(true);
   };
 
   // Parallax effect for background
@@ -129,19 +124,6 @@ export default function LoginScreen() {
           slideAnim={animations.slideAnim}
           formAnim={animations.formAnim}
         >
-          {/* Social Login */}
-          <SocialLoginButtons
-            onGooglePress={() => handleSocialLogin('google')}
-            onFacebookPress={() => handleSocialLogin('facebook')}
-            animationValue={animations.socialButtonsAnim}
-          />
-
-          {/* Divider */}
-          <AuthDivider
-            text="or continue with email"
-            animationValue={animations.socialButtonsAnim}
-          />
-
           {/* Login Form */}
           <LoginForm
             onSubmit={handleLogin}
@@ -197,6 +179,15 @@ export default function LoginScreen() {
         confirmLabel="Got it"
         onConfirm={() => setShowEmailVerificationNotice(false)}
         onClose={() => setShowEmailVerificationNotice(false)}
+      />
+
+      <ModalNotice
+        open={showForgotPasswordNotice}
+        title="Password Reset"
+        message="Self-service password reset is not enabled in the app yet. Please contact a Gibi Gubae administrator with your @aau.edu.et email to reset your password."
+        confirmLabel="Got it"
+        onConfirm={() => setShowForgotPasswordNotice(false)}
+        onClose={() => setShowForgotPasswordNotice(false)}
       />
     </KeyboardAvoidingView>
   );
