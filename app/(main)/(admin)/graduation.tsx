@@ -12,7 +12,7 @@ import {
   runGraduation,
   updateGraduationSettings,
 } from '@/services/graduation';
-import { listStudents } from '@/services/families';
+import { listAllStudents } from '@/services/families';
 import type { GraduationCandidate } from '@/schemas/graduation';
 import type { StudentSummary } from '@/schemas/student';
 import { formatMemberIdentity } from '@/utils/ethiopian-calendar';
@@ -35,12 +35,12 @@ export default function AdminGraduationScreen() {
       const [settings, elig, gradList] = await Promise.all([
         getGraduationSettings(token),
         listEligibleForGraduation(token),
-        listStudents(token, { account_status: 'graduated', limit: 200 }),
+        listAllStudents(token, { account_status: 'graduated' }),
       ]);
       setProgramLengthInput(String(settings.program_length_years));
       setEcYear(elig.ec_year);
       setEligible(elig.items);
-      setGraduated(gradList.items || []);
+      setGraduated(gradList || []);
       setSelectedIds(prev => prev.filter(id => elig.items.some(i => i.student_id === id)));
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Failed to load graduation data');

@@ -102,4 +102,34 @@ describe('api client', () => {
     expect(onAccountNotActive).toHaveBeenCalledWith('pending');
     expect(onInvalid).not.toHaveBeenCalled();
   });
+
+  it('maps friendly race, conflict, and permission detail codes', async () => {
+    const onAccountNotActive = jest.fn();
+    _bindAuthAccess(() => ({ token: 'tok', onAccountNotActive }));
+
+    const cases = [
+      { status: 403, detail: 'lock_admin_only', message: 'Only admins can lock or unlock forum posts.' },
+      { status: 403, detail: 'batch_change_requires_admin_or_repeat', message: 'Your batch is locked. Submit a repeat-year request or ask an admin to change it.' },
+      { status: 409, detail: 'batch_changed_since_request', message: "This student's batch changed after the request was submitted. Refresh and review again." },
+      { status: 409, detail: 'family_change_request_already_decided', message: 'This family change request has already been decided.' },
+      { status: 409, detail: 'family_leave_request_already_decided', message: 'This leave request has already been decided.' },
+      { status: 400, detail: 'already_in_target_family', message: 'Student is already a member of that family.' },
+      { status: 409, detail: 'student_graduated', message: 'Graduated students cannot be assigned to a family.' },
+      { status: 409, detail: 'already_in_family', message: 'Student already belongs to an active family.' },
+    ];
+
+    for (const c of cases) {
+      (global.fetch as any).mockResolvedValueOnce({
+        ok: false,
+        status: c.status,
+        text: () => Promise.resolve(JSON.stringify({ error: { code: String(c.status), message: c.detail } })),
+      });
+      await expect(apiPost('/test', {}, 'tok')).rejects.toMatchObject({
+        code: c.detail,
+        message: c.message,
+        status: c.status,
+      });
+    }
+    expect(onAccountNotActive).not.toHaveBeenCalled();
+  });
 });

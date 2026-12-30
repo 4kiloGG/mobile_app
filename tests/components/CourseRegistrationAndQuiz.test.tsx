@@ -8,6 +8,7 @@ import AttendanceScreen from '@/components/AttendanceScreen';
 import RecordingCommentsSection from '@/components/composite/recording/RecordingCommentsSection';
 import { useMyCourses } from '@/hooks/useMyCourses';
 import type { OpenCourseRun } from '@/schemas/course-runs';
+import { recordingCommentSchema } from '@/schemas/courses';
 import type { LearnerQuiz, QuizAttempt } from '@/schemas/quizzes';
 import { markAttendanceQR } from '@/services/attendance';
 import { listOpenCourseRuns, registerForCourseRun } from '@/services/course-runs';
@@ -213,5 +214,28 @@ describe('recording comments', () => {
     await act(async () => { fireEvent.press(view.getByText('Post')); });
     expect(createRecordingComment).toHaveBeenCalledWith('t', 'r1', { body: 'thanks', parentId: 'k1' });
     await waitFor(() => expect(view.getByPlaceholderText('Add a comment…').props.value).toBe(''));
+  });
+
+  it('accepts optional author_name and renders it when present', async () => {
+    const base = {
+      id: 'k1',
+      recording_id: 'r1',
+      student_id: 's1',
+      body: 'Helpful talk',
+      sentiment: 'neutral',
+      created_at: new Date().toISOString(),
+    };
+    expect(recordingCommentSchema.parse({ ...base, author_name: 'Abebe Kebede' }).author_name).toBe('Abebe Kebede');
+    expect(recordingCommentSchema.parse({ ...base, author_name: null }).author_name).toBeNull();
+    expect(recordingCommentSchema.parse(base).author_name).toBeUndefined();
+
+    jest.mocked(listRecordingComments).mockResolvedValueOnce({
+      comments: [{ ...comment('k1', 'Helpful talk'), author_name: 'Abebe Kebede' }],
+      next_cursor: null,
+      has_more: false,
+    });
+    const view = render(<RecordingCommentsSection recordingId="r1" />, queryWrapper());
+    await view.findByText('Abebe Kebede');
+    await view.findByText('Helpful talk');
   });
 });

@@ -107,6 +107,25 @@ function normalizeError(input: any, status?: number): ApiErrorShape {
       };
     }
 
+    const FRIENDLY_DETAIL_CODES: Record<string, string> = {
+      lock_admin_only: 'Only admins can lock or unlock forum posts.',
+      batch_change_requires_admin_or_repeat: 'Your batch is locked. Submit a repeat-year request or ask an admin to change it.',
+      batch_changed_since_request: "This student's batch changed after the request was submitted. Refresh and review again.",
+      family_change_request_already_decided: 'This family change request has already been decided.',
+      family_leave_request_already_decided: 'This leave request has already been decided.',
+      already_in_target_family: 'Student is already a member of that family.',
+      student_graduated: 'Graduated students cannot be assigned to a family.',
+      already_in_family: 'Student already belongs to an active family.',
+    };
+    if (FRIENDLY_DETAIL_CODES[lower]) {
+      return {
+        code: lower,
+        message: FRIENDLY_DETAIL_CODES[lower],
+        status,
+        meta: { rawMessage: trimmed },
+      };
+    }
+
     const friendlyMap: Record<string, string> = {
       '401': 'Please sign in again.',
       '429': 'Too many requests, slow down.',

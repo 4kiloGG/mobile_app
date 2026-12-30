@@ -20,6 +20,7 @@ import { markAttendanceManual } from '@/services/attendance';
 import { invalidateAttendanceInClient } from '@/services/cache/invalidate-attendance';
 import { getCourseOfferings, getOfferingSchedule } from '@/services/courses';
 import { listUpcomingEvents } from '@/services/events/events';
+import { listAllStudents } from '@/services/families';
 import { apiGet } from '@/services/api/client';
 import type { ManualMarkResult, ManualOutcome } from '@/schemas/attendance';
 import { formatBatchAndYear } from '@/utils/ethiopian-calendar';
@@ -144,7 +145,7 @@ export default function ManualAttendanceForm({
     if (!token) return;
     setLoadingEvents(true);
     try {
-      const data = await listUpcomingEvents({ days: 30, limit: 50 });
+      const data = await listUpcomingEvents({ days: 30, limit: 50 }, token);
       setEvents(data.items || []);
     } catch (error: any) {
       console.error('Failed to load events:', error);
@@ -158,9 +159,16 @@ export default function ManualAttendanceForm({
     if (!token) return;
     setLoadingStudents(true);
     try {
-      const data = await apiGet<{ items?: Student[] }>('/students/?limit=200', token);
-      setStudents(data.items || []);
-      setFilteredStudents(data.items || []);
+      const items = await listAllStudents(token);
+      const normalized = items.map(item => ({
+        id: item.id,
+        full_name: item.full_name || item.id,
+        academic_year: item.academic_year ?? undefined,
+        batch_year: item.batch_year ?? null,
+        year_of_study: item.year_of_study ?? null,
+      }));
+      setStudents(normalized);
+      setFilteredStudents(normalized);
     } catch (error: any) {
       console.error('Failed to load students:', error);
       Alert.alert('Error', error?.message || 'Failed to load students');

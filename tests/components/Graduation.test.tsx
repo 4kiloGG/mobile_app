@@ -11,7 +11,7 @@ import {
   listEligibleForGraduation,
   runGraduation,
 } from '@/services/graduation';
-import { listStudents } from '@/services/families';
+import { listAllStudents } from '@/services/families';
 import { getMyProfile } from '@/services/profile';
 
 const mockReplace = jest.fn();
@@ -95,7 +95,7 @@ jest.mock('@/services/graduation', () => ({
   getMyYearlyWrap: jest.fn(),
 }));
 jest.mock('@/services/families', () => ({
-  listStudents: jest.fn(),
+  listAllStudents: jest.fn(),
 }));
 
 function GateHarness() {
@@ -196,7 +196,7 @@ describe('Graduation UI & Gate', () => {
         },
       ],
     });
-    (listStudents as jest.Mock).mockResolvedValue({ items: [] });
+    (listAllStudents as jest.Mock).mockResolvedValue([]);
     (runGraduation as jest.Mock).mockResolvedValue({
       ec_year: 2019,
       graduated_count: 1,

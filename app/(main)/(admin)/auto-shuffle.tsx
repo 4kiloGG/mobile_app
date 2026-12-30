@@ -6,7 +6,7 @@ import Button from '@/components/primitives/Button';
 import Card from '@/components/primitives/Card';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useToast } from '@/components/primitives/Toast';
-import { autoShufflePreview, autoShuffleCommit, listStudents } from '@/services/families';
+import { autoShufflePreview, autoShuffleCommit, listAllStudents } from '@/services/families';
 import { spacing } from '@/theme/spacing';
 
 export default function AutoShuffleScreen() {
@@ -40,10 +40,10 @@ export default function AutoShuffleScreen() {
         (fam.member_ids || []).forEach((id: string) => ids.add(id));
       });
       setNamesLoading(true);
-      const studentsRes = await listStudents(token, { limit: 500 });
+      const allStudents = await listAllStudents(token);
       // Build map of id -> name
       const map: Record<string, string> = {};
-      (studentsRes.items || []).forEach((stu: any) => {
+      (allStudents || []).forEach((stu: any) => {
         if (ids.has(stu.id)) map[stu.id] = stu.full_name || stu.id;
       });
       setNameMap(map);
