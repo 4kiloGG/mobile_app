@@ -45,9 +45,27 @@ export const broadcastStatsSchema = z.object({
   priority_distribution: z.record(z.string(), z.number()),
 });
 
+export const quickBroadcastResponseSchema = z.object({
+  message: z.string(),
+  broadcast_id: z.string(),
+  target_count: z.number().int().nonnegative(),
+  status: z.string(),
+});
+
+export const pushAdminStatsSchema = z.object({
+  total_devices: z.number().int().nonnegative(),
+  active_devices: z.number().int().nonnegative(),
+  platform_breakdown: z.record(z.string(), z.object({
+    total: z.number().int().nonnegative(),
+    active: z.number().int().nonnegative(),
+  })),
+});
+
 export type BroadcastTargetType = z.infer<typeof broadcastTargetTypeSchema>;
 export type BroadcastPriority = z.infer<typeof broadcastPrioritySchema>;
 export type BroadcastChannels = z.infer<typeof broadcastChannelsSchema>;
 export type BroadcastResponse = z.infer<typeof broadcastResponseSchema>;
 export type BroadcastHistory = z.infer<typeof broadcastHistorySchema>;
 export type BroadcastStats = z.infer<typeof broadcastStatsSchema>;
+export type QuickBroadcastResponse = z.infer<typeof quickBroadcastResponseSchema>;
+export type PushAdminStats = z.infer<typeof pushAdminStatsSchema>;

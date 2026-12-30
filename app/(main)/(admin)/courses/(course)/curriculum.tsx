@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, Pressable, ActivityIndicator, TextInput } from 'react-native';
+import { Alert, View, Text, ScrollView, Pressable, ActivityIndicator, TextInput } from 'react-native';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAdminCourse } from '@/contexts/AdminCourseContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -9,10 +9,13 @@ import OfferingSummaryCard from '@/app/(main)/hub/courses/components/OfferingSum
 import Button from '@/components/primitives/Button';
 import WeekQuizManager from '@/components/admin/WeekQuizManager';
 import {
+  listChapters,
+  createChapter,
   createWeek,
   createSession,
   createBlock,
 } from '@/services/courses/curriculum-admin';
+import { errorMessage } from '@/utils/error-message';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function AdminCourseCurriculum() {
@@ -25,7 +28,11 @@ export default function AdminCourseCurriculum() {
   const [offeringsLoading, setOfferingsLoading] = useState(false);
   const [offeringId, setOfferingId] = useState<string | null>(null);
   const [weeks, setWeeks] = useState<Array<{ id: string; week_number: number; title?: string | null; is_published?: boolean }>>([]);
-  const [chapters, setChapters] = useState<Array<{ id: string; title: string }>>([]);
+  const [chapters, setChapters] = useState<Array<{ id: string; title: string; sequence?: number }>>([]);
+  const [showChapterSheet, setShowChapterSheet] = useState(false);
+  const [chapterTitle, setChapterTitle] = useState('');
+  const [chapterDescription, setChapterDescription] = useState('');
+  const [creatingChapter, setCreatingChapter] = useState(false);
   const [weekSessions, setWeekSessions] = useState<Record<string, Array<{ id: string; title: string; sequence_in_week: number }>>>({});
   const [showSessionSheet, setShowSessionSheet] = useState(false);
   const [showBlockSheet, setShowBlockSheet] = useState(false);
@@ -38,6 +45,18 @@ export default function AdminCourseCurriculum() {
   const [scheduleLoading, setScheduleLoading] = useState(false);
   const [publishLoading, setPublishLoading] = useState<string | null>(null);
   const [creatingWeek, setCreatingWeek] = useState(false);
+
+  useEffect(() => {
+    if (!token || !courseId) return;
+    (async () => {
+      try {
+        const list = await listChapters(courseId, token);
+        setChapters(list.map(c => ({ id: c.id, title: c.title, sequence: c.sequence })));
+      } catch {
+        // Keep derived chapters if chapter endpoint fails
+      }
+    })();
+  }, [token, courseId]);
 
   useEffect(() => {
     if (!token || !courseId) return;
@@ -74,7 +93,13 @@ export default function AdminCourseCurriculum() {
           });
           ws[entry.week.id] = list.sort((a,b)=>a.sequence_in_week-b.sequence_in_week);
         });
-        setChapters(Array.from(uniqueChapters.entries()).map(([id, title]) => ({ id, title })));
+        setChapters(prev => {
+          const merged = new Map(prev.map(ch => [ch.id, ch]));
+          uniqueChapters.forEach((title, id) => {
+            if (!merged.has(id)) merged.set(id, { id, title });
+          });
+          return Array.from(merged.values());
+        });
         setWeekSessions(ws);
       } finally {
         setScheduleLoading(false);
@@ -100,6 +125,10 @@ export default function AdminCourseCurriculum() {
         </ScrollView>
       )}
       {offeringId ? <OfferingSummaryCard offering={{ id: offeringId } as any} /> : null}
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Button title="+ Chapter" onPress={() => setShowChapterSheet(true)} variant="outline" />
+      </View>
 
       {offeringId ? (
         <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
@@ -210,13 +239,57 @@ export default function AdminCourseCurriculum() {
                   });
                   ws[entry.week.id] = list.sort((a,b)=>a.sequence_in_week-b.sequence_in_week);
                 });
-                setChapters(Array.from(uniqueChapters.entries()).map(([id, title]) => ({ id, title })));
+                setChapters(prev => {
+          const merged = new Map(prev.map(ch => [ch.id, ch]));
+          uniqueChapters.forEach((title, id) => {
+            if (!merged.has(id)) merged.set(id, { id, title });
+          });
+          return Array.from(merged.values());
+        });
                 setWeekSessions(ws);
               }
               setShowSessionSheet(false);
               setSessionTitle('');
             }} />
             <Button title="Cancel" onPress={() => { setShowSessionSheet(false); setSessionTitle(''); }} variant='outline' />
+          </View>
+        </View>
+      )}
+      {showChapterSheet && (
+        <View style={{ position:'absolute', left:0, right:0, bottom:0, backgroundColor: colors.surface, borderTopLeftRadius:16, borderTopRightRadius:16, padding:16, paddingBottom:16+insets.bottom, shadowColor:'#000', shadowOpacity:0.1, shadowRadius:8 }}>
+          <Text style={{ color: colors.charcoal, fontWeight:'700', fontSize:16 }}>Add Chapter</Text>
+          <Text style={{ color: colors.textMuted, marginTop:8 }}>Title</Text>
+          <TextInput accessibilityLabel="Chapter title" placeholder="Chapter title" value={chapterTitle} onChangeText={setChapterTitle} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle, borderWidth:1, padding:10, borderRadius:8, color: colors.charcoal, marginTop:6, marginBottom:8 }} />
+          <Text style={{ color: colors.textMuted }}>Description</Text>
+          <TextInput accessibilityLabel="Chapter description" placeholder="Optional description" value={chapterDescription} onChangeText={setChapterDescription} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle, borderWidth:1, padding:10, borderRadius:8, color: colors.charcoal, marginTop:6, marginBottom:12 }} />
+          <View style={{ flexDirection:'row', gap:8 }}>
+            <Button title={creatingChapter ? 'Saving…' : 'Save Chapter'} disabled={creatingChapter} onPress={async () => {
+              if (!token || !courseId || creatingChapter) return;
+              const trimmedTitle = chapterTitle.trim();
+              if (!trimmedTitle) {
+                Alert.alert('Validation', 'Chapter title is required.');
+                return;
+              }
+              const nextSequence = Math.max(0, ...chapters.map(c => c.sequence ?? 0)) + 1;
+              setCreatingChapter(true);
+              try {
+                const created = await createChapter(courseId, {
+                  sequence: nextSequence,
+                  title: trimmedTitle,
+                  description: chapterDescription.trim() || null,
+                }, token);
+                setChapters(prev => [...prev, { id: created.id, title: created.title, sequence: created.sequence }]);
+                setSelectedChapterId(created.id);
+                setChapterTitle('');
+                setChapterDescription('');
+                setShowChapterSheet(false);
+              } catch (err) {
+                Alert.alert('Error', errorMessage(err, 'Failed to create chapter.'));
+              } finally {
+                setCreatingChapter(false);
+              }
+            }} />
+            <Button title="Cancel" onPress={() => { setShowChapterSheet(false); setChapterTitle(''); setChapterDescription(''); }} variant='outline' />
           </View>
         </View>
       )}

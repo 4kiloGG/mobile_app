@@ -3,12 +3,16 @@ import {
   broadcastHistorySchema,
   broadcastResponseSchema,
   broadcastStatsSchema,
+  pushAdminStatsSchema,
+  quickBroadcastResponseSchema,
   type BroadcastChannels,
   type BroadcastHistory,
   type BroadcastPriority,
   type BroadcastResponse,
   type BroadcastStats,
   type BroadcastTargetType,
+  type PushAdminStats,
+  type QuickBroadcastResponse,
 } from '@/schemas/broadcast';
 
 export interface SendBroadcastPayload {
@@ -49,5 +53,27 @@ export async function getBroadcastStats(token: string): Promise<BroadcastStats> 
   const raw = await apiGet('/admin/broadcast/stats', token);
   const parsed = broadcastStatsSchema.safeParse(raw);
   if (!parsed.success) throw new Error('Malformed broadcast stats response');
+  return parsed.data;
+}
+
+export async function sendQuickBroadcast(
+  token: string,
+  payload: { title: string; message: string; target_type?: BroadcastTargetType },
+): Promise<QuickBroadcastResponse> {
+  const qs = new URLSearchParams({
+    title: payload.title,
+    message: payload.message,
+    target_type: payload.target_type ?? 'all_users',
+  });
+  const raw = await apiPost(`/admin/broadcast/quick-send?${qs.toString()}`, {}, token);
+  const parsed = quickBroadcastResponseSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Malformed quick broadcast response');
+  return parsed.data;
+}
+
+export async function getPushAdminStats(token: string): Promise<PushAdminStats> {
+  const raw = await apiGet('/push/admin/stats', token);
+  const parsed = pushAdminStatsSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Malformed push stats response');
   return parsed.data;
 }
