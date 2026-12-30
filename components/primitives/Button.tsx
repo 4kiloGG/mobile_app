@@ -104,7 +104,7 @@ export const Button: React.FC<ButtonProps> = ({
   return (
     <Animated.View
       style={[
-        variant === 'ghost' || variant === 'outline' ? undefined : (shadows as any).sm,
+        variant === 'ghost' || variant === 'outline' ? undefined : (shadows as any)?.sm,
         fullWidth ? { width: '100%' } : undefined,
         { transform: [{ scale: scaleAnim }] },
       ]}
@@ -127,7 +127,7 @@ export const Button: React.FC<ButtonProps> = ({
             minHeight: sz.minHeight,
             paddingHorizontal: sz.px,
             paddingVertical: sz.py,
-            borderRadius: radii.md,
+            borderRadius: radii?.md ?? 12,
             backgroundColor: bg,
             borderColor,
             borderWidth,
