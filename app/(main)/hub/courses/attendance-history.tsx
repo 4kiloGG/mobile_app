@@ -1,15 +1,21 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo } from 'react';
-import { View, Text, ActivityIndicator, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useEffect, useMemo } from 'react';
+import { RefreshControl, ScrollView, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import { useThemeTokens } from '@/contexts/ThemeContext';
+import { LoadError } from '@/components/composite/LoadError';
+import { EmptyState } from '@/components/primitives/EmptyState';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
+import { Typography } from '@/components/primitives/Typography';
 import { useCourseContext } from '@/contexts/CourseContext';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 import AttendanceWindowCard from './components/AttendanceWindowCard';
 import WeeklyModulesList from './components/WeeklyModulesList';
 
 export default function CourseAttendanceHistoryScreen() {
   const { offeringId: offeringIdParam } = useLocalSearchParams<{ offeringId?: string }>();
-  const { colors } = useThemeTokens();
+  const { colors, spacing } = useThemeTokens();
+  const router = useRouter();
   const {
     offering,
     offeringId,
@@ -24,8 +30,12 @@ export default function CourseAttendanceHistoryScreen() {
     windowStatusRange,
   } = useCourseContext();
 
-  const resolvedOfferingId = useMemo(() => offeringIdParam ?? offeringId ?? null, [offeringId, offeringIdParam]);
+  const resolvedOfferingId = useMemo(
+    () => offeringIdParam ?? offeringId ?? null,
+    [offeringId, offeringIdParam],
+  );
   const awaitingHydration = !hydrated && !offeringIdParam;
+  const horizontalPad = spacing?.[4] ?? 16;
 
   useEffect(() => {
     if (resolvedOfferingId && resolvedOfferingId !== offeringId) {
@@ -33,64 +43,88 @@ export default function CourseAttendanceHistoryScreen() {
     }
   }, [offeringId, resolvedOfferingId, setOffering]);
 
-  if (awaitingHydration) {
+  const header = (
+    <ProfessionalHeader
+      title="Attendance History"
+      subtitle="Course sessions & attendance window"
+      icon="checkmark-done-outline"
+      onBack={() => router.back()}
+    />
+  );
+
+  if (awaitingHydration || (scheduleLoading && weeklyModules.length === 0)) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
-        <ActivityIndicator />
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        {header}
+        <View style={{ padding: horizontalPad }}>
+          <ListSkeleton count={3} />
+        </View>
       </View>
     );
   }
 
   if (!resolvedOfferingId) {
     return (
-      <View style={{ flex: 1, padding: 16, gap: 12, backgroundColor: colors.bg }}>
-        <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Attendance History</Text>
-        <Text style={{ color: colors.textMuted }}>Provide a schedule identifier to review attendance activity.</Text>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        {header}
+        <View style={{ padding: horizontalPad }}>
+          <EmptyState
+            icon="calendar-outline"
+            title="No schedule selected"
+            description="Provide a schedule identifier to review attendance activity."
+          />
+        </View>
       </View>
     );
   }
 
-  if (scheduleLoading) {
+  if (scheduleError && weeklyModules.length === 0) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
-        <ActivityIndicator />
-      </View>
-    );
-  }
-
-  if (scheduleError) {
-    return (
-      <View style={{ flex: 1, padding: 16, gap: 12, backgroundColor: colors.bg }}>
-        <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Attendance History</Text>
-        <Text style={{ color: colors.textMuted }}>{scheduleError.message}</Text>
-        <TouchableOpacity
-          onPress={() => void refreshSchedule()}
-          style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.accent }}
-        >
-          <Text style={{ color: colors.bg, fontWeight: '600' }}>Try again</Text>
-        </TouchableOpacity>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        {header}
+        <View style={{ padding: horizontalPad }}>
+          <LoadError message={scheduleError.message} onRetry={() => void refreshSchedule()} />
+        </View>
       </View>
     );
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>Attendance History</Text>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {header}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: horizontalPad, gap: 16, paddingBottom: 48 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={scheduleLoading}
+            onRefresh={() => void refreshSchedule()}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+      >
+        <AttendanceWindowCard
+          status={windowStatus}
+          summary={windowStatusSummary}
+          range={windowStatusRange}
+          offeringId={resolvedOfferingId}
+          weekId={windowStatus?.week?.week.id ?? null}
+          runId={offering?.run_id ?? null}
+          weekNumber={windowStatus?.week?.week.week_number ?? null}
+        />
 
-      <AttendanceWindowCard
-        status={windowStatus}
-        summary={windowStatusSummary}
-        range={windowStatusRange}
-        offeringId={resolvedOfferingId}
-        weekId={windowStatus?.week?.week.id ?? null}
-        runId={offering?.run_id ?? null}
-        weekNumber={windowStatus?.week?.week.week_number ?? null}
-      />
-
-      <View style={{ gap: 12 }}>
-        <Text style={{ fontSize: 16, fontWeight: '600', color: colors.charcoal }}>Sessions</Text>
-        <WeeklyModulesList modules={weeklyModules} emptyMessage="No curriculum data yet for this course." />
-      </View>
-    </ScrollView>
+        <View style={{ gap: 12 }}>
+          <Typography variant="headingSm" style={{ color: colors.charcoal }}>
+            Sessions
+          </Typography>
+          <WeeklyModulesList
+            modules={weeklyModules}
+            emptyMessage="No curriculum data yet for this course."
+          />
+        </View>
+      </ScrollView>
+    </View>
   );
 }
