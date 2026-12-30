@@ -1,24 +1,37 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { View, Alert, ScrollView, AppState, AppStateStatus } from 'react-native';
+import {
+  Alert,
+  AppState,
+  AppStateStatus,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
-import { useThemeTokens } from '@/contexts/ThemeContext';
-import { Typography } from '@/components/primitives/Typography';
-import Card from '@/components/primitives/Card';
-import Button from '@/components/primitives/Button';
-import { useAuth } from '@/contexts/AuthContext';
+
+import { LoadError } from '@/components/composite/LoadError';
 import ProfilePhotoPicker, { ProfilePhotoValue } from '@/components/forms/ProfilePhotoPicker';
+import Button from '@/components/primitives/Button';
+import Card from '@/components/primitives/Card';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import Select from '@/components/primitives/Select';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
+import { StatusBadge } from '@/components/primitives/StatusBadge';
+import TextField from '@/components/primitives/TextField';
+import { Typography } from '@/components/primitives/Typography';
+import { useAuth } from '@/contexts/AuthContext';
+import { useThemeTokens } from '@/contexts/ThemeContext';
+import { departmentEnum, genderEnum, languageEnum, profileUpdateSchema } from '@/schemas/profile';
+import type { Profile } from '@/schemas/profile';
 import {
   getMyProfile,
   updateMyProfile,
   createTelegramLink,
   unlinkTelegram,
 } from '@/services/profile';
-import TextField from '@/components/primitives/TextField';
-import Select from '@/components/primitives/Select';
-import { departmentEnum, genderEnum, languageEnum, profileUpdateSchema } from '@/schemas/profile';
-import type { Profile } from '@/schemas/profile';
 import { formatMemberIdentity, getBatchYearOptions } from '@/utils/ethiopian-calendar';
 
 const batchYearOptions = getBatchYearOptions();
@@ -44,6 +57,7 @@ export default function EditProfileScreen() {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [photo, setPhoto] = useState<ProfilePhotoValue | null>(null);
   const [initialUrl, setInitialUrl] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -70,6 +84,7 @@ export default function EditProfileScreen() {
   const loadProfile = useCallback(async () => {
     if (!token) return;
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await getMyProfile(token);
       const p = res.profile;
@@ -84,8 +99,11 @@ export default function EditProfileScreen() {
       setLanguage(p.language || null);
       setInitialUrl(p.profile_image_url || null);
       setTelegramLinked(Boolean(p.telegram_linked));
-    } catch {}
-    finally { setLoading(false); }
+    } catch (e: any) {
+      setLoadError(e?.message || 'Failed to load profile.');
+    } finally {
+      setLoading(false);
+    }
   }, [token]);
 
   const refreshTelegramStatus = useCallback(async () => {
@@ -240,26 +258,57 @@ export default function EditProfileScreen() {
 
   // ── render ─────────────────────────────────────────────────────────────────
 
-  if (loading) {
+  const horizontalPad = spacing?.[4] ?? 16;
+
+  const header = (
+    <ProfessionalHeader
+      title="Edit Profile"
+      subtitle="Photo, personal info, Telegram & batch"
+      icon="person-circle-outline"
+      onBack={() => router.back()}
+    />
+  );
+
+  if (loading && !profile) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 56, justifyContent: 'center', alignItems: 'center' }}>
-        <Typography variant="bodySmMuted">Loading profile…</Typography>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        {header}
+        <View style={{ padding: horizontalPad }}>
+          <ListSkeleton count={4} />
+        </View>
+      </View>
+    );
+  }
+
+  if (loadError && !profile) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        {header}
+        <View style={{ padding: horizontalPad }}>
+          <LoadError message={loadError} onRetry={() => void loadProfile()} />
+        </View>
       </View>
     );
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 56 }}>
-      <View style={{ paddingHorizontal: 20, marginBottom: 16 }}>
-        <Typography variant="headingLg">Edit Profile</Typography>
-      </View>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={{ flex: 1, backgroundColor: colors.bg }}
+    >
+      {header}
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: spacing[6] }}
+        contentContainerStyle={{ paddingTop: horizontalPad, paddingBottom: spacing?.[6] ?? 24 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
         {isGraduated ? (
           <Card className="mb-4" style={{ marginHorizontal: 20 }}>
-            <Typography variant="headingSm" style={{ marginBottom: 4 }}>Graduated · Read-Only</Typography>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+              <Typography variant="headingSm">Graduated Account</Typography>
+              <StatusBadge label="Read-only" tone="info" />
+            </View>
             <Typography variant="bodySmMuted">
               Graduated accounts cannot edit profile details or request a repeat year.
             </Typography>
@@ -322,9 +371,15 @@ export default function EditProfileScreen() {
 
         {/* Telegram account linking */}
         <Card className="mb-4" style={{ marginHorizontal: 20 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginBottom: spacing[3] }}>
-            <Ionicons name="paper-plane-outline" size={20} color={colors.textMuted} />
-            <Typography variant="body" className="font-inter-semibold text-base">Telegram</Typography>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing?.[2] ?? 8, marginBottom: spacing?.[3] ?? 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing?.[2] ?? 8 }}>
+              <Ionicons name="paper-plane-outline" size={20} color={colors.textMuted} />
+              <Typography variant="body" className="font-inter-semibold text-base">Telegram</Typography>
+            </View>
+            <StatusBadge
+              label={telegramLinked ? 'Linked' : 'Not linked'}
+              tone={telegramLinked ? 'success' : 'neutral'}
+            />
           </View>
           {telegramLinked ? (
             <View style={{ gap: spacing[2] }}>
@@ -441,7 +496,7 @@ export default function EditProfileScreen() {
         </Card>
 
         {!isGraduated ? (
-          <View style={{ marginHorizontal: 20, marginTop: spacing[2] }}>
+          <View style={{ marginHorizontal: 20, marginTop: spacing?.[2] ?? 8 }}>
             <Button
               title={saving ? 'Saving…' : 'Save Changes'}
               disabled={saving}
@@ -451,6 +506,6 @@ export default function EditProfileScreen() {
           </View>
         ) : null}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
