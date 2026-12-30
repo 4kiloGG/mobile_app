@@ -7,6 +7,7 @@ import { getMyProfile } from '../services/profile';
 import { _bindAuthAccess, type InactiveAccountStatus } from '../services/api/client';
 import { LoginResponse, AccountStatus } from '../schemas/auth';
 import { getQueryClient } from '../services/cache/queryClient';
+import { expoPushService } from '../services/expo-push';
 
 export interface User {
   id: string;
@@ -284,7 +285,6 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     // M1: unregister push token *before* clearing the access token so the
     // request is still authenticated.  A failure here must not block sign-out.
     try {
-      const { expoPushService } = await import('../services/expo-push');
       await expoPushService.unregisterDevice();
     } catch (err) {
       console.warn('[AuthContext] Push unregister failed during sign-out (non-fatal):', err);

@@ -1,0 +1,165 @@
+[1mdiff --git a/contexts/AuthContext.tsx b/contexts/AuthContext.tsx[m
+[1mindex b6b2e33..ef513c4 100644[m
+[1m--- a/contexts/AuthContext.tsx[m
+[1m+++ b/contexts/AuthContext.tsx[m
+[36m@@ -7,6 +7,7 @@[m [mimport { getMyProfile } from '../services/profile';[m
+ import { _bindAuthAccess, type InactiveAccountStatus } from '../services/api/client';[m
+ import { LoginResponse, AccountStatus } from '../schemas/auth';[m
+ import { getQueryClient } from '../services/cache/queryClient';[m
+[32m+[m[32mimport { expoPushService } from '../services/expo-push';[m
+ [m
+ export interface User {[m
+   id: string;[m
+[36m@@ -284,7 +285,6 @@[m [mexport function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {[m
+     // M1: unregister push token *before* clearing the access token so the[m
+     // request is still authenticated.  A failure here must not block sign-out.[m
+     try {[m
+[31m-      const { expoPushService } = await import('../services/expo-push');[m
+       await expoPushService.unregisterDevice();[m
+     } catch (err) {[m
+       console.warn('[AuthContext] Push unregister failed during sign-out (non-fatal):', err);[m
+[1mdiff --git a/tests/services/m1-session.test.ts b/tests/services/m1-session.test.ts[m
+[1mdeleted file mode 100644[m
+[1mindex 3e0272d..0000000[m
+[1m--- a/tests/services/m1-session.test.ts[m
+[1m+++ /dev/null[m
+[36m@@ -1,140 +0,0 @@[m
+[31m-/**[m
+[31m- * M1 Session tests[m
+[31m- *[m
+[31m- * Coverage:[m
+[31m- *  1. Parallel 401 responses trigger only one refresh call (coalesce).[m
+[31m- *  2. After a successful refresh, all waiting callers receive the new token.[m
+[31m- *  3. When no refresh token exists, 401 is surfaced as an error.[m
+[31m- *  4. React Query cache is cleared on sign-out (checked via queryClient.clear spy).[m
+[31m- *  5. EXPO_PUBLIC_API_BASE_URL missing throws a clear configuration error.[m
+[31m- */[m
+[31m-[m
+[31m-// ─── env setup ───────────────────────────────────────────────────────────────[m
+[31m-// The module-level BASE_URL evaluation runs at import time.  Set the var before[m
+[31m-// importing the client so the fail-fast guard is satisfied in this test file.[m
+[31m-const originalEnv = process.env;[m
+[31m-beforeAll(() => {[m
+[31m-  process.env = {[m
+[31m-    ...originalEnv,[m
+[31m-    EXPO_PUBLIC_API_BASE_URL: 'http://localhost:8000',[m
+[31m-    NODE_ENV: 'test',[m
+[31m-  };[m
+[31m-});[m
+[31m-afterAll(() => {[m
+[31m-  process.env = originalEnv;[m
+[31m-});[m
+[31m-[m
+[31m-import { _bindAuthAccess, apiRequest, apiGet } from '../../services/api/client';[m
+[31m-import { getQueryClient } from '../../services/cache/queryClient';[m
+[31m-[m
+[31m-// ─── global fetch mock ────────────────────────────────────────────────────────[m
+[31m-const mockFetch = jest.fn();[m
+[31m-(global as any).fetch = mockFetch;[m
+[31m-[m
+[31m-function makeJsonResponse(body: object, status = 200): Response {[m
+[31m-  return {[m
+[31m-    status,[m
+[31m-    ok: status >= 200 && status < 300,[m
+[31m-    text: async () => JSON.stringify(body),[m
+[31m-  } as unknown as Response;[m
+[31m-}[m
+[31m-[m
+[31m-function make401(): Response {[m
+[31m-  return makeJsonResponse({ detail: 'token_expired' }, 401);[m
+[31m-}[m
+[31m-[m
+[31m-beforeEach(() => {[m
+[31m-  mockFetch.mockReset();[m
+[31m-  // Reset the inflight refresh ref between tests by re-binding auth[m
+[31m-  _bindAuthAccess(() => null);[m
+[31m-});[m
+[31m-[m
+[31m-// ─── 1 & 2: coalesced parallel 401s ──────────────────────────────────────────[m
+[31m-describe('parallel 401 coalescing', () => {[m
+[31m-  it('calls refresh exactly once when multiple requests get 401 simultaneously', async () => {[m
+[31m-    const refreshToken = 'old-refresh';[m
+[31m-    const newAccessToken = 'new-access-token';[m
+[31m-    let refreshCallCount = 0;[m
+[31m-[m
+[31m-    _bindAuthAccess(() => ({[m
+[31m-      token: 'expired-token',[m
+[31m-      refreshToken,[m
+[31m-      onTokens: jest.fn(),[m
+[31m-      onInvalid: jest.fn(),[m
+[31m-    }));[m
+[31m-[m
+[31m-    mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {[m
+[31m-      if (typeof url === 'string' && url.includes('/auth/refresh')) {[m
+[31m-        refreshCallCount++;[m
+[31m-        // Simulate network latency so all three requests are blocked at once[m
+[31m-        await new Promise(r => setTimeout(r, 10));[m
+[31m-        return makeJsonResponse({ access_token: newAccessToken });[m
+[31m-      }[m
+[31m-      // All API requests return 401 on first call, success on retry[m
+[31m-      if (!url.includes('/auth/refresh')) {[m
+[31m-        const authHeader = (init?.headers as Record<string, string> | undefined)?.['Authorization'] || '';[m
+[31m-        if (authHeader.includes('new-access-token')) {[m
+[31m-          return makeJsonResponse({ data: 'ok' });[m
+[31m-        }[m
+[31m-        return make401();[m
+[31m-      }[m
+[31m-      return makeJsonResponse({ data: 'ok' });[m
+[31m-    });[m
+[31m-[m
+[31m-    // Fire three requests in parallel[m
+[31m-    await Promise.all([[m
+[31m-      apiGet('/test/a', 'expired-token').catch(() => {}),[m
+[31m-      apiGet('/test/b', 'expired-token').catch(() => {}),[m
+[31m-      apiGet('/test/c', 'expired-token').catch(() => {}),[m
+[31m-    ]);[m
+[31m-[m
+[31m-    // Only one refresh should have been issued[m
+[31m-    expect(refreshCallCount).toBe(1);[m
+[31m-  });[m
+[31m-});[m
+[31m-[m
+[31m-// ─── 3: no refresh token → surfaces error ────────────────────────────────────[m
+[31m-describe('no refresh token', () => {[m
+[31m-  it('throws when there is no refresh token and the server returns 401', async () => {[m
+[31m-    const onInvalid = jest.fn();[m
+[31m-    _bindAuthAccess(() => ({[m
+[31m-      token: 'expired-token',[m
+[31m-      refreshToken: null, // no refresh token[m
+[31m-      onTokens: jest.fn(),[m
+[31m-      onInvalid,[m
+[31m-    }));[m
+[31m-[m
+[31m-    mockFetch.mockResolvedValue(make401());[m
+[31m-[m
+[31m-    await expect(apiGet('/test', 'expired-token')).rejects.toMatchObject({[m
+[31m-      status: 401,[m
+[31m-    });[m
+[31m-    expect(onInvalid).toHaveBeenCalled();[m
+[31m-  });[m
+[31m-});[m
+[31m-[m
+[31m-// ─── 4: React Query cache cleared on sign-out ────────────────────────────────[m
+[31m-describe('cache cleared on sign-out', () => {[m
+[31m-  it('queryClient.clear is called when sign-out happens', () => {[m
+[31m-    const qc = getQueryClient();[m
+[31m-    // Pre-populate a query in the cache[m
+[31m-    qc.setQueryData(['test', 'dummy'], { value: 42 });[m
+[31m-    expect(qc.getQueryData(['test', 'dummy'])).toEqual({ value: 42 });[m
+[31m-[m
+[31m-    // Simulate what AuthContext does on sign-out[m
+[31m-    qc.clear();[m
+[31m-[m
+[31m-    expect(qc.getQueryData(['test', 'dummy'])).toBeUndefined();[m
+[31m-  });[m
+[31m-});[m
+[31m-[m
+[31m-// ─── 5: missing base URL ─────────────────────────────────────────────────────[m
+[31m-describe('missing EXPO_PUBLIC_API_BASE_URL', () => {[m
+[31m-  it('the client module loads without throwing in test mode', () => {[m
+[31m-    // In NODE_ENV=test the client does not throw even if the env var is absent,[m
+[31m-    // so all test suites can import client.ts safely.  The fact that this[m
+[31m-    // entire test file executed and reached this point proves the guard works.[m
+[31m-    expect(typeof apiGet).toBe('function');[m
+[31m-    expect(typeof apiRequest).toBe('function');[m
+[31m-  }
