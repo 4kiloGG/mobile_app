@@ -1,49 +1,23 @@
 
-import React, { useState, useRef } from 'react';
-import { Pressable, Alert, Animated, ScrollView, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
+import React, { useRef } from 'react';
+import { Pressable, Animated, ScrollView, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useEntranceAnimations } from '@/hooks/useEntranceAnimations';
 import { AuthHero } from '@/components/composite/auth/AuthHero';
 import { AuthFormContainer } from '@/components/composite/auth/AuthFormContainer';
-import { SocialLoginButtons } from '@/components/composite/auth/SocialLoginButtons';
-import { AuthDivider } from '@/components/composite/auth/AuthDivider';
 import RegistrationForm from '@/components/forms/RegistrationForm';
-import { registerStudent } from '@/services/registration'
 
 const illustration = require('../../assets/images/splash-icon.png');
 
 export default function RegistrationScreen() {
-  const [loading, setLoading] = useState(false);
   const router = useRouter();
   const { colors } = useThemeTokens();
   
   // Animation hook
   const animations = useEntranceAnimations();
   const backgroundParallax = useRef(new Animated.Value(0)).current;
-
-  // Handlers
-  const handleRegistration = async (firstName: string, lastName: string, email: string, password: string) => {
-    setLoading(true);
-    try {
-      const data = {
-        first_name: firstName, 
-        last_name: lastName,
-        email: email,
-        password: password
-      }
-      await registerStudent(data);
-    } catch (e: any) {
-      Alert.alert('Registration Failed', e.message || 'Error creating account');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSocialLogin = (provider: 'google' | 'facebook') => {
-    // TODO: Implement social login
-  };
 
   // Parallax effect for background
   const handleScroll = Animated.event(
@@ -85,23 +59,8 @@ export default function RegistrationScreen() {
           slideAnim={animations.slideAnim}
           formAnim={animations.formAnim}
         >
-          {/* Social Login */}
-          <SocialLoginButtons
-            onGooglePress={() => handleSocialLogin('google')}
-            onFacebookPress={() => handleSocialLogin('facebook')}
-            animationValue={animations.socialButtonsAnim}
-          />
-
-          {/* Divider */}
-          <AuthDivider
-            text="or create account with email"
-            animationValue={animations.socialButtonsAnim}
-          />
-
           {/* Registration Form */}
           <RegistrationForm
-            onSubmit={handleRegistration}
-            loading={loading}
             animationValue={animations.formFieldsAnim}
           />
 
