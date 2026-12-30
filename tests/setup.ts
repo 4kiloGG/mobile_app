@@ -1,4 +1,9 @@
 import '@testing-library/jest-native/extend-expect';
+import { configure } from '@testing-library/react-native';
+
+// Give findBy* and waitFor headroom on slower CI runners while still failing
+// before Jest's default 5s test timeout with a full element tree dump.
+configure({ asyncUtilTimeout: 4000 });
 
 // Mock AsyncStorage so every test suite can import it without the native module error.
 // The real module requires a native build; in Jest we use the official mock.
