@@ -15,7 +15,10 @@ import * as Reactions from '@/services/reactions';
 import { queryWrapper } from '../helpers/query';
 
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn() }) }));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ token: 'token', user: { id: 'me' }, isAuthenticated: true, isAdmin: false, isGraduated: false }),
 }));
