@@ -1,4 +1,4 @@
-import { apiGet, apiRequest, apiUpload } from './api/client';
+import { apiGet, apiRequest, apiDelete, apiUpload } from './api/client';
 import { Platform } from 'react-native';
 import { Profile, ProfileUpdateInput, BatchHistoryEntry, batchHistoryEntrySchema } from '../schemas/profile';
 import { z } from 'zod';
@@ -56,4 +56,33 @@ export async function getMyBatchHistory(token: string): Promise<BatchHistoryEntr
     throw new Error('Malformed batch history response');
   }
   return parsed.data.items;
+}
+
+// ─── Telegram linking ────────────────────────────────────────────────────────
+
+export interface TelegramLinkResponse {
+  /** Deep-link URL the user opens to connect their Telegram account to the bot. */
+  url: string;
+  /** ISO-8601 timestamp after which the link expires (15 minutes). */
+  expires_at: string;
+}
+
+/**
+ * Request a one-time Telegram linking URL from the backend.
+ * The backend returns 503 with detail "telegram_not_configured" when the bot
+ * token is absent (e.g., on a fresh local backend); callers should handle that
+ * code gracefully.
+ */
+export async function createTelegramLink(token: string): Promise<TelegramLinkResponse> {
+  return apiRequest<TelegramLinkResponse>('/profile/me/telegram/link', {
+    method: 'POST',
+    token,
+  });
+}
+
+/**
+ * Remove the Telegram link from the current user's profile.
+ */
+export async function unlinkTelegram(token: string): Promise<void> {
+  await apiDelete('/profile/me/telegram', token);
 }

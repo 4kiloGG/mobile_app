@@ -21,7 +21,7 @@ interface Props {
   animationValue: Animated.Value;
 }
 
-const batchYearOptions = getBatchYearOptions();
+const batchYearOptions = getBatchYearOptions(5);
 
 const departmentOptions = departmentEnum.options.map(dept => ({
   label: dept.charAt(0).toUpperCase() + dept.slice(1).replace(/_/g, ' '),

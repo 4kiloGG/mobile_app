@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiRequest, apiDelete } from './api/client';
+import { apiGet, apiPost, apiRequest, apiDelete, apiUpload } from './api/client';
 
 export type ResourceType = 'academic' | 'spiritual_book' | 'song';
 
@@ -50,22 +50,12 @@ export function deleteResource(id: string, token?: string) {
 }
 
 export async function uploadResourceAsset(resourceId: string, kind: 'pdf'|'doc'|'image', file: { uri: string; name?: string; type?: string }, token?: string) {
-  // Use fetch with multipart form-data for file upload
+  // M1: use the shared apiUpload helper so the request gets token-refresh and
+  // the same error normalisation as every other API call.
   const form = new FormData();
   // @ts-ignore RN FormData File
   form.append('file', { uri: file.uri, name: file.name || 'upload', type: file.type || 'application/octet-stream' });
-  const res = await fetch((process.env.EXPO_PUBLIC_API_BASE_URL || '') + `/resources/${resourceId}/assets?kind=${encodeURIComponent(kind)}`, {
-    method: 'POST',
-    headers: {
-      'Accept': 'application/json',
-      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-    },
-    body: form as any,
-  });
-  const text = await res.text();
-  const json = (() => { try { return JSON.parse(text); } catch { return text; } })();
-  if (!res.ok) throw json;
-  return json;
+  return apiUpload<any>(`/resources/${resourceId}/assets?kind=${encodeURIComponent(kind)}`, form, token);
 }
 
 export function getSignedDownloadUrl(resourceId: string, assetId: string, token?: string) {
