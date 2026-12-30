@@ -1,15 +1,126 @@
 import React from 'react';
-import { ScrollView, View, Pressable, RefreshControl } from 'react-native';
-import { useThemeTokens } from '@/contexts/ThemeContext';
-import { Typography } from '@/components/primitives/Typography';
-import Card from '@/components/primitives/Card';
-import { Button } from '@/components/primitives/Button';
-import { spacing } from '@/theme/spacing';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import SectionHeader from '@/components/admin/SectionHeader';
-import StatCard from '@/components/admin/StatCard';
+
 import QuickActions from '@/components/admin/QuickActions';
+import StatCard from '@/components/admin/StatCard';
+import { LoadError } from '@/components/composite/LoadError';
+import Card from '@/components/primitives/Card';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import { Typography } from '@/components/primitives/Typography';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAdminStats } from '@/hooks/useAdminStats';
+import { spacing } from '@/theme/spacing';
+
+interface AdminTile {
+  key: string;
+  title: string;
+  subtitle: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  route: string;
+}
+
+const ADMIN_TILES: AdminTile[] = [
+  {
+    key: 'pending-users',
+    title: 'Pending User Approvals',
+    subtitle: 'Review and approve new user registrations.',
+    icon: 'person-add-outline',
+    route: '/pending-users',
+  },
+  {
+    key: 'students',
+    title: 'Students',
+    subtitle: 'Search and filter students; export CSV.',
+    icon: 'people-outline',
+    route: '/students',
+  },
+  {
+    key: 'courses',
+    title: 'Course Manager',
+    subtitle: 'Create courses, enroll students, quizzes & recordings.',
+    icon: 'school-outline',
+    route: '/(main)/(admin)/courses',
+  },
+  {
+    key: 'families',
+    title: 'Families',
+    subtitle: 'Browse families and filter by apostle.',
+    icon: 'home-outline',
+    route: '/(main)/(admin)/families',
+  },
+  {
+    key: 'repeat-requests',
+    title: 'Repeat Requests',
+    subtitle: 'Review student requests to repeat a year.',
+    icon: 'refresh-outline',
+    route: '/(main)/(admin)/repeat-requests',
+  },
+  {
+    key: 'graduation',
+    title: 'Graduation',
+    subtitle: 'Configure program length, graduate eligible students, or reinstate.',
+    icon: 'ribbon-outline',
+    route: '/(main)/(admin)/graduation',
+  },
+  {
+    key: 'semesters',
+    title: 'Semesters',
+    subtitle: 'Set semester dates per E.C. year and auto-complete expired runs.',
+    icon: 'calendar-outline',
+    route: '/(main)/(admin)/semesters',
+  },
+  {
+    key: 'attendance-analytics',
+    title: 'Attendance Analytics',
+    subtitle: 'Separate course and event attendance figures by year and batch.',
+    icon: 'stats-chart-outline',
+    route: '/(main)/(admin)/attendance-analytics',
+  },
+  {
+    key: 'family-change-requests',
+    title: 'Family Change Requests',
+    subtitle: 'Review requests to change or join a family and assign one.',
+    icon: 'swap-horizontal-outline',
+    route: '/(main)/(admin)/family-change-requests',
+  },
+  {
+    key: 'allocation-preview',
+    title: 'Family Allocation',
+    subtitle: 'Preview and assign unassigned students to families.',
+    icon: 'git-network-outline',
+    route: '/(main)/(admin)/allocation-preview',
+  },
+  {
+    key: 'leave-requests',
+    title: 'Family Leave Requests',
+    subtitle: 'Review leader responses and approve or reopen leave requests.',
+    icon: 'exit-outline',
+    route: '/(main)/(admin)/leave-requests',
+  },
+  {
+    key: 'event-types',
+    title: 'Event Types',
+    subtitle: 'Manage fellowship event types for consistent tracking.',
+    icon: 'pricetags-outline',
+    route: '/(main)/(admin)/event-types',
+  },
+  {
+    key: 'reports',
+    title: 'Reports',
+    subtitle: 'Generate & archive PDF, CSV, and Excel reports with Amharic support.',
+    icon: 'document-text-outline',
+    route: '/(main)/(admin)/reports',
+  },
+  {
+    key: 'broadcast',
+    title: 'Admin Broadcast',
+    subtitle: 'Send an announcement to selected users and view delivery history.',
+    icon: 'megaphone-outline',
+    route: '/(main)/(admin)/broadcast',
+  },
+];
 
 export default function AdminDashboard() {
   const { colors } = useThemeTokens();
@@ -25,146 +136,95 @@ export default function AdminDashboard() {
   ];
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingHorizontal: spacing[5], paddingTop: spacing[8], paddingBottom: spacing[10] }}
-      refreshControl={
-        <RefreshControl refreshing={stats.isRefetching} onRefresh={() => void stats.refetch()} />
-      }
-    >
-      <SectionHeader
-        title="Admin dashboard"
-        subtitle="Quick actions and key stats at a glance"
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ProfessionalHeader
+        title="Admin Dashboard"
+        subtitle="Key stats, approvals & fellowship tools"
+        icon="shield-checkmark-outline"
+        onBack={typeof router?.back === 'function' ? () => router.back() : undefined}
       />
 
-      {/* KPI strip */}
-      <View style={{ flexDirection: 'row', gap: spacing[3], marginBottom: spacing[5], flexWrap: 'wrap' }}>
-        {kpis.map((k) => (
-          <View key={k.label} style={{ flexBasis: '48%', flexGrow: 1 }}>
-            <StatCard label={k.label} value={k.value} />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          paddingHorizontal: spacing[4],
+          paddingTop: spacing[4],
+          paddingBottom: 112,
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={stats.isRefetching}
+            onRefresh={() => void stats.refetch()}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+        showsVerticalScrollIndicator={false}
+      >
+        {/* KPI strip */}
+        <View style={{ flexDirection: 'row', gap: spacing[3], marginBottom: spacing[4], flexWrap: 'wrap' }}>
+          {kpis.map(k => (
+            <View key={k.label} style={{ flexBasis: '46%', flexGrow: 1 }}>
+              <StatCard label={k.label} value={k.value} />
+            </View>
+          ))}
+        </View>
+
+        {stats.isError && !stats.data ? (
+          <View style={{ marginBottom: spacing[4] }}>
+            <LoadError
+              message={`Could not load dashboard stats. ${stats.error.message}`}
+              onRetry={() => void stats.refetch()}
+            />
           </View>
-        ))}
-      </View>
+        ) : null}
 
-      {stats.isError && !stats.data ? (
-        <Card padded style={{ marginBottom: spacing[5], gap: spacing[2] }}>
-          <Typography variant="bodySm" style={{ color: colors.statusError }}>
-            Could not load dashboard stats. {stats.error.message}
-          </Typography>
-          <Button title="Retry" variant="outline" onPress={() => void stats.refetch()} />
-        </Card>
-      ) : null}
+        <QuickActions />
 
-      {/* Quick actions */}
-      <QuickActions />
-
-      {/* Primary tiles (2-up grid on wrap) */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3], marginTop: spacing[6] }}>
-        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
-          <Pressable onPress={() => router.push('/pending-users')}>
-            <Card>
-              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Pending User Approvals</Typography>
-              <Typography variant="bodySmMuted">Review and approve new user registrations.</Typography>
-            </Card>
-          </Pressable>
+        {/* Accessible 2-column tool grid */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3], marginTop: spacing[5] }}>
+          {ADMIN_TILES.map(tile => (
+            <View key={tile.key} style={{ flexBasis: '46%', flexGrow: 1 }}>
+              <Card padded={false} style={{ overflow: 'hidden' }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${tile.title}. ${tile.subtitle}`}
+                  android_ripple={{ color: colors.surfacePressed }}
+                  onPress={() => router.push(tile.route as any)}
+                  style={({ pressed }) => ({
+                    minHeight: 112,
+                    padding: 14,
+                    gap: 8,
+                    backgroundColor: pressed ? colors.surfaceHover : 'transparent',
+                  })}
+                >
+                  <View
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: 10,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: colors.primary + '16',
+                    }}
+                  >
+                    <Ionicons name={tile.icon} size={20} color={colors.primary} />
+                  </View>
+                  <Typography
+                    variant="headingSm"
+                    style={{ color: colors.charcoal, fontSize: 15 }}
+                  >
+                    {tile.title}
+                  </Typography>
+                  <Typography variant="bodySmMuted" numberOfLines={3}>
+                    {tile.subtitle}
+                  </Typography>
+                </Pressable>
+              </Card>
+            </View>
+          ))}
         </View>
-        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
-          <Pressable onPress={() => router.push('/students')}>
-            <Card>
-              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Students</Typography>
-              <Typography variant="bodySmMuted">Search and filter students; export CSV.</Typography>
-            </Card>
-          </Pressable>
-        </View>
-        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
-          <Pressable onPress={() => router.push('/(main)/(admin)/courses')}>
-            <Card>
-              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Course Manager</Typography>
-              <Typography variant="bodySmMuted">Create courses, enroll students, upload & batch resources.</Typography>
-            </Card>
-          </Pressable>
-        </View>
-        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
-          <Pressable onPress={() => router.push('/(main)/(admin)/repeat-requests' as any)}>
-            <Card>
-              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Repeat Requests</Typography>
-              <Typography variant="bodySmMuted">Review student requests to repeat a year.</Typography>
-            </Card>
-          </Pressable>
-        </View>
-        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
-          <Pressable onPress={() => router.push('/(main)/(admin)/graduation' as any)}>
-            <Card>
-              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Graduation</Typography>
-              <Typography variant="bodySmMuted">Configure program length, graduate eligible students, or reinstate.</Typography>
-            </Card>
-          </Pressable>
-        </View>
-        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
-          <Pressable onPress={() => router.push('/(main)/(admin)/semesters' as any)}>
-            <Card>
-              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Semesters</Typography>
-              <Typography variant="bodySmMuted">Set semester dates per E.C. year and auto-complete expired runs.</Typography>
-            </Card>
-          </Pressable>
-        </View>
-        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
-          <Pressable onPress={() => router.push('/(main)/(admin)/attendance-analytics' as any)}>
-            <Card>
-              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Attendance Analytics</Typography>
-              <Typography variant="bodySmMuted">Separate course and event attendance figures by year and batch.</Typography>
-            </Card>
-          </Pressable>
-        </View>
-        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
-          <Pressable onPress={() => router.push('/(main)/(admin)/family-change-requests' as any)}>
-            <Card>
-              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Family Change Requests</Typography>
-              <Typography variant="bodySmMuted">Review requests to change or join a family and assign one.</Typography>
-            </Card>
-          </Pressable>
-        </View>
-        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
-          <Pressable onPress={() => router.push('/(main)/(admin)/allocation-preview' as any)}>
-            <Card>
-              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Family Allocation</Typography>
-              <Typography variant="bodySmMuted">Preview and assign unassigned students to families.</Typography>
-            </Card>
-          </Pressable>
-        </View>
-        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
-          <Pressable onPress={() => router.push('/(main)/(admin)/leave-requests' as any)}>
-            <Card>
-              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Family Leave Requests</Typography>
-              <Typography variant="bodySmMuted">Review leader responses and approve or reopen leave requests.</Typography>
-            </Card>
-          </Pressable>
-        </View>
-        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
-          <Pressable onPress={() => router.push('/(main)/(admin)/event-types' as any)}>
-            <Card>
-              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Event Types</Typography>
-              <Typography variant="bodySmMuted">Manage fellowship event types for consistent tracking.</Typography>
-            </Card>
-          </Pressable>
-        </View>
-        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
-          <Pressable onPress={() => router.push('/(main)/(admin)/reports' as any)}>
-            <Card>
-              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Reports</Typography>
-              <Typography variant="bodySmMuted">Generate & archive PDF, CSV, and Excel reports with Amharic support and stamp footers.</Typography>
-            </Card>
-          </Pressable>
-        </View>
-        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
-          <Pressable onPress={() => router.push('/(main)/(admin)/broadcast' as any)}>
-            <Card>
-              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Admin Broadcast</Typography>
-              <Typography variant="bodySmMuted">Send an announcement to selected users and review recent delivery history.</Typography>
-            </Card>
-          </Pressable>
-        </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
