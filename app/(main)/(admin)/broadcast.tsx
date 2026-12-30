@@ -59,12 +59,6 @@ export default function AdminBroadcastScreen() {
 
   const preview = async () => {
     if (!token) return;
-    if (target === 'specific_users') {
-      const ids = userIdsText.split(/[\s,]+/).map(id => id.trim()).filter(Boolean);
-      setPreviewCount(ids.length);
-      setPreviewError(ids.length ? null : 'Enter one or more user IDs first.');
-      return;
-    }
     setPreviewError(null);
     setPreviewCount(null);
     try {
@@ -96,7 +90,9 @@ export default function AdminBroadcastScreen() {
       Alert.alert('Choose a channel', 'Turn on at least one delivery channel.');
       return;
     }
-    const recipientLabel = previewCount == null ? 'the selected audience' : `${previewCount} recipient(s)`;
+    const recipientLabel = target === 'specific_users'
+      ? `${ids.length} entered user ID(s). The actual recipient count will be determined by the server.`
+      : previewCount == null ? 'the selected audience' : `${previewCount} recipient(s)`;
     confirmingRef.current = true;
     Alert.alert('Confirm broadcast', `Send “${cleanTitle}” to ${recipientLabel}?`, [
       { text: 'Cancel', style: 'cancel', onPress: () => { confirmingRef.current = false; } },
@@ -170,8 +166,16 @@ export default function AdminBroadcastScreen() {
             <Switch value={channels[channel]} onValueChange={value => setChannels(previous => ({ ...previous, [channel]: value }))} />
           </View>
         ))}
-        <Button title="Preview recipients" variant="outline" disabled={busy} onPress={() => void preview()} />
-        {previewCount !== null ? <Typography variant="bodySm">Estimated recipients: {previewCount}</Typography> : null}
+        {target === 'specific_users' ? (
+          <Typography variant="bodySmMuted">
+            Entered user IDs: {userIdsText.split(/[\s,]+/).map(id => id.trim()).filter(Boolean).length}. Actual recipients will be determined by the server.
+          </Typography>
+        ) : (
+          <>
+            <Button title="Preview recipients" variant="outline" disabled={busy} onPress={() => void preview()} />
+            {previewCount !== null ? <Typography variant="bodySm">Estimated recipients: {previewCount}</Typography> : null}
+          </>
+        )}
         {previewError ? <Typography variant="bodySm" style={{ color: colors.statusError }}>{previewError}</Typography> : null}
         <Button title={busy ? 'Sending…' : 'Review and Send'} disabled={busy} onPress={confirmSend} />
       </Card>
