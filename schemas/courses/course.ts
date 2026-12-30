@@ -125,6 +125,7 @@ export const recordingCommentSchema = z.object({
   id: z.string(),
   recording_id: z.string(),
   student_id: z.string(),
+  author_name: z.string().nullable().optional(),
   body: z.string(),
   sentiment: z.string(),
   created_at: isoDateTimeSchema,

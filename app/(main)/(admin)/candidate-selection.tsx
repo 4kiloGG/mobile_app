@@ -3,7 +3,7 @@ import { View, ScrollView, RefreshControl, Pressable, TextInput } from 'react-na
 import { useAuth } from '@/contexts/AuthContext';
 import { Typography } from '@/components/primitives/Typography';
 import { spacing } from '@/theme/spacing';
-import { listStudents, getLeaderCandidates, saveLeaderCandidates } from '@/services/families';
+import { listAllStudents, getLeaderCandidates, saveLeaderCandidates } from '@/services/families';
 import CandidateSelectionList, { RoleCategory } from '@/components/composite/family/CandidateSelectionList';
 import Button from '@/components/primitives/Button';
 import { useThemeTokens } from '@/contexts/ThemeContext';
@@ -52,10 +52,10 @@ export default function CandidateSelectionScreen() {
     setLoading(true);
     try {
       const [stu, lc] = await Promise.all([
-        listStudents(token, { limit: 100, search: (overrideSearch ?? search) || undefined }),
+        listAllStudents(token, { search: (overrideSearch ?? search) || undefined }),
         getLeaderCandidates(token)
       ]);
-      setStudents(stu.items || []);
+      setStudents(stu || []);
       const nextSelected: { mother: Set<string>; father: Set<string>; apostle: Set<string> } = {
         mother: new Set<string>(lc.mothers || []),
         father: new Set<string>(lc.fathers || []),

@@ -68,7 +68,11 @@ export async function listStudents(
   try { return studentsListResponseSchema.parse(raw); } catch { return raw; }
 }
 
-export async function listAllUnassignedStudents(token: string, search?: string) {
+export async function listAllStudents(
+  token: string,
+  params: Omit<NonNullable<Parameters<typeof listStudents>[1]>, 'cursor' | 'limit'> & { pageSize?: number } = {}
+): Promise<StudentsListResponse['items']> {
+  const { pageSize = 200, ...rest } = params;
   const items: StudentsListResponse['items'] = [];
   const seenCursors = new Set<string>();
   let cursor: string | undefined;
@@ -77,11 +81,15 @@ export async function listAllUnassignedStudents(token: string, search?: string) 
       if (seenCursors.has(cursor)) break;
       seenCursors.add(cursor);
     }
-    const page = await listStudents(token, { unassigned_only: true, search, limit: 100, cursor });
+    const page = await listStudents(token, { ...rest, limit: pageSize, cursor });
     items.push(...(page?.items ?? []));
     cursor = page?.next_cursor || undefined;
   } while (cursor);
   return items;
+}
+
+export async function listAllUnassignedStudents(token: string, search?: string) {
+  return listAllStudents(token, { unassigned_only: true, search, pageSize: 100 });
 }
 
 // Placeholder leader candidates endpoints (D2)

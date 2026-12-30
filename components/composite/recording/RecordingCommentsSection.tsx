@@ -71,6 +71,9 @@ function Comment({ recordingId, comment, onReply }: {
 
   return (
     <View style={{ padding: 12, borderRadius: 8, backgroundColor: colors.surface, gap: 4 }}>
+      {comment.author_name ? (
+        <Typography variant="bodySm" style={{ fontWeight: '600' }}>{comment.author_name}</Typography>
+      ) : null}
       <Typography variant="bodySm">{comment.body}</Typography>
       <Typography variant="bodySmMuted">{new Date(comment.created_at).toLocaleString()}</Typography>
       <View style={{ flexDirection: 'row', gap: 16 }}>
