@@ -29,7 +29,7 @@ export function ProfessionalHeader({
 
   return (
     <LinearGradient
-      colors={[colors.forest, colors.brandEmphasis, '#0A5D47']}
+      colors={[colors.forest ?? '#03291F', colors.brandEmphasis ?? '#064434', '#0A5D47']}
       style={{
         paddingTop: insets.top + 14,
         paddingHorizontal: 20,
