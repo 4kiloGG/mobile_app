@@ -1,14 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ScrollView, View, Pressable, TextInput, ActivityIndicator } from 'react-native';
-import { useAuth } from '@/contexts/AuthContext';
-import { Typography } from '@/components/primitives/Typography';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+
 import Button from '@/components/primitives/Button';
+import Card from '@/components/primitives/Card';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
+import { useToast } from '@/components/primitives/Toast';
+import { Typography } from '@/components/primitives/Typography';
+import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { StudentSummary } from '@/schemas/student';
 import { previewAllocation, commitAllocation, listAllUnassignedStudents, getLeaderCandidates } from '@/services/families';
 import { spacing } from '@/theme/spacing';
-import { useToast } from '@/components/primitives/Toast';
-import Card from '@/components/primitives/Card';
-import { StudentSummary } from '@/schemas/student';
 import { formatBatchAndYear } from '@/utils/ethiopian-calendar';
 
 // Minimal scaffolding screen (Phase 3 start)
@@ -16,6 +20,7 @@ export default function AllocationPreviewScreen(){
   const { token } = useAuth();
   const { colors } = useThemeTokens();
   const { show } = useToast();
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState<any>(null);
   const [committing, setCommitting] = useState(false);
@@ -116,65 +121,100 @@ export default function AllocationPreviewScreen(){
   };
 
   return (
-    <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: spacing[5], paddingTop: spacing[10], paddingBottom: spacing[10] }}>
-      <Typography variant="headingLg" style={{ marginBottom: spacing[4] }}>Allocation Preview</Typography>
-      <Card style={{ marginBottom: spacing[4], backgroundColor: colors.surfaceDepth }}>
-        <Typography variant="bodySmMuted">
-          <Typography variant="bodySm" style={{ fontWeight: 'bold' }}>What is Allocation?</Typography>{'\n'}
-          Assign students who are not currently in a family, and optionally add new leaders to existing or new families. Existing family members are not changed. Use this to add unassigned students to the current family structure without a full reset.
-        </Typography>
-      </Card>
-      <View style={{ marginBottom: spacing[5] }}>
-        <Typography variant="headingSm" style={{ marginBottom: spacing[2] }}>1. Select Unassigned Students</Typography>
-        <TextInput
-          placeholder="Search unassigned students"
-            value={search}
-          onChangeText={setSearch}
-          style={{ borderWidth:1, borderColor: colors.borderSubtle, borderRadius: 10, paddingHorizontal: spacing[3], paddingVertical: spacing[2], marginBottom: spacing[3], color: colors.charcoal, backgroundColor: colors.surfaceDepth }}
-        />
-        <Card>
-          {namesLoading ? (
-            <View style={{ padding: 16, alignItems: 'center' }}>
-              <ActivityIndicator size="small" color={colors.accent} />
-              <Typography variant="bodySmMuted" style={{ marginTop: 8 }}>Loading students...</Typography>
-            </View>
-          ) : (
-            <ScrollView style={{ maxHeight: 240 }}>
-              {students.map(f => {
-                const sel = studentsSelected.has(f.id);
-                return (
-                  <Pressable key={f.id} onPress={() => toggleStudent(f.id)} style={{ paddingVertical: 8, paddingHorizontal: 8, flexDirection:'row', alignItems:'center', backgroundColor: sel ? colors.primary + '22' : 'transparent', borderRadius: 8 }}>
-                    <View style={{ flex:1 }}>
-                      <Typography variant="bodySm" numberOfLines={1}>{f.full_name || f.id}</Typography>
-                      <Typography variant="bodyXs" style={{ opacity:0.6 }}>{[f.department, formatBatchAndYear(f.batch_year, f.year_of_study, f.academic_year)].filter(Boolean).join(' • ')}</Typography>
-                    </View>
-                    <Typography variant="bodyXs" style={{ color: sel ? colors.primary : colors.textSubtle }}>{sel ? 'Selected' : 'Tap'}</Typography>
-                  </Pressable>
-                );
-              })}
-              {students.length === 0 && <Typography variant="bodySmMuted" style={{ padding: 8 }}>No unassigned students found.</Typography>}
-            </ScrollView>
-          )}
-          <Typography variant="bodyXs" style={{ marginTop: 6, opacity:0.7 }}>{studentsSelected.size} selected</Typography>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={{ flex: 1, backgroundColor: colors.bg }}
+    >
+      <ProfessionalHeader
+        title="Allocation Preview"
+        subtitle="Assign unassigned students to families"
+        icon="git-branch-outline"
+        onBack={() => router.back()}
+      />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: spacing[5], paddingBottom: spacing[10] }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <Card style={{ marginBottom: spacing[4], backgroundColor: colors.surfaceDepth }}>
+          <Typography variant="bodySmMuted">
+            <Typography variant="bodySm" style={{ fontWeight: 'bold' }}>What is Allocation?</Typography>{'\n'}
+            Assign students who are not currently in a family, and optionally add new leaders to existing or new families. Existing family members are not changed. Use this to add unassigned students to the current family structure without a full reset.
+          </Typography>
         </Card>
-      </View>
-      <View style={{ marginBottom: spacing[5] }}>
-        <Typography variant="headingSm" style={{ marginBottom: spacing[2] }}>2. Leader Candidates (read-only)</Typography>
-        <Card>
-          <Typography variant="bodyXs">Mothers: {leaderMothers.length}</Typography>
-          <Typography variant="bodyXs">Fathers: {leaderFathers.length}</Typography>
-          <Typography variant="bodyXs">Apostles: {apostles.length}</Typography>
-          <View style={{ flexDirection:'row', marginTop: 8, gap: 12 }}>
-            <Pressable onPress={() => setAllowNewFamilies(a => !a)} style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, borderWidth:1, borderColor: colors.borderSubtle, backgroundColor: allowNewFamilies ? colors.primary + '22' : 'transparent' }}>
-              <Typography variant="bodyXs">{allowNewFamilies ? '✓ ' : ''}Allow New Families</Typography>
-            </Pressable>
-            <Pressable onPress={() => setReplaceApostles(a => !a)} style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, borderWidth:1, borderColor: colors.borderSubtle, backgroundColor: replaceApostles ? colors.primary + '22' : 'transparent' }}>
-              <Typography variant="bodyXs">{replaceApostles ? '✓ ' : ''}Replace Apostles</Typography>
-            </Pressable>
-            <Pressable onPress={() => setShowApostles(s => !s)} style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, borderWidth:1, borderColor: colors.borderSubtle }}>
-              <Typography variant="bodyXs">{showApostles ? 'Hide' : 'Show'} Apostles</Typography>
-            </Pressable>
-          </View>
+        <View style={{ marginBottom: spacing[5] }}>
+          <Typography variant="headingSm" style={{ marginBottom: spacing[2] }}>1. Select Unassigned Students</Typography>
+          <TextInput
+            accessibilityLabel="Search unassigned students"
+            placeholder="Search unassigned students"
+            placeholderTextColor={colors.textMuted}
+            value={search}
+            onChangeText={setSearch}
+            style={{ borderWidth: 1, borderColor: colors.borderSubtle, borderRadius: 10, paddingHorizontal: spacing[3], paddingVertical: spacing[2], marginBottom: spacing[3], color: colors.charcoal, backgroundColor: colors.surfaceDepth }}
+          />
+          <Card>
+            {namesLoading ? (
+              <View style={{ padding: 12 }}>
+                <ListSkeleton count={3} />
+              </View>
+            ) : (
+              <ScrollView style={{ maxHeight: 240 }}>
+                {students.map(f => {
+                  const sel = studentsSelected.has(f.id);
+                  return (
+                    <Pressable
+                      key={f.id}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: sel }}
+                      onPress={() => toggleStudent(f.id)}
+                      style={{ paddingVertical: 8, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', backgroundColor: sel ? colors.primary + '22' : 'transparent', borderRadius: 8 }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Typography variant="bodySm" numberOfLines={1}>{f.full_name || f.id}</Typography>
+                        <Typography variant="bodyXs" style={{ opacity: 0.6 }}>{[f.department, formatBatchAndYear(f.batch_year, f.year_of_study, f.academic_year)].filter(Boolean).join(' • ')}</Typography>
+                      </View>
+                      <Typography variant="bodyXs" style={{ color: sel ? colors.primary : colors.textSubtle }}>{sel ? 'Selected' : 'Tap'}</Typography>
+                    </Pressable>
+                  );
+                })}
+                {students.length === 0 && <Typography variant="bodySmMuted" style={{ padding: 8 }}>No unassigned students found.</Typography>}
+              </ScrollView>
+            )}
+            <Typography variant="bodyXs" style={{ marginTop: 6, opacity: 0.7 }}>{studentsSelected.size} selected</Typography>
+          </Card>
+        </View>
+        <View style={{ marginBottom: spacing[5] }}>
+          <Typography variant="headingSm" style={{ marginBottom: spacing[2] }}>2. Leader Candidates (read-only)</Typography>
+          <Card>
+            <Typography variant="bodyXs">Mothers: {leaderMothers.length}</Typography>
+            <Typography variant="bodyXs">Fathers: {leaderFathers.length}</Typography>
+            <Typography variant="bodyXs">Apostles: {apostles.length}</Typography>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, gap: 12 }}>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: allowNewFamilies }}
+                onPress={() => setAllowNewFamilies(a => !a)}
+                style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: allowNewFamilies ? colors.primary + '22' : 'transparent' }}
+              >
+                <Typography variant="bodyXs">{allowNewFamilies ? '✓ ' : ''}Allow New Families</Typography>
+              </Pressable>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: replaceApostles }}
+                onPress={() => setReplaceApostles(a => !a)}
+                style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: replaceApostles ? colors.primary + '22' : 'transparent' }}
+              >
+                <Typography variant="bodyXs">{replaceApostles ? '✓ ' : ''}Replace Apostles</Typography>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setShowApostles(s => !s)}
+                style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: colors.borderSubtle }}
+              >
+                <Typography variant="bodyXs">{showApostles ? 'Hide' : 'Show'} Apostles</Typography>
+              </Pressable>
+            </View>
           {showApostles && (
             <View style={{ marginTop: 8 }}>
               <Typography variant="bodyXs" style={{ opacity:0.7 }} numberOfLines={3}>{apostles.join(', ') || 'None'}</Typography>
@@ -219,10 +259,11 @@ export default function AllocationPreviewScreen(){
           </Card>
         </View>
       )}
-      <View style={{ marginTop: spacing[6] }}>
-        <Button title={committing ? 'Committing...' : '4. Commit Allocation'} disabled={!preview?.hash || committing} onPress={doCommit} />
-      </View>
-    </ScrollView>
+        <View style={{ marginTop: spacing[6] }}>
+          <Button title={committing ? 'Committing...' : '4. Commit Allocation'} disabled={!preview?.hash || committing} onPress={doCommit} />
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

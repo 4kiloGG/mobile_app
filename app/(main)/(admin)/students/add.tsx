@@ -1,16 +1,18 @@
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
+
 import Button from '@/components/primitives/Button';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import Select from '@/components/primitives/Select';
 import TextField from '@/components/primitives/TextField';
 import { Typography } from '@/components/primitives/Typography';
-import Select from '@/components/primitives/Select';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { adminStudentInputSchema, AdminStudentFormInput } from '@/schemas/admin-student';
 import { createAdminStudent } from '@/services/admin';
 import { adminKeys } from '@/services/cache/keys-admin';
-import { adminStudentInputSchema, AdminStudentFormInput } from '@/schemas/admin-student';
 import { departmentOptions, batchYearOptions } from '@/utils/profile-options';
 
 const emptyForm: AdminStudentFormInput = {
@@ -106,10 +108,25 @@ export default function AddAdminStudentScreen() {
   ];
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
-      <Button title="Back to students" variant="ghost" onPress={() => router.back()} style={{ alignSelf: 'flex-start', marginBottom: 12 }} />
-      <Typography variant="headingMd">Add student</Typography>
-      <Typography variant="bodySmMuted" style={{ marginTop: 4, marginBottom: 18 }}>The account will be active immediately. Any valid email address is accepted.</Typography>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={{ flex: 1, backgroundColor: colors.bg }}
+    >
+      <ProfessionalHeader
+        title="Add Student"
+        subtitle="Account activates immediately"
+        icon="person-add-outline"
+        onBack={() => router.back()}
+      />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <Typography variant="bodySmMuted" style={{ marginBottom: 16 }}>
+          The account will be active immediately. Any valid email address is accepted.
+        </Typography>
       {fields.map(field => (
         <View key={field.key} style={{ marginBottom: 12 }}>
           <TextField
@@ -144,8 +161,13 @@ export default function AddAdminStudentScreen() {
           placeholder="Select department"
         />
       </View>
-      {formError ? <Text accessibilityRole="alert" style={{ color: colors.statusError, marginBottom: 12 }}>{formError}</Text> : null}
-      <Button title="Create student" onPress={submit} loading={saving} disabled={saving} />
-    </ScrollView>
+        {formError ? (
+          <Typography accessibilityRole="alert" variant="bodySm" style={{ color: colors.statusError, marginBottom: 12 }}>
+            {formError}
+          </Typography>
+        ) : null}
+        <Button title="Create student" onPress={submit} loading={saving} disabled={saving} />
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
