@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdminCourse } from '@/contexts/AdminCourseContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
@@ -15,6 +16,8 @@ import {
 } from '@/services/course-runs';
 import { listSemesters } from '@/services/semesters';
 import type { CourseRun, DispatchMode, RegistrationQr } from '@/schemas/course-runs';
+import { courseRunKeys } from '@/services/cache/keys-course-runs';
+import { useRunRegistrationRequests } from '@/hooks/useRunRegistrationRequests';
 import type { Semester } from '@/schemas/semesters';
 import { ethiopianYear } from '@/utils/ethiopian-calendar';
 
@@ -22,6 +25,7 @@ export default function AdminCourseRunsScreen() {
   const { token } = useAuth();
   const { courseId } = useAdminCourse();
   const { colors, spacing } = useThemeTokens();
+  const queryClient = useQueryClient();
   const [runs, setRuns] = useState<CourseRun[]>([]);
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,6 +42,7 @@ export default function AdminCourseRunsScreen() {
   const [studentIdsInputs, setStudentIdsInputs] = useState<Record<string, string>>({});
   const [registrationQr, setRegistrationQr] = useState<RegistrationQr | null>(null);
   const [noteInputs, setNoteInputs] = useState<Record<string, string>>({});
+  const invitationQueries = useRunRegistrationRequests(runs, token);
 
   const load = useCallback(async () => {
     if (!token || !courseId) return;
@@ -140,6 +145,7 @@ export default function AdminCourseRunsScreen() {
           ? `Enrolled ${res.enrolled_count} student(s).`
           : `Sent ${res.invited_count} registration request(s).`
       );
+      await queryClient.invalidateQueries({ queryKey: courseRunKeys.registrationRequestsPrefix() });
       await load();
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Failed to dispatch registration');
@@ -222,7 +228,11 @@ export default function AdminCourseRunsScreen() {
           <Typography variant="bodySmMuted">No runs created for this course yet.</Typography>
         </Card>
       ) : (
-        runs.map(run => (
+        runs.map((run, runIndex) => {
+          const invitations = invitationQueries[runIndex];
+          const telegramCounts = invitations?.data?.telegram_counts;
+          const invitationItems = invitations?.data?.items ?? [];
+          return (
           <Card key={run.id} padded style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Typography variant="headingSm">
@@ -301,8 +311,43 @@ export default function AdminCourseRunsScreen() {
                 </View>
               </View>
             ) : null}
+            <Card padded style={{ gap: 6, backgroundColor: colors.surfaceAlt }}>
+              <Typography variant="bodySm" style={{ fontWeight: '600' }}>Telegram invitation delivery</Typography>
+              {invitations?.isPending ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <ActivityIndicator size="small" />
+                  <Typography variant="bodySmMuted">Loading invitation statuses…</Typography>
+                </View>
+              ) : invitations?.isError ? (
+                <Typography variant="bodySm" style={{ color: colors.statusError }}>Could not load invitation delivery statuses.</Typography>
+              ) : (
+                <>
+                  <Typography variant="bodySmMuted">
+                    Queued {telegramCounts?.queued ?? 0} · Sent {telegramCounts?.sent ?? 0} · Failed {telegramCounts?.failed ?? 0} · Skipped {telegramCounts?.skipped ?? 0}
+                  </Typography>
+                  {invitationItems.length ? (
+                    <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled>
+                      {invitationItems.map(invitation => (
+                        <View key={invitation.id} style={{ paddingVertical: 5, borderTopWidth: 1, borderTopColor: colors.borderSubtle }}>
+                          <Typography variant="bodySm">
+                            {invitation.student_name || invitation.member_id || invitation.student_id}
+                          </Typography>
+                          <Typography variant="bodyXs" style={{ color: invitation.telegram_status === 'failed' ? colors.statusError : colors.textMuted }}>
+                            Request {invitation.status} · Telegram {invitation.telegram_status || 'not requested'}
+                          </Typography>
+                          {invitation.telegram_error ? <Typography variant="bodyXs" style={{ color: colors.statusError }}>{invitation.telegram_error}</Typography> : null}
+                        </View>
+                      ))}
+                    </ScrollView>
+                  ) : (
+                    <Typography variant="bodySmMuted">No course invitations for this run yet.</Typography>
+                  )}
+                </>
+              )}
+            </Card>
           </Card>
-        ))
+          );
+        })
       )}
     </ScrollView>
   );

@@ -6,12 +6,15 @@ import { Button } from '@/components/primitives/Button';
 import { UserApprovalCard } from '@/components/composite/UserApprovalCard';
 import { getPendingUsers, PendingUser } from '@/services/admin';
 import { useAuth } from '@/contexts/AuthContext';
+import { useQueryClient } from '@tanstack/react-query';
+import { adminKeys } from '@/services/cache/keys-admin';
 
 export default function PendingUsersScreen() {
   const [pendingUsers, setPendingUsers] = useState<PendingUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
   const fetchPendingUsers = useCallback(async (isRefresh = false) => {
     if (!user?.token) return;
@@ -39,11 +42,13 @@ export default function PendingUsersScreen() {
 
   const handleUserApproved = useCallback((userId: string) => {
     setPendingUsers(prev => prev.filter(u => u.user_id !== userId));
-  }, []);
+    void queryClient.invalidateQueries({ queryKey: adminKeys.stats() });
+  }, [queryClient]);
 
   const handleUserRejected = useCallback((userId: string) => {
     setPendingUsers(prev => prev.filter(u => u.user_id !== userId));
-  }, []);
+    void queryClient.invalidateQueries({ queryKey: adminKeys.stats() });
+  }, [queryClient]);
 
   const handleRefresh = useCallback(() => {
     fetchPendingUsers(true);

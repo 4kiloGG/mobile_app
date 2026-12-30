@@ -1,6 +1,8 @@
 import { apiGet, apiPost, apiRequest } from './api/client';
 import { z } from 'zod';
 import { BatchHistoryEntry, batchHistoryEntrySchema } from '../schemas/profile';
+import { adminStatsSchema, AdminStats } from '../schemas/admin-stats';
+import { AdminStudentCreatePayload, adminStudentCreateResponseSchema } from '../schemas/admin-student';
 
 // Schemas for admin endpoints
 export const pendingUserSchema = z.object({
@@ -41,6 +43,23 @@ const batchHistoryListSchema = z.object({
 });
 
 // Admin service functions
+export async function getAdminStats(token: string): Promise<AdminStats> {
+  const raw = await apiGet('/admin/stats', token);
+  const parsed = adminStatsSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error('Malformed admin stats response');
+  }
+  return parsed.data;
+}
+
+export async function createAdminStudent(payload: AdminStudentCreatePayload, token: string) {
+  const body = Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined && value !== ''));
+  const raw = await apiPost('/admin/students', body, token);
+  const parsed = adminStudentCreateResponseSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Malformed student creation response');
+  return parsed.data;
+}
+
 export async function getPendingUsers(token: string): Promise<PendingUser[]> {
   const raw = await apiGet('/admin/users/pending', token);
   const parsed = z.array(pendingUserSchema).safeParse(raw);
