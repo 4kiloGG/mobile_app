@@ -79,6 +79,16 @@ export const myAttendanceResponseSchema = z.object({
   events: z.array(eventAttendanceSchema),
 });
 
+/** Filters accepted by the staff attendance list (`GET /attendance`). Give one target. */
+export interface AttendanceListParams {
+  run_id?: string;
+  course_id?: string;
+  course_offering_id?: string;
+  event_id?: string;
+  student_id?: string;
+  week_id?: string;
+}
+
 export type AttendanceCreateQRRequest = z.infer<typeof attendanceCreateQRRequestSchema>;
 export type AttendanceResponse = z.infer<typeof attendanceResponseSchema>;
 export type AttendanceMethod = z.infer<typeof attendanceMethodEnum>;

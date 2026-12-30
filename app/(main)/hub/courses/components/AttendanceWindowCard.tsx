@@ -1,12 +1,15 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, Modal, Alert } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 
 import Card from '@/components/primitives/Card';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import type { AttendanceWindowStatus } from '@/services/courses';
 import { useAuth } from '@/contexts/AuthContext';
 import QRScanner from '@/components/QRScanner';
-import { getMyAttendance, markAttendanceQR } from '@/services/attendance';
+import { useMyAttendance } from '@/hooks/useMyAttendance';
+import { markAttendanceQR } from '@/services/attendance';
+import { invalidateAttendanceInClient } from '@/services/cache/invalidate-attendance';
 import { formatAttendanceError } from '@/utils/attendance-errors';
 
 interface AttendanceWindowCardProps {
@@ -28,52 +31,32 @@ export default function AttendanceWindowCard({
 }: AttendanceWindowCardProps) {
   const { colors } = useThemeTokens();
   const { token } = useAuth();
+  const client = useQueryClient();
 
-  const [loading, setLoading] = useState(false);
-  const [present, setPresent] = useState<boolean | null>(null);
-  const [runSummary, setRunSummary] = useState<{ present: number; total: number } | null>(null);
   const [showScanner, setShowScanner] = useState(false);
   const [processing, setProcessing] = useState(false);
 
   const windowIsOpen = !!status?.window_open && (status.window_state === 'open' || status.window_state == null);
   const resolvedWeekNumber = weekNumber ?? status?.week?.week.week_number ?? null;
 
-  const refreshPresence = useCallback(async () => {
-    if (!token || (!runId && resolvedWeekNumber == null)) {
-      setPresent(null);
-      setRunSummary(null);
-      return;
-    }
-    try {
-      setLoading(true);
-      const data = await getMyAttendance(token, runId ?? undefined);
-      const matchedRun = runId
-        ? data.runs.find(r => r.run_id === runId) ?? data.runs[0]
-        : data.runs[0];
-      if (!matchedRun) {
-        setPresent(null);
-        setRunSummary(null);
-        return;
-      }
-      setRunSummary({ present: matchedRun.present_count, total: matchedRun.week_count });
-      if (resolvedWeekNumber != null) {
-        const wk = matchedRun.weeks.find(w => w.week_number === resolvedWeekNumber);
-        setPresent(Boolean(wk?.present));
-      } else {
-        setPresent(null);
-      }
-    } catch {
-      // soft fail; keep UI readable
-      setPresent(null);
-      setRunSummary(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [token, runId, resolvedWeekNumber]);
+  const attendance = useMyAttendance(runId, {
+    enabled: Boolean(runId || resolvedWeekNumber != null),
+  });
 
-  useEffect(() => {
-    void refreshPresence();
-  }, [refreshPresence]);
+  const matchedRun = useMemo(() => {
+    const runs = attendance.data?.runs ?? [];
+    if (!runs.length) return null;
+    return runId ? runs.find(r => r.run_id === runId) ?? runs[0] : runs[0];
+  }, [attendance.data, runId]);
+
+  const runSummary = matchedRun
+    ? { present: matchedRun.present_count, total: matchedRun.week_count }
+    : null;
+  const present =
+    matchedRun && resolvedWeekNumber != null
+      ? Boolean(matchedRun.weeks.find(w => w.week_number === resolvedWeekNumber)?.present)
+      : null;
+  const loading = attendance.isLoading || attendance.isFetching;
 
   const onScan = useCallback(
     async (data: string) => {
@@ -81,9 +64,8 @@ export default function AttendanceWindowCard({
       setProcessing(true);
       try {
         await markAttendanceQR(token, data);
+        invalidateAttendanceInClient(client);
         setShowScanner(false);
-        setPresent(true);
-        void refreshPresence();
       } catch (err: any) {
         const { title, message } = formatAttendanceError(err);
         Alert.alert(title, message);
@@ -91,7 +73,7 @@ export default function AttendanceWindowCard({
         setProcessing(false);
       }
     },
-    [token, refreshPresence]
+    [token, client]
   );
 
   if (!status) {

@@ -1,7 +1,8 @@
 import { useToast } from '@/components/primitives/Toast';
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { ScrollView, View, Pressable, Alert, ActivityIndicator, Animated, Share } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { Typography } from '@/components/primitives/Typography';
 import { Skeleton } from '@/components/primitives/Skeleton';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -13,10 +14,16 @@ import { useThemeTokens } from '@/contexts/ThemeContext';
 import EventEditor from '@/components/composite/EventEditor';
 import { updateEvent, deleteEvent } from '@/services/events/eventsAdmin';
 import { emitEventUpdated, emitEventDeleted } from '@/services/events/eventsLive';
-import { getEvent, EventSummary } from '@/services/events/events';
 import { formatRelativeTime } from '@/utils/relative-time';
 import QRCodeGenerator from '@/components/QRCodeGenerator';
 import ManualAttendanceForm from '@/components/ManualAttendanceForm';
+import EventStaffAttendanceSection from '@/components/composite/events/EventStaffAttendanceSection';
+import AttendedBadge from '@/components/composite/events/AttendedBadge';
+import { useEvent } from '@/hooks/useEvent';
+import { eventKeys } from '@/services/cache/keys-events';
+import { invalidateEventsInClient } from '@/services/cache/invalidate-events';
+import { isEventStaff } from '@/utils/attendance-permissions';
+import { errorMessage } from '@/utils/error-message';
 
 const gradientColors = [
   ['#667eea', '#764ba2'] as const,
@@ -34,55 +41,40 @@ export default function EventDetailScreen() {
   const { colors } = useThemeTokens();
   const insets = useSafeAreaInsets();
   const { show } = useToast();
+  const queryClient = useQueryClient();
   
   const [editing, setEditing] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
-  const [eventData, setEventData] = useState<EventSummary | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [showQRGenerator, setShowQRGenerator] = useState(false);
   const [showManualAttendance, setShowManualAttendance] = useState(false);
-  
+
+  const eventQuery = useEvent(id ? String(id) : null);
+  const eventData = eventQuery.data ?? null;
+  const loading = eventQuery.isLoading;
+  const error = eventQuery.error ? errorMessage(eventQuery.error, 'Failed to load event') : null;
+
   const isAdmin = user?.role === 'admin';
-  
+  const showStaffAttendance = isEventStaff(user?.role);
+
   // Animation values
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(50)).current;
 
-  const load = useCallback(async () => {
-    if (!id) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const fetched = await getEvent(String(id));
-      setEventData(fetched);
-
-      if (fetched) {
-        // Animate content in
-        Animated.parallel([
-          Animated.timing(fadeAnim, {
-            toValue: 1,
-            duration: 600,
-            useNativeDriver: true,
-          }),
-          Animated.timing(slideAnim, {
-            toValue: 0,
-            duration: 600,
-            useNativeDriver: true,
-          }),
-        ]).start();
-      }
-    } catch (e: any) {
-      console.warn('Failed to load event', e);
-      const message = e?.message || 'Failed to load event';
-      setError(message);
-      setEventData(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [id, fadeAnim, slideAnim]);
-
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!eventData) return;
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 600,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 600,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [eventData?.id, fadeAnim, slideAnim]);
 
   const handleBack = () => {
     try {
@@ -115,7 +107,8 @@ export default function EventDetailScreen() {
   async function onUpdate(patch: any) {
     if (!token || !id) throw new Error('Not authenticated');
     const updated = await updateEvent(id, patch, token);
-    setEventData(updated as any);
+    queryClient.setQueryData(eventKeys.detail(String(id)), updated);
+    invalidateEventsInClient(queryClient);
     emitEventUpdated(updated as any);
     show('Event updated', 'success');
     setEditing(false);
@@ -136,6 +129,7 @@ export default function EventDetailScreen() {
             setDeleting(true);
             try { 
               await deleteEvent(id, token);
+              invalidateEventsInClient(queryClient);
               emitEventDeleted(id);
               show('Event deleted', 'success');
               router.replace({ pathname: '/(main)/events' } as any);
@@ -252,7 +246,7 @@ export default function EventDetailScreen() {
             {error}
           </Typography>
           <Pressable
-            onPress={load}
+            onPress={() => void eventQuery.refetch()}
             style={{
               backgroundColor: colors.primary,
               paddingHorizontal: 24,
@@ -696,6 +690,13 @@ export default function EventDetailScreen() {
             </View>
           </View>
 
+          {/* Attended flag from the API */}
+          {eventData.attended ? (
+            <View style={{ paddingHorizontal: 20, marginBottom: 16 }}>
+              <AttendedBadge />
+            </View>
+          ) : null}
+
           {/* Description */}
           {eventData.description && (
             <View style={{
@@ -777,6 +778,8 @@ export default function EventDetailScreen() {
             </View>
           </View>
 
+          {/* Staff: event attendees and undoable check-in records */}
+          {showStaffAttendance ? <EventStaffAttendanceSection eventId={eventData.id} /> : null}
 
         </Animated.View>
       </ScrollView>

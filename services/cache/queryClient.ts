@@ -47,13 +47,13 @@ function configureListeners() {
     };
 
     const subscription = AppState.addEventListener('change', onAppStateChange);
-    return () => subscription.remove();
+    return () => subscription?.remove?.();
   });
 
   // `isInternetReachable` is false on a Wi-Fi without internet, where a local backend still answers.
   onlineManager.setEventListener(setOnline => {
     const subscription = addNetworkStateListener(({ isConnected }) => setOnline(isConnected !== false));
-    return () => subscription.remove();
+    return () => subscription?.remove?.();
   });
 
   listenersConfigured = true;

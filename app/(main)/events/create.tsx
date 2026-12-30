@@ -3,9 +3,11 @@ import { ScrollView, View, Pressable, Animated } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import EventEditor from '@/components/composite/EventEditor';
 import { createEvent } from '@/services/events/eventsAdmin';
+import { invalidateEventsInClient } from '@/services/cache/invalidate-events';
 import { useRouter } from 'expo-router';
 import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';
@@ -24,6 +26,7 @@ export default function CreateEventScreen() {
   const { colors } = useThemeTokens();
   const insets = useSafeAreaInsets();
   const { show } = useToast();
+  const queryClient = useQueryClient();
   
   // Animation values
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -73,6 +76,7 @@ export default function CreateEventScreen() {
     if (!token) throw new Error('Not authenticated');
     try {
       const created = await createEvent(data, token);
+      invalidateEventsInClient(queryClient);
       show('Event created successfully!', 'success');
       router.replace(`/events/${created.id}` as any);
     } catch (error) {

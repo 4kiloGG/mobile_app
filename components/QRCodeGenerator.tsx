@@ -9,6 +9,7 @@ import {
   Share,
   Image,
   StyleSheet,
+  AppState,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -22,6 +23,7 @@ import { generateEventQR, generateOfferingQR } from '@/services/attendance';
 import type { QRCodeResponse } from '@/schemas/attendance';
 
 const REFRESH_BUFFER_MS = 4000;
+const RETRY_DELAY_MS = 3000;
 const FALLBACK_REFRESH_MS = 15000;
 
 interface QRCodeGeneratorProps {
@@ -50,18 +52,11 @@ export default function QRCodeGenerator({
 
   const requestIdRef = useRef(0);
   const mountedRef = useRef(true);
+  const visibleRef = useRef(visible);
+  const qrDataRef = useRef<QRCodeResponse | null>(null);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      if (refreshTimerRef.current) {
-        clearTimeout(refreshTimerRef.current);
-        refreshTimerRef.current = null;
-      }
-    };
-  }, []);
+  const expireTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fetchQRRef = useRef<(opts?: { silent?: boolean }) => Promise<void>>(async () => {});
 
   const clearRefreshTimer = useCallback(() => {
     if (refreshTimerRef.current) {
@@ -70,10 +65,83 @@ export default function QRCodeGenerator({
     }
   }, []);
 
+  const clearExpireTimer = useCallback(() => {
+    if (expireTimerRef.current) {
+      clearTimeout(expireTimerRef.current);
+      expireTimerRef.current = null;
+    }
+  }, []);
+
+  const clearTimers = useCallback(() => {
+    clearRefreshTimer();
+    clearExpireTimer();
+  }, [clearRefreshTimer, clearExpireTimer]);
+
+  const setCurrentQR = useCallback((next: QRCodeResponse | null) => {
+    qrDataRef.current = next;
+    setQrData(next);
+  }, []);
+
+  useEffect(() => {
+    visibleRef.current = visible;
+  }, [visible]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestIdRef.current += 1;
+      clearTimers();
+    };
+  }, [clearTimers]);
+
+  /** Refetch before expiry, or retry after a failure. */
+  const scheduleRefresh = useCallback(
+    (delayMs: number) => {
+      clearRefreshTimer();
+      refreshTimerRef.current = setTimeout(() => {
+        refreshTimerRef.current = null;
+        if (!mountedRef.current || !visibleRef.current) return;
+        const current = qrDataRef.current;
+        if (current) {
+          const expiresMs = new Date(current.expires_at).getTime();
+          if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) setCurrentQR(null);
+        }
+        void fetchQRRef.current({ silent: Boolean(qrDataRef.current) });
+      }, Math.max(0, delayMs));
+    },
+    [clearRefreshTimer, setCurrentQR]
+  );
+
+  const scheduleCodeTimers = useCallback(
+    (response: QRCodeResponse) => {
+      const expiresMs = new Date(response.expires_at).getTime();
+      const delayMs = Number.isFinite(expiresMs)
+        ? Math.max(1000, expiresMs - REFRESH_BUFFER_MS - Date.now())
+        : FALLBACK_REFRESH_MS;
+      scheduleRefresh(delayMs);
+
+      // Hide the code on its expiry even if the refresh request fails.
+      clearExpireTimer();
+      if (Number.isFinite(expiresMs)) {
+        expireTimerRef.current = setTimeout(() => {
+          expireTimerRef.current = null;
+          if (!mountedRef.current) return;
+          const current = qrDataRef.current;
+          if (current && new Date(current.expires_at).getTime() <= Date.now()) {
+            setCurrentQR(null);
+          }
+        }, Math.max(0, expiresMs - Date.now()));
+      }
+    },
+    [clearExpireTimer, scheduleRefresh, setCurrentQR]
+  );
+
   const fetchQR = useCallback(
     async (opts: { silent?: boolean } = {}) => {
       if (!targetId || !token) return;
       const reqId = ++requestIdRef.current;
+      clearRefreshTimer();
       if (opts.silent) {
         setRefreshing(true);
       } else {
@@ -88,75 +156,96 @@ export default function QRCodeGenerator({
             : await generateOfferingQR(targetId, token);
 
         if (!mountedRef.current || requestIdRef.current !== reqId) return;
-        setQrData(response);
+        const expiresMs = new Date(response.expires_at).getTime();
+        if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
+          throw new Error('Received an expired QR code');
+        }
+        setCurrentQR(response);
         setError(null);
+        scheduleCodeTimers(response);
       } catch (err: any) {
         if (!mountedRef.current || requestIdRef.current !== reqId) return;
+        // Never leave an expired code on screen while retrying.
+        const current = qrDataRef.current;
+        if (current) {
+          const expiresMs = new Date(current.expires_at).getTime();
+          if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) setCurrentQR(null);
+        }
         setError(err?.message || 'Failed to generate QR code');
+        scheduleRefresh(RETRY_DELAY_MS);
       } finally {
-        if (!mountedRef.current || requestIdRef.current !== reqId) return;
-        setLoading(false);
-        setRefreshing(false);
+        if (mountedRef.current && requestIdRef.current === reqId) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
-    [targetId, targetType, token]
+    [targetId, targetType, token, clearRefreshTimer, setCurrentQR, scheduleCodeTimers, scheduleRefresh]
   );
 
-  // Auto-fetch when modal opens; cancel pending timers/requests when closed
+  useEffect(() => {
+    fetchQRRef.current = fetchQR;
+  }, [fetchQR]);
+
+  // Auto-fetch when the modal opens; cancel pending timers/requests when closed
   useEffect(() => {
     if (!visible) {
       requestIdRef.current += 1;
-      clearRefreshTimer();
+      clearTimers();
       setSecondsLeft(null);
       return;
     }
-    void fetchQR({ silent: false });
+    void fetchQRRef.current({ silent: false });
     return () => {
       requestIdRef.current += 1;
-      clearRefreshTimer();
+      clearTimers();
     };
-  }, [visible, targetId, targetType, token, fetchQR, clearRefreshTimer]);
+  }, [visible, targetId, targetType, token, clearTimers]);
 
-  // Schedule auto-refresh before expires_at and update live countdown
+  // A phone coming back from the background may have slept through the refresh timer.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', nextState => {
+      if (nextState !== 'active' || !visibleRef.current || !mountedRef.current) return;
+      const current = qrDataRef.current;
+      if (current) {
+        const expiresMs = new Date(current.expires_at).getTime();
+        if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) setCurrentQR(null);
+      }
+      void fetchQRRef.current({ silent: Boolean(qrDataRef.current) });
+    });
+    return () => {
+      subscription?.remove?.();
+    };
+  }, [setCurrentQR]);
+
+  // Live countdown to the current code's expiry
   useEffect(() => {
     if (!visible || !qrData?.expires_at) {
-      clearRefreshTimer();
       setSecondsLeft(null);
       return;
     }
-
     const expiresMs = new Date(qrData.expires_at).getTime();
-    const delayMs = Number.isFinite(expiresMs)
-      ? Math.max(1000, expiresMs - Date.now() - REFRESH_BUFFER_MS)
-      : FALLBACK_REFRESH_MS;
-
+    if (!Number.isFinite(expiresMs)) {
+      setSecondsLeft(null);
+      return;
+    }
     const updateCountdown = () => {
-      if (!Number.isFinite(expiresMs)) {
-        setSecondsLeft(null);
-        return;
-      }
-      const remaining = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
-      setSecondsLeft(remaining);
+      setSecondsLeft(Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000)));
     };
-
     updateCountdown();
     const countdownInterval = setInterval(updateCountdown, 1000);
-    clearRefreshTimer();
-    refreshTimerRef.current = setTimeout(() => {
-      void fetchQR({ silent: true });
-    }, delayMs);
+    return () => clearInterval(countdownInterval);
+  }, [visible, qrData?.expires_at]);
 
-    return () => {
-      clearInterval(countdownInterval);
-      clearRefreshTimer();
-    };
-  }, [visible, qrData?.expires_at, fetchQR, clearRefreshTimer]);
+  const expiresMs = qrData ? new Date(qrData.expires_at).getTime() : NaN;
+  const liveQrData =
+    qrData && Number.isFinite(expiresMs) && expiresMs > Date.now() ? qrData : null;
 
   const shareQR = async () => {
-    if (!qrData) return;
+    if (!liveQrData) return;
 
     try {
-      const base64Data = qrData.qr_code;
+      const base64Data = liveQrData.qr_code;
       const fileUri = `${FileSystem.documentDirectory}qr_code_${targetType}_${targetId}.png`;
 
       await FileSystem.writeAsStringAsync(fileUri, base64Data, {
@@ -170,7 +259,7 @@ export default function QRCodeGenerator({
         });
       } else {
         await Share.share({
-          message: `QR Code for ${targetTitle}\n\nScan this code to mark attendance!\nPayload: ${qrData.payload}`,
+          message: `QR Code for ${targetTitle}\n\nScan this code to mark attendance!\nPayload: ${liveQrData.payload}`,
           title: `${targetTitle} - Attendance QR Code`,
         });
       }
@@ -181,7 +270,7 @@ export default function QRCodeGenerator({
   };
 
   const downloadQR = async () => {
-    if (!qrData) return;
+    if (!liveQrData) return;
 
     try {
       const { status } = await MediaLibrary.requestPermissionsAsync();
@@ -194,7 +283,7 @@ export default function QRCodeGenerator({
         return;
       }
 
-      const base64Data = qrData.qr_code;
+      const base64Data = liveQrData.qr_code;
       const fileUri = `${FileSystem.documentDirectory}qr_code_${targetType}_${targetId}_${Date.now()}.png`;
 
       await FileSystem.writeAsStringAsync(fileUri, base64Data, {
@@ -221,8 +310,8 @@ export default function QRCodeGenerator({
 
   const handleClose = () => {
     requestIdRef.current += 1;
-    clearRefreshTimer();
-    setQrData(null);
+    clearTimers();
+    setCurrentQR(null);
     setError(null);
     setSecondsLeft(null);
     onClose();
@@ -276,7 +365,7 @@ export default function QRCodeGenerator({
             </View>
           </Card>
 
-          {!qrData && !error && (
+          {!liveQrData && !error && (
             <Card style={[styles.generateCard, { backgroundColor: colors.surface }]}>
               <View style={styles.generateContent}>
                 <View style={[styles.qrPlaceholder, { backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle }]}>
@@ -301,7 +390,7 @@ export default function QRCodeGenerator({
             </Card>
           )}
 
-          {error && (
+          {error && !liveQrData && (
             <Card style={[styles.errorCard, { backgroundColor: colors.surface, borderColor: colors.danger }]}>
               <View style={styles.errorContent}>
                 <Ionicons name="alert-circle" size={48} color={colors.danger} />
@@ -321,7 +410,7 @@ export default function QRCodeGenerator({
             </Card>
           )}
 
-          {qrData && (
+          {liveQrData && (
             <Card style={[styles.successCard, { backgroundColor: colors.surface }]}>
               <View style={styles.successHeader}>
                 <Ionicons name="checkmark-circle" size={24} color={colors.accentGreen} />
@@ -331,15 +420,17 @@ export default function QRCodeGenerator({
                 <Text style={[styles.countdownText, { color: colors.textMuted }]}>
                   {refreshing
                     ? 'Refreshing…'
-                    : secondsLeft !== null
-                      ? `Refreshes in ${secondsLeft}s`
-                      : 'Auto-refreshing'}
+                    : error
+                      ? 'Retrying…'
+                      : secondsLeft !== null
+                        ? `Refreshes in ${secondsLeft}s`
+                        : 'Auto-refreshing'}
                 </Text>
               </View>
 
               <View style={[styles.qrContainer, { backgroundColor: colors.bg }]}>
                 <Image
-                  source={{ uri: `data:image/png;base64,${qrData.qr_code}` }}
+                  source={{ uri: `data:image/png;base64,${liveQrData.qr_code}` }}
                   style={styles.qrImage}
                   resizeMode="contain"
                 />
@@ -350,7 +441,7 @@ export default function QRCodeGenerator({
                   Payload:
                 </Text>
                 <Text style={[styles.payloadValue, { color: colors.charcoal }]}>
-                  {qrData.payload}
+                  {liveQrData.payload}
                 </Text>
               </View>
 

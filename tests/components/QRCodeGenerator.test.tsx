@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppState } from 'react-native';
 import { render, waitFor, act } from '@testing-library/react-native';
 import QRCodeGenerator from '@/components/QRCodeGenerator';
 import { generateOfferingQR } from '@/services/attendance';
@@ -112,5 +113,115 @@ describe('QRCodeGenerator', () => {
     });
 
     unmount();
+  });
+
+  const qr = (payload: string, expires_at: string) => ({
+    qr_code: 'img',
+    payload,
+    target_type: 'offering' as const,
+    target_id: 'off-1',
+    expires_at,
+  });
+
+  function renderOpen() {
+    return render(
+      <QRCodeGenerator
+        visible
+        onClose={jest.fn()}
+        targetType="offering"
+        targetId="off-1"
+        targetTitle="Saturday Cohort"
+        token="tok"
+      />
+    );
+  }
+
+  it('keeps retrying after a failed refresh and shows the new code', async () => {
+    mockedGenerateOfferingQR
+      .mockResolvedValueOnce(qr('payload-1', '2026-12-23T20:00:10Z'))
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce(qr('payload-2', '2026-12-23T20:00:30Z'));
+
+    const { getByText, unmount } = renderOpen();
+
+    await waitFor(() => expect(getByText('payload-1')).toBeTruthy());
+
+    await act(async () => {
+      jest.advanceTimersByTime(6500);
+    });
+    await waitFor(() => expect(mockedGenerateOfferingQR).toHaveBeenCalledTimes(2));
+
+    // The failed refresh schedules another try 3s later.
+    await act(async () => {
+      jest.advanceTimersByTime(3000);
+    });
+
+    await waitFor(() => {
+      expect(mockedGenerateOfferingQR).toHaveBeenCalledTimes(3);
+      expect(getByText('payload-2')).toBeTruthy();
+    });
+
+    unmount();
+  });
+
+  it('hides an expired code while retrying, then shows the recovered code', async () => {
+    mockedGenerateOfferingQR
+      .mockResolvedValueOnce(qr('payload-1', '2026-12-23T20:00:06Z'))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(qr('payload-2', '2026-12-23T20:00:30Z'));
+
+    const { queryByText, getByText, unmount } = renderOpen();
+    await waitFor(() => expect(getByText('payload-1')).toBeTruthy());
+
+    // The refresh at 2s fails and the code expires at 6s: it must not stay on screen.
+    await act(async () => {
+      jest.advanceTimersByTime(6500);
+    });
+    await waitFor(() => {
+      expect(mockedGenerateOfferingQR).toHaveBeenCalledTimes(2);
+      expect(queryByText('payload-1')).toBeNull();
+    });
+
+    // Retry 3s after the failure succeeds.
+    await act(async () => {
+      jest.advanceTimersByTime(3000);
+    });
+    await waitFor(() => {
+      expect(mockedGenerateOfferingQR).toHaveBeenCalledTimes(3);
+      expect(getByText('payload-2')).toBeTruthy();
+    });
+
+    unmount();
+  });
+
+  it('fetches a fresh code when the app returns to the foreground', async () => {
+    const listeners: Array<(state: string) => void> = [];
+    const addListenerSpy = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation(((event: string, listener: (state: string) => void) => {
+        if (event === 'change') listeners.push(listener);
+        return { remove: jest.fn() } as any;
+      }) as any);
+
+    mockedGenerateOfferingQR
+      .mockResolvedValueOnce(qr('payload-1', '2026-12-23T20:00:30Z'))
+      .mockResolvedValueOnce(qr('payload-2', '2026-12-23T20:00:40Z'));
+
+    try {
+      const { getByText, unmount } = renderOpen();
+      await waitFor(() => expect(getByText('payload-1')).toBeTruthy());
+
+      await act(async () => {
+        listeners.forEach(listener => listener('active'));
+      });
+
+      await waitFor(() => {
+        expect(mockedGenerateOfferingQR).toHaveBeenCalledTimes(2);
+        expect(getByText('payload-2')).toBeTruthy();
+      });
+      unmount();
+    } finally {
+      addListenerSpy.mockRestore();
+    }
   });
 });
