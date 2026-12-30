@@ -9,6 +9,7 @@ import { createAdminStudent } from '@/services/admin';
 import {
   getBroadcastHistory,
   getBroadcastStats,
+  getPushAdminStats,
   previewBroadcastTargets,
   sendBroadcast,
 } from '@/services/broadcast';
@@ -90,6 +91,7 @@ jest.mock('@/services/admin', () => ({
 jest.mock('@/services/broadcast', () => ({
   getBroadcastHistory: jest.fn(),
   getBroadcastStats: jest.fn(),
+  getPushAdminStats: jest.fn(),
   previewBroadcastTargets: jest.fn(),
   sendBroadcast: jest.fn(),
 }));
@@ -158,6 +160,11 @@ describe('AdminBroadcastScreen', () => {
     jest.clearAllMocks();
     (getBroadcastHistory as jest.Mock).mockResolvedValue([]);
     (getBroadcastStats as jest.Mock).mockResolvedValue({ total_broadcasts: 0, total_recipients: 0 });
+    (getPushAdminStats as jest.Mock).mockResolvedValue({
+      total_devices: 10,
+      active_devices: 8,
+      platform_breakdown: { android: { total: 6, active: 5 }, ios: { total: 4, active: 3 } },
+    });
     (previewBroadcastTargets as jest.Mock).mockResolvedValue({ target_count: 5 });
   });
 

@@ -8,10 +8,11 @@ import { Typography } from '@/components/primitives/Typography';
 import {
   getBroadcastHistory,
   getBroadcastStats,
+  getPushAdminStats,
   previewBroadcastTargets,
   sendBroadcast,
 } from '@/services/broadcast';
-import type { BroadcastHistory, BroadcastPriority, BroadcastTargetType } from '@/schemas/broadcast';
+import type { BroadcastHistory, BroadcastPriority, BroadcastTargetType, PushAdminStats } from '@/schemas/broadcast';
 
 const targets: { value: BroadcastTargetType; label: string }[] = [
   { value: 'all_users', label: 'All users' },
@@ -43,6 +44,7 @@ export default function AdminBroadcastScreen() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [history, setHistory] = useState<BroadcastHistory[]>([]);
   const [stats, setStats] = useState<{ total_broadcasts: number; total_recipients: number } | null>(null);
+  const [pushStats, setPushStats] = useState<PushAdminStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const sendingRef = useRef(false);
@@ -52,9 +54,14 @@ export default function AdminBroadcastScreen() {
     if (!token) return;
     setLoading(true);
     try {
-      const [recent, summary] = await Promise.all([getBroadcastHistory(token), getBroadcastStats(token)]);
+      const [recent, summary, devices] = await Promise.all([
+        getBroadcastHistory(token),
+        getBroadcastStats(token),
+        getPushAdminStats(token).catch(() => null),
+      ]);
       setHistory(recent);
       setStats(summary);
+      setPushStats(devices);
     } catch (error) {
       Alert.alert('Broadcast history unavailable', getErrorMessage(error, 'Could not load broadcast history.'));
     } finally {
@@ -151,7 +158,11 @@ export default function AdminBroadcastScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: spacing[5], paddingTop: spacing[8], gap: spacing[4], paddingBottom: 72 }}>
       <Typography variant="headingLg">Admin Broadcast</Typography>
-      {stats ? <Typography variant="bodySmMuted">{stats.total_broadcasts} broadcasts · {stats.total_recipients} recipients</Typography> : null}
+      {stats ? (
+        <Typography variant="bodySmMuted">
+          {`${stats.total_broadcasts} broadcasts · ${stats.total_recipients} recipients${pushStats ? ` · ${pushStats.active_devices}/${pushStats.total_devices} push devices active` : ''}`}
+        </Typography>
+      ) : null}
       <Card padded style={{ gap: 10 }}>
         <Typography variant="headingSm">Compose</Typography>
         <TextInput accessibilityLabel="Broadcast title" placeholder="Title (max 255 characters)" placeholderTextColor={colors.textMuted} maxLength={255} value={title} onChangeText={setTitle} style={inputStyle} />

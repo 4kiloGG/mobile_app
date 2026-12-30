@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, RefreshControl, Pressable, View, ActivityIndicator } from 'react-native';
+import { Alert, ScrollView, RefreshControl, Pressable, View, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -10,17 +10,32 @@ import EventsHeader from '@/components/composite/events/EventsHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useEventsList } from '@/hooks/useEventsList';
+import { runDueEventReminders } from '@/services/events/eventsAdmin';
 import type { EventWhen } from '@/schemas/events';
 import { errorMessage } from '@/utils/error-message';
 
 export default function EventsScreen() {
   const [when, setWhen] = useState<EventWhen>('upcoming');
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const { colors } = useThemeTokens();
   const router = useRouter();
   const isAdmin = user?.role === 'admin';
+  const [runningReminders, setRunningReminders] = useState(false);
   const list = useEventsList(when);
   const events = list.items;
+
+  const handleRunReminders = async () => {
+    if (!token || runningReminders) return;
+    setRunningReminders(true);
+    try {
+      const res = await runDueEventReminders(token);
+      Alert.alert('Event Reminders', `Sent ${res.sent_count} reminder(s).`);
+    } catch (err) {
+      Alert.alert('Error', errorMessage(err, 'Failed to run due event reminders.'));
+    } finally {
+      setRunningReminders(false);
+    }
+  };
 
   return (
     <ScrollView
@@ -29,6 +44,29 @@ export default function EventsScreen() {
       refreshControl={<RefreshControl refreshing={list.refreshing} onRefresh={() => void list.refresh()} />}
     >
       <EventsHeader when={when} onChange={setWhen} />
+
+      {isAdmin ? (
+        <View style={{ paddingHorizontal: 20, marginBottom: 8, alignItems: 'flex-end' }}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={runningReminders}
+            onPress={() => void handleRunReminders()}
+            style={{
+              paddingHorizontal: 14,
+              paddingVertical: 8,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: colors.primary,
+              backgroundColor: colors.surface,
+              opacity: runningReminders ? 0.6 : 1,
+            }}
+          >
+            <Typography variant="bodySm" style={{ color: colors.primary, fontWeight: '600' }}>
+              {runningReminders ? 'Sending Reminders…' : 'Send Due Reminders'}
+            </Typography>
+          </Pressable>
+        </View>
+      ) : null}
 
       {/* Loading State */}
       {list.loading && events.length === 0 && (
