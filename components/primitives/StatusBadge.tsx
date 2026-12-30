@@ -36,7 +36,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
       fg: mode === 'dark' ? '#BAE6FD' : '#075985',
     },
     neutral: {
-      bg: colors.surfaceHover,
+      bg: colors.surfaceHover ?? colors.surfaceAlt ?? '#E5E7EB',
       fg: colors.charcoal,
     },
   };
