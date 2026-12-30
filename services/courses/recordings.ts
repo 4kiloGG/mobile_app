@@ -15,6 +15,27 @@ function parseOrThrow<T>(schema: z.ZodType<T>, payload: unknown, context: string
   return parsed.data;
 }
 
+export interface CreateCourseRecordingPayload {
+  title: string;
+  audio_url: string;
+  session_date?: string | null;
+  cover_image_url?: string | null;
+  duration_sec?: number | null;
+}
+
+export async function createCourseRecording(
+  token: string,
+  courseId: string,
+  payload: CreateCourseRecordingPayload,
+): Promise<CourseRecording> {
+  const raw = await apiPost(
+    `/courses/${encodeURIComponent(courseId)}/recordings`,
+    payload,
+    token,
+  );
+  return parseOrThrow(courseRecordingSchema, raw?.recording, 'create recording');
+}
+
 export async function listCourseRecordings(token: string, courseId: string): Promise<CourseRecording[]> {
   const raw = await apiGet(`/courses/${encodeURIComponent(courseId)}/recordings`, token);
   return parseOrThrow(courseRecordingsListSchema, raw, 'recordings').items;

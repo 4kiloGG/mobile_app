@@ -8,7 +8,7 @@ import type { ReactionSummary } from '@/services/reactions';
 import { errorMessage } from '@/utils/error-message';
 
 // Blog comments are missing on purpose: the API has no reactions for them.
-export type ReactionTarget = 'blog_post' | 'forum_post' | 'forum_comment';
+export type ReactionTarget = 'blog_post' | 'forum_post' | 'forum_comment' | 'recording_comment';
 
 function reactionApi(type: ReactionTarget) {
   switch (type) {
@@ -29,6 +29,12 @@ function reactionApi(type: ReactionTarget) {
         get: ReactionsService.getForumCommentReactions,
         set: ReactionsService.setForumCommentReaction,
         remove: ReactionsService.removeForumCommentReaction,
+      };
+    case 'recording_comment':
+      return {
+        get: ReactionsService.getRecordingCommentReactions,
+        set: ReactionsService.setRecordingCommentReaction,
+        remove: ReactionsService.removeRecordingCommentReaction,
       };
   }
 }

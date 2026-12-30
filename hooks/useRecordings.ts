@@ -5,10 +5,12 @@ import { usePagedList } from '@/hooks/usePagedList';
 import type { RecordingComment } from '@/schemas/courses';
 import { queryKeys } from '@/services/cache/queryClient';
 import {
+  createCourseRecording,
   createRecordingComment,
   getRecording,
   listCourseRecordings,
   listRecordingComments,
+  type CreateCourseRecordingPayload,
 } from '@/services/courses/recordings';
 
 const PAGE_SIZE = 20;
@@ -46,6 +48,25 @@ export function useRecordingComments(
       return { items: [...page.comments].reverse(), next_cursor: page.next_cursor };
     },
   });
+}
+
+export function useCreateCourseRecording(courseId: string | null) {
+  const { token } = useAuth();
+  const client = useQueryClient();
+  const { mutateAsync, isPending } = useMutation({
+    mutationFn: (payload: CreateCourseRecordingPayload) => {
+      if (!token) throw new Error('Please sign in again.');
+      if (!courseId) throw new Error('Course is required.');
+      return createCourseRecording(token, courseId, payload);
+    },
+    onSuccess: () => {
+      if (courseId) {
+        return client.invalidateQueries({ queryKey: queryKeys.courses.recordings(courseId) });
+      }
+      return undefined;
+    },
+  });
+  return { create: mutateAsync, creating: isPending };
 }
 
 export function useAddRecordingComment(recordingId: string) {

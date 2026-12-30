@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
 
 import { LoadError } from '@/components/composite/LoadError';
 import Button from '@/components/primitives/Button';
+import { ReactionButton } from '@/components/primitives/ReactionButton';
 import { useToast } from '@/components/primitives/Toast';
 import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';
@@ -76,7 +77,8 @@ function Comment({ recordingId, comment, onReply }: {
       ) : null}
       <Typography variant="bodySm">{comment.body}</Typography>
       <Typography variant="bodySmMuted">{new Date(comment.created_at).toLocaleString()}</Typography>
-      <View style={{ flexDirection: 'row', gap: 16 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <ReactionButton itemType="recording_comment" itemId={comment.id} size="sm" />
         <LinkButton title="Reply" onPress={() => onReply(comment)} />
         {count > 0 ? (
           <LinkButton
