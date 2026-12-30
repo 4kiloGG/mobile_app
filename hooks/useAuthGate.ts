@@ -38,7 +38,10 @@ export function useAuthGate() {
 
     if (!user) {
       // If we have a token but user not hydrated yet, defer redirect to prevent flicker.
-      if (!token && !isAuthRoute) target = '/(auth)/login';
+      if (!token && !isAuthRoute) {
+        router.replace('/(auth)/login');
+      }
+      return;
     }
 
     // Handle user account status and profile completion
@@ -73,7 +76,7 @@ export function useAuthGate() {
         }
       }
     }
-  }, [user, loading, segments, pathname, router]);
+  }, [user, token, loading, segments, pathname, router]);
 }
 
 export default useAuthGate;

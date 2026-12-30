@@ -82,10 +82,10 @@ export default function BlogDetailScreen() {
       {/* Header */}
       <DetailPageHeader
         gradient={gradient}
-        heroImageUrl={post.hero_image_url}
+        heroImageUrl={post.hero_image_url ?? undefined}
         onBack={handleBack}
         onShare={handleShare}
-        canManage={canManage}
+        canManage={Boolean(canManage)}
         onEdit={handleEdit}
         onDelete={confirmDelete}
         deleting={deleting}
@@ -109,7 +109,7 @@ export default function BlogDetailScreen() {
           <BlogPostContent
             post={post}
             gradient={gradient}
-            canManage={canManage}
+            canManage={Boolean(canManage)}
             onPublish={handlePublish}
             publishing={publishing}
           />
