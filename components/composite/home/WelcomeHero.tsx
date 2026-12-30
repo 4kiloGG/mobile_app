@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { View, Animated } from 'react-native';
+import { AccessibilityInfo, View, Animated } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography } from '@/components/primitives/Typography';
@@ -23,22 +23,33 @@ export const WelcomeHero: React.FC<WelcomeHeroProps> = ({
   const floatAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    // Floating animation for background elements
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(floatAnim, {
-          toValue: 1,
-          duration: 3000,
-          useNativeDriver: true,
-        }),
-        Animated.timing(floatAnim, {
-          toValue: 0,
-          duration: 3000,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-  }, []);
+    let active = true;
+    let loop: Animated.CompositeAnimation | null = null;
+    Promise.resolve(AccessibilityInfo?.isReduceMotionEnabled?.())
+      .then(reduced => {
+        if (!active || reduced) return;
+        loop = Animated.loop(
+          Animated.sequence([
+            Animated.timing(floatAnim, {
+              toValue: 1,
+              duration: 3000,
+              useNativeDriver: true,
+            }),
+            Animated.timing(floatAnim, {
+              toValue: 0,
+              duration: 3000,
+              useNativeDriver: true,
+            }),
+          ]),
+        );
+        loop.start();
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      loop?.stop();
+    };
+  }, [floatAnim]);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -60,7 +71,7 @@ export const WelcomeHero: React.FC<WelcomeHeroProps> = ({
       }}
     >
       <LinearGradient
-        colors={[colors.primary, colors.brandEmphasis, '#0A5D47']}
+        colors={[colors.forest, colors.brandEmphasis, '#0A5D47']}
         style={{
           marginHorizontal: 20,
           borderRadius: 24,

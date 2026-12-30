@@ -18,9 +18,13 @@ export default function AnimatedFloatingButton({ onPress, icon, colors }: Animat
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    // Gentle heartbeat animation
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let anim: Animated.CompositeAnimation | null = null;
+
     const heartbeat = () => {
-      Animated.sequence([
+      if (cancelled) return;
+      anim = Animated.sequence([
         Animated.timing(pulseAnim, {
           toValue: 1.1,
           duration: 800,
@@ -31,14 +35,19 @@ export default function AnimatedFloatingButton({ onPress, icon, colors }: Animat
           duration: 800,
           useNativeDriver: true,
         }),
-      ]).start(() => {
-        // Repeat after a pause
-        setTimeout(heartbeat, 2000);
+      ]);
+      anim.start(({ finished }) => {
+        if (!finished || cancelled) return;
+        timer = setTimeout(heartbeat, 2000);
       });
     };
 
-    // Start the heartbeat animation
     heartbeat();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      anim?.stop();
+    };
   }, [pulseAnim]);
 
   const handlePressIn = () => {

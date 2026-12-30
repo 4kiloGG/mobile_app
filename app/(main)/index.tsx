@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { ScrollView, RefreshControl, View, Animated, StatusBar } from 'react-native';
+import { ScrollView, RefreshControl, View, Animated, StatusBar, Pressable } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Typography } from '@/components/primitives/Typography';
 import { useHomeData } from '@/hooks/useHomeData';
 import { errorMessage } from '@/utils/error-message';
 import { LoadError } from '@/components/composite/LoadError';
@@ -69,6 +71,54 @@ export default function HomeDashboard() {
           attendance={attendance.data ?? null}
           animationValue={heroAnim}
         />
+
+        {/* Quick Actions */}
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: 10,
+            paddingHorizontal: 20,
+            marginBottom: 20,
+          }}
+        >
+          {([
+            { label: 'Courses', a11y: 'Open my courses', icon: 'book-outline', route: '/(main)/hub/my-courses' },
+            { label: 'Updates', a11y: 'Open announcements', icon: 'megaphone-outline', route: '/(main)/announcements' },
+            { label: 'Alerts', a11y: 'Open notifications', icon: 'notifications-outline', route: '/(main)/notifications' },
+            { label: 'Scorecard', a11y: 'Open attendance scorecard', icon: 'stats-chart-outline', route: '/(main)/hub/scorecard' },
+          ] as const).map(action => (
+            <Pressable
+              key={action.label}
+              accessibilityRole="button"
+              accessibilityLabel={action.a11y}
+              onPress={() => router.push(action.route as any)}
+              style={({ pressed }) => ({
+                flexGrow: 1,
+                flexBasis: '44%',
+                minHeight: 48,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: colors.borderSubtle,
+                backgroundColor: pressed ? colors.surfaceHover : colors.surfaceElevated,
+              })}
+            >
+              <Ionicons name={action.icon} size={20} color={colors.primary} />
+              <Typography
+                variant="bodySm"
+                numberOfLines={1}
+                style={{ color: colors.charcoal, fontFamily: 'Inter_600SemiBold' }}
+              >
+                {action.label}
+              </Typography>
+            </Pressable>
+          ))}
+        </View>
 
         {attendance.data ? (
           <AttendanceProgressCard runs={attendance.data.runs} animationValue={progressAnim} />
