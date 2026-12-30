@@ -1,100 +1,111 @@
 import React from 'react';
-import { View, Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 
 interface ProfessionalHeaderProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   icon: keyof typeof Ionicons.glyphMap;
   onBack?: () => void;
   rightActions?: React.ReactNode;
   children?: React.ReactNode;
 }
 
-export function ProfessionalHeader({ 
-  title, 
-  subtitle, 
-  icon, 
-  onBack, 
+export function ProfessionalHeader({
+  title,
+  subtitle,
+  icon,
+  onBack,
   rightActions,
-  children 
+  children,
 }: ProfessionalHeaderProps) {
   const { colors } = useThemeTokens();
   const insets = useSafeAreaInsets();
 
   return (
     <LinearGradient
-      colors={[colors.primary, colors.brandEmphasis, '#0A5D47']}
+      colors={[colors.forest, colors.brandEmphasis, '#0A5D47']}
       style={{
-        paddingTop: insets.top + 16,
+        paddingTop: insets.top + 14,
         paddingHorizontal: 20,
-        paddingBottom: 24,
+        paddingBottom: 20,
       }}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
     >
-      {/* Navigation with Icon and Title */}
-      <View style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-      }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+        }}
+      >
         <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-          {onBack && (
+          {onBack ? (
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
               onPress={onBack}
               style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20,
+                width: 44,
+                height: 44,
+                borderRadius: 22,
                 backgroundColor: 'rgba(255,255,255,0.2)',
                 alignItems: 'center',
                 justifyContent: 'center',
-                marginRight: 12,
+                marginRight: 10,
               }}
             >
-              <Ionicons name="chevron-back" size={24} color="white" />
+              <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
             </Pressable>
-          )}
-          
-          {/* Icon beside title */}
-          <View style={{
-            width: 40,
-            height: 40,
-            borderRadius: 20,
-            backgroundColor: 'rgba(255,255,255,0.2)',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginRight: 12,
-          }}>
-            <Ionicons name={icon} size={20} color="white" />
+          ) : null}
+
+          <View
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: 'rgba(255,255,255,0.18)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginRight: 12,
+            }}
+          >
+            <Ionicons name={icon} size={20} color="#FFFFFF" />
           </View>
-          
+
           <View style={{ flex: 1 }}>
             <Typography
               variant="headingMd"
+              accessibilityRole="header"
+              numberOfLines={1}
               style={{
-                color: 'white',
+                color: '#FFFFFF',
                 fontFamily: 'Inter_700Bold',
                 fontSize: 22,
               }}
             >
               {title}
             </Typography>
-            <Typography
-              variant="bodyXs"
-              style={{
-                color: 'rgba(255,255,255,0.8)',
-                fontFamily: 'Inter_500Medium',
-                marginTop: 2,
-              }}
-            >
-              {subtitle}
-            </Typography>
+            {subtitle ? (
+              <Typography
+                variant="bodyXs"
+                numberOfLines={2}
+                style={{
+                  color: 'rgba(255,255,255,0.85)',
+                  fontFamily: 'Inter_500Medium',
+                  marginTop: 2,
+                }}
+              >
+                {subtitle}
+              </Typography>
+            ) : null}
           </View>
         </View>
 
@@ -105,3 +116,5 @@ export function ProfessionalHeader({
     </LinearGradient>
   );
 }
+
+export default ProfessionalHeader;
