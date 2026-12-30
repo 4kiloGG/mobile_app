@@ -73,3 +73,20 @@ export async function removeForumCommentReaction(commentId: string, token: strin
 export async function getForumCommentReactions(commentId: string, token: string): Promise<ReactionSummary> {
   return toSummary(apiGet(`/forum/comments/${commentId}/reactions`, token));
 }
+
+// Recording Comment Reactions
+export async function setRecordingCommentReaction(commentId: string, reaction: string, token: string): Promise<ReactionSummary> {
+  return toSummary(apiRequest(`/courses/recordings/comments/${encodeURIComponent(commentId)}/reactions`, {
+    method: 'PUT',
+    body: JSON.stringify({ reaction }),
+    token,
+  }));
+}
+
+export async function removeRecordingCommentReaction(commentId: string, token: string): Promise<ReactionSummary> {
+  return toSummary(apiDelete(`/courses/recordings/comments/${encodeURIComponent(commentId)}/reactions`, token));
+}
+
+export async function getRecordingCommentReactions(commentId: string, token: string): Promise<ReactionSummary> {
+  return toSummary(apiGet(`/courses/recordings/comments/${encodeURIComponent(commentId)}/reactions`, token));
+}

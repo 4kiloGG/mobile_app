@@ -14,7 +14,8 @@ import { markAttendanceQR } from '@/services/attendance';
 import { listOpenCourseRuns, registerForCourseRun } from '@/services/course-runs';
 import { getMyCourses } from '@/services/courses';
 import { createRecordingComment, listRecordingComments } from '@/services/courses/recordings';
-import { getWeekQuiz, listMyQuizAttempts, submitQuizAttempt } from '@/services/quizzes';
+import { listMyQuizAttempts, submitQuizAttempt, getWeekQuiz } from '@/services/quizzes';
+import { getRecordingCommentReactions } from '@/services/reactions';
 import { queryWrapper } from '../helpers/query';
 
 const mockPush = jest.fn();
@@ -45,6 +46,7 @@ jest.mock('@/services/course-runs');
 jest.mock('@/services/courses');
 jest.mock('@/services/courses/recordings');
 jest.mock('@/services/quizzes');
+jest.mock('@/services/reactions');
 
 const run = (over: Partial<OpenCourseRun> = {}): OpenCourseRun => ({
   id: 'run1', course_id: 'c1', course_title: 'Faith', ec_year: 2019, can_register: true, registered: false, ...over,
@@ -57,6 +59,11 @@ beforeEach(() => {
   alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   jest.mocked(getMyCourses).mockResolvedValue({ items: [] });
   jest.mocked(listOpenCourseRuns).mockResolvedValue([run()]);
+  jest.mocked(getRecordingCommentReactions).mockResolvedValue({
+    total_reactions: 0,
+    user_reaction: null,
+    reaction_counts: {},
+  });
 });
 
 function MyCourseCount() {
