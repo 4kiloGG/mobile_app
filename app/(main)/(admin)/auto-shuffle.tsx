@@ -1,11 +1,15 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ScrollView, View, ActivityIndicator } from 'react-native';
-import { useAuth } from '@/contexts/AuthContext';
-import { Typography } from '@/components/primitives/Typography';
+import { ScrollView, View } from 'react-native';
+import { useRouter } from 'expo-router';
+
 import Button from '@/components/primitives/Button';
 import Card from '@/components/primitives/Card';
-import { useThemeTokens } from '@/contexts/ThemeContext';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
 import { useToast } from '@/components/primitives/Toast';
+import { Typography } from '@/components/primitives/Typography';
+import { useAuth } from '@/contexts/AuthContext';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 import { autoShufflePreview, autoShuffleCommit, listAllStudents } from '@/services/families';
 import { spacing } from '@/theme/spacing';
 
@@ -13,6 +17,7 @@ export default function AutoShuffleScreen() {
   const { token } = useAuth();
   const { colors } = useThemeTokens();
   const { show } = useToast();
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState<any>(null);
   const [previewTime, setPreviewTime] = useState<number | null>(null);
@@ -91,14 +96,24 @@ export default function AutoShuffleScreen() {
   }, []);
 
   return (
-    <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: spacing[5], paddingTop: spacing[10], paddingBottom: spacing[10] }}>
-      <Typography variant="headingLg" style={{ marginBottom: spacing[4] }}>Auto-Shuffle Families</Typography>
-      <Card style={{ marginBottom: spacing[4], backgroundColor: colors.surfaceDepth }}>
-        <Typography variant="bodySmMuted">
-          <Typography variant="bodySm" style={{ fontWeight: 'bold' }}>What is Auto-Shuffle?</Typography>{'\n'}
-          Automatically assign all unassigned freshmen and new leaders to new families, balanced by gender. No manual selection needed—just preview and commit. Use this for a quick, automated assignment at the start of a year.
-        </Typography>
-      </Card>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ProfessionalHeader
+        title="Auto-Shuffle Families"
+        subtitle="Balanced automatic family assignment"
+        icon="shuffle-outline"
+        onBack={() => router.back()}
+      />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: spacing[5], paddingBottom: spacing[10] }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Card style={{ marginBottom: spacing[4], backgroundColor: colors.surfaceDepth }}>
+          <Typography variant="bodySmMuted">
+            <Typography variant="bodySm" style={{ fontWeight: 'bold' }}>What is Auto-Shuffle?</Typography>{'\n'}
+            Automatically assign all unassigned freshmen and new leaders to new families, balanced by gender. No manual selection needed—just preview and commit. Use this for a quick, automated assignment at the start of a year.
+          </Typography>
+        </Card>
       <Button title={loading ? 'Loading...' : '1. Preview Auto-Shuffle'} disabled={loading} onPress={doPreview} />
       {preview && (
         <View style={{ marginTop: spacing[5] }}>
@@ -112,9 +127,8 @@ export default function AutoShuffleScreen() {
           <Typography variant="bodyXs" style={{ opacity:0.5 }}>Hash: {preview.hash}</Typography>
           <Card>
             {namesLoading ? (
-              <View style={{ padding: 16, alignItems: 'center' }}>
-                <ActivityIndicator size="small" color={colors.accent} />
-                <Typography variant="bodySmMuted" style={{ marginTop: 8 }}>Loading names...</Typography>
+              <View style={{ padding: 12 }}>
+                <ListSkeleton count={3} />
               </View>
             ) : (
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -156,7 +170,8 @@ export default function AutoShuffleScreen() {
           </Typography>
         )}
       </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
