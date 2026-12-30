@@ -7,6 +7,7 @@ import { getCourseOfferings, getOfferingSchedule, setWeekPublish } from '@/servi
 import { WeekBrowser } from '@/app/(main)/hub/courses/components/WeekBrowser';
 import OfferingSummaryCard from '@/app/(main)/hub/courses/components/OfferingSummaryCard';
 import Button from '@/components/primitives/Button';
+import WeekQuizManager from '@/components/admin/WeekQuizManager';
 import {
   createWeek,
   createSession,
@@ -17,7 +18,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 export default function AdminCourseCurriculum() {
   const insets = useSafeAreaInsets();
   const { colors } = useThemeTokens();
-  const { token, isAdmin } = useAuth();
+  const { token, isAdmin, user } = useAuth();
+  const canManage = isAdmin || user?.role === 'course_manager';
   const { courseId } = useAdminCourse();
   const [offerings, setOfferings] = useState<any[]>([]);
   const [offeringsLoading, setOfferingsLoading] = useState(false);
@@ -80,7 +82,7 @@ export default function AdminCourseCurriculum() {
     })();
   }, [token, offeringId]);
 
-  if (!isAdmin) return <View style={{ flex:1, alignItems:'center', justifyContent:'center', backgroundColor: colors.bg }}><Text style={{ color: colors.textMuted }}>Admin only</Text></View>;
+  if (!canManage) return <View style={{ flex:1, alignItems:'center', justifyContent:'center', backgroundColor: colors.bg }}><Text style={{ color: colors.textMuted }}>Admin or course manager only</Text></View>;
 
   return (
     <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
@@ -163,6 +165,13 @@ export default function AdminCourseCurriculum() {
       ) : (
         <WeekBrowser modules={(weeks.length? weeks.map(w => ({ week: { id: w.id, offering_id: offeringId!, week_number: w.week_number, title: w.title, is_published: !!w.is_published, released_at: null, notes: null, created_at: new Date() }, sessions: [] })) : []) as any} emptyMessage="No weeks yet. Use web admin to create weeks/sessions." isolateActiveWeek />
       )}
+
+      {selectedWeekId ? (
+        <WeekQuizManager
+          weekId={selectedWeekId}
+          weekNumber={weeks.find(w => w.id === selectedWeekId)?.week_number}
+        />
+      ) : null}
 
       {/* Inline sheet overlays for session/block creation */}
       {showSessionSheet && (
