@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, Text, ActivityIndicator, ViewStyle, TextStyle, Animated } from 'react-native';
+import { ActivityIndicator, Animated, Pressable, Text, TextStyle, ViewStyle } from 'react-native';
+
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { timing } from '@/theme/motion';
 
@@ -18,13 +19,15 @@ export interface ButtonProps {
   style?: ViewStyle;
   textStyle?: TextStyle;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
+  fullWidth?: boolean;
   haptic?: boolean;
 }
 
-const SIZE_PROPS: Record<Size, { px: number; py: number; fontSize: number; gap: number } > = {
-  sm: { px: 12, py: 8, fontSize: 13, gap: 6 },
-  md: { px: 16, py: 12, fontSize: 15, gap: 8 },
-  lg: { px: 20, py: 16, fontSize: 17, gap: 10 },
+const SIZE_PROPS: Record<Size, { px: number; py: number; minHeight: number; fontSize: number; gap: number }> = {
+  sm: { px: 12, py: 8, minHeight: 44, fontSize: 13, gap: 6 },
+  md: { px: 16, py: 12, minHeight: 48, fontSize: 15, gap: 8 },
+  lg: { px: 20, py: 14, minHeight: 52, fontSize: 17, gap: 10 },
 };
 
 export const Button: React.FC<ButtonProps> = ({
@@ -39,36 +42,24 @@ export const Button: React.FC<ButtonProps> = ({
   style,
   textStyle,
   accessibilityLabel,
-  haptic = true,
+  accessibilityHint,
+  fullWidth = false,
 }) => {
   const { colors, radii, shadows } = useThemeTokens();
   const [isPressed, setIsPressed] = useState(false);
-  
-  // Animation values
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  const shadowAnim = useRef(new Animated.Value(1)).current;
-  
-  const sz = SIZE_PROPS[size];
-  
-  const baseStyle: ViewStyle = {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: sz.gap,
-    paddingHorizontal: sz.px,
-    paddingVertical: sz.py,
-    borderRadius: radii.md,
-    // Remove transform from here, apply to Animated.View instead
-  } as any;
 
-  // Enhanced color logic with interaction states
-  let bg: string | undefined = undefined;
-  let borderColor: string | undefined = undefined;
+  const sz = SIZE_PROPS[size];
+  const isDisabled = Boolean(disabled || loading);
+
+  let bg: string | undefined;
+  let borderColor: string | undefined;
   let borderWidth = 0;
   let textColor = colors.primaryContrast;
 
   switch (variant) {
     case 'solid':
+    case 'gradient':
       bg = isPressed ? colors.primaryPressed : colors.primary;
       textColor = colors.primaryContrast;
       break;
@@ -84,95 +75,90 @@ export const Button: React.FC<ButtonProps> = ({
       break;
     case 'danger':
       bg = isPressed ? colors.errorPressed : colors.statusError;
-      textColor = colors.primaryContrast;
+      textColor = '#FFFFFF';
       break;
     case 'success':
       bg = isPressed ? colors.successPressed : colors.statusSuccess;
-      textColor = colors.primaryContrast;
-      break;
-    case 'gradient':
-      // Will be handled with LinearGradient wrapper
-      bg = isPressed ? colors.primaryPressed : colors.primary;
-      textColor = colors.primaryContrast;
+      textColor = '#FFFFFF';
       break;
   }
 
   const handlePressIn = () => {
     setIsPressed(true);
-    // Separate animations to avoid native driver conflicts
     Animated.timing(scaleAnim, {
-      toValue: 0.96,
+      toValue: 0.97,
       duration: timing.buttonPress,
       useNativeDriver: true,
-    }).start();
-    
-    Animated.timing(shadowAnim, {
-      toValue: 0.7,
-      duration: timing.buttonPress,
-      useNativeDriver: false,
     }).start();
   };
 
   const handlePressOut = () => {
     setIsPressed(false);
-    // Separate animations to avoid native driver conflicts
     Animated.timing(scaleAnim, {
       toValue: 1,
       duration: timing.buttonPress,
       useNativeDriver: true,
     }).start();
-    
-    Animated.timing(shadowAnim, {
-      toValue: 1,
-      duration: timing.buttonPress,
-      useNativeDriver: false,
-    }).start();
-  };
-
-  const dynamicShadow = {
-    ...((shadows as any).sm || {}),
-    shadowOpacity: shadowAnim,
   };
 
   return (
-    <Animated.View style={[dynamicShadow]}>
-      <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel || title}
-          disabled={disabled || loading}
-          style={[
-            baseStyle,
-            { 
-              backgroundColor: bg, 
-              borderColor, 
-              borderWidth, 
-              opacity: disabled ? 0.55 : 1 
-            },
-            style,
-          ]}
-          onPress={onPress}
-          onPressIn={handlePressIn}
-          onPressOut={handlePressOut}
-        >
-          {loading ? (
-            <ActivityIndicator color={textColor} size="small" />
-          ) : (
-            <>
-              {leftIcon}
-              <Text style={[{ 
-                color: textColor, 
-                fontSize: sz.fontSize, 
-                fontFamily: 'Inter_600SemiBold',
-                letterSpacing: -0.2,
-              }, textStyle]}>
-                {title}
-              </Text>
-              {rightIcon}
-            </>
-          )}
-        </Pressable>
-      </Animated.View>
+    <Animated.View
+      style={[
+        variant === 'ghost' || variant === 'outline' ? undefined : (shadows as any).sm,
+        fullWidth ? { width: '100%' } : undefined,
+        { transform: [{ scale: scaleAnim }] },
+      ]}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel || title}
+        accessibilityHint={accessibilityHint}
+        accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
+        disabled={isDisabled}
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={[
+          {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: sz.gap,
+            minHeight: sz.minHeight,
+            paddingHorizontal: sz.px,
+            paddingVertical: sz.py,
+            borderRadius: radii.md,
+            backgroundColor: bg,
+            borderColor,
+            borderWidth,
+            opacity: disabled ? 0.55 : 1,
+            width: fullWidth ? '100%' : undefined,
+          },
+          style,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator color={textColor} size="small" />
+        ) : (
+          <>
+            {leftIcon}
+            <Text
+              numberOfLines={1}
+              style={[
+                {
+                  color: textColor,
+                  fontSize: sz.fontSize,
+                  fontFamily: 'Inter_600SemiBold',
+                },
+                textStyle,
+              ]}
+            >
+              {title}
+            </Text>
+            {rightIcon}
+          </>
+        )}
+      </Pressable>
     </Animated.View>
   );
 };
