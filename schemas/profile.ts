@@ -49,6 +49,7 @@ export const profileSchema = z.object({
   profile_image_path: z.string().optional().nullable(),
   profile_image_url: z.string().url().optional().nullable(),
   telegram_username: z.string().optional().nullable(),
+  telegram_linked: z.boolean().optional(),
 });
 
 export type Profile = z.infer<typeof profileSchema>;

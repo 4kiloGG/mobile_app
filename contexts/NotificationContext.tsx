@@ -38,7 +38,7 @@ interface NotificationProviderProps {
 }
 
 export function NotificationProvider({ children, enablePolling = true }: NotificationProviderProps) {
-  const { token, isAuthenticated } = useAuth();
+  const { token, isAuthenticated, user } = useAuth();
   
   // State
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -263,11 +263,18 @@ export function NotificationProvider({ children, enablePolling = true }: Notific
     } else {
       stopPolling();
     }
+    if (!isAuthenticated || !token) {
+      setNotifications([]);
+      setUnreadCount(0);
+      setError(null);
+      lastPollTimeRef.current = null;
+      notificationService.clearLastPollTime();
+    }
     
     return () => {
       stopPolling();
     };
-  }, [enablePolling, isAuthenticated, token, startPolling, stopPolling]);
+  }, [enablePolling, isAuthenticated, token, user?.id, startPolling, stopPolling]);
 
   /**
    * Initialize last poll time from storage

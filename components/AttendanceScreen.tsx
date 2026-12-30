@@ -14,10 +14,15 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQueryClient } from '@tanstack/react-query';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import QRScanner from './QRScanner';
 import { markAttendanceQR } from '@/services/attendance';
+import {
+  invalidateAttendanceCaches,
+  invalidateAttendanceInClient,
+} from '@/services/cache/invalidate-attendance';
 import { AttendanceResponse } from '@/schemas/attendance';
 import { formatAttendanceError, isRegistrationCodeError } from '@/utils/attendance-errors';
 import { useRouter } from 'expo-router';
@@ -40,6 +45,7 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
   const router = useRouter();
   const { register } = useCourseRegistration();
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
 
   const openCourseList = (title: string, message: string) => {
     Alert.alert(title, message, [
@@ -80,6 +86,7 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
     setIsProcessing(true);
     try {
       const response = await markAttendanceQR(token, qrCode);
+      invalidateAttendanceInClient(queryClient);
       setLastAttendance(response);
       setShowScanner(false);
       setShowSuccess(true);
@@ -111,15 +118,8 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    
-    // Simulate refresh action - you can add actual data loading here
-    // For example, reload attendance history, user data, etc.
     try {
-      // Add any refresh logic here, such as:
-      // - Reload user profile
-      // - Refresh attendance history
-      // - Clear any cached data
-      await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate network request
+      await invalidateAttendanceCaches(queryClient);
     } catch (error) {
       console.log('Refresh failed:', error);
     } finally {

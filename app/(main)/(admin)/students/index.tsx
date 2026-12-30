@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, ActivityIndicator, FlatList, Share, Switch } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { listStudents } from '@/services/families';
@@ -20,6 +21,7 @@ type Row = {
 };
 
 export default function AdminStudentsScreen() {
+  const router = useRouter();
   const { token } = useAuth();
   const { colors } = useThemeTokens();
   const [search, setSearch] = useState('');
@@ -125,6 +127,7 @@ export default function AdminStudentsScreen() {
         </View>
         <View style={{ height: 12 }} />
         <View style={{ flexDirection: 'row', gap: 12 }}>
+          <Button title="Add student" onPress={() => router.push('/students/add')} />
           <Button title="Apply" variant="outline" onPress={() => fetchPage(true)} />
           <Button
             title="Reset"

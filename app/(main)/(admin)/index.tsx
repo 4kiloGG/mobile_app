@@ -1,29 +1,36 @@
 import React from 'react';
-import { ScrollView, View, Pressable } from 'react-native';
+import { ScrollView, View, Pressable, RefreshControl } from 'react-native';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Typography } from '@/components/primitives/Typography';
 import Card from '@/components/primitives/Card';
+import { Button } from '@/components/primitives/Button';
 import { spacing } from '@/theme/spacing';
 import { useRouter } from 'expo-router';
 import SectionHeader from '@/components/admin/SectionHeader';
 import StatCard from '@/components/admin/StatCard';
 import QuickActions from '@/components/admin/QuickActions';
+import { useAdminStats } from '@/hooks/useAdminStats';
 
 export default function AdminDashboard() {
   const { colors } = useThemeTokens();
   const router = useRouter();
-  
-  // TODO: wire these counts from backend endpoints
+  const stats = useAdminStats();
+  const value = (count?: number) => count ?? (stats.isPending ? '…' : '—');
   const kpis = [
-    { label: 'Pending approvals', value: 0 },
-    { label: 'Draft posts', value: 0 },
-    { label: 'Upcoming events (7d)', value: 0 },
+    { label: 'Pending approvals', value: value(stats.data?.pending_approvals) },
+    { label: 'Draft posts', value: value(stats.data?.draft_blog_posts) },
+    { label: 'Upcoming events (7d)', value: value(stats.data?.events_next_7_days) },
+    { label: 'Active students', value: value(stats.data?.active_students) },
+    { label: 'Waiting family leave requests', value: value(stats.data?.family_leave_requests_waiting) },
   ];
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ paddingHorizontal: spacing[5], paddingTop: spacing[8], paddingBottom: spacing[10] }}
+      refreshControl={
+        <RefreshControl refreshing={stats.isRefetching} onRefresh={() => void stats.refetch()} />
+      }
     >
       <SectionHeader
         title="Admin dashboard"
@@ -38,6 +45,15 @@ export default function AdminDashboard() {
           </View>
         ))}
       </View>
+
+      {stats.isError && !stats.data ? (
+        <Card padded style={{ marginBottom: spacing[5], gap: spacing[2] }}>
+          <Typography variant="bodySm" style={{ color: colors.statusError }}>
+            Could not load dashboard stats. {stats.error.message}
+          </Typography>
+          <Button title="Retry" variant="outline" onPress={() => void stats.refetch()} />
+        </Card>
+      ) : null}
 
       {/* Quick actions */}
       <QuickActions />
@@ -109,6 +125,22 @@ export default function AdminDashboard() {
           </Pressable>
         </View>
         <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+          <Pressable onPress={() => router.push('/(main)/(admin)/allocation-preview' as any)}>
+            <Card>
+              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Family Allocation</Typography>
+              <Typography variant="bodySmMuted">Preview and assign unassigned students to families.</Typography>
+            </Card>
+          </Pressable>
+        </View>
+        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+          <Pressable onPress={() => router.push('/(main)/(admin)/leave-requests' as any)}>
+            <Card>
+              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Family Leave Requests</Typography>
+              <Typography variant="bodySmMuted">Review leader responses and approve or reopen leave requests.</Typography>
+            </Card>
+          </Pressable>
+        </View>
+        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
           <Pressable onPress={() => router.push('/(main)/(admin)/event-types' as any)}>
             <Card>
               <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Event Types</Typography>
@@ -121,6 +153,14 @@ export default function AdminDashboard() {
             <Card>
               <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Reports</Typography>
               <Typography variant="bodySmMuted">Generate & archive PDF, CSV, and Excel reports with Amharic support and stamp footers.</Typography>
+            </Card>
+          </Pressable>
+        </View>
+        <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+          <Pressable onPress={() => router.push('/(main)/(admin)/broadcast' as any)}>
+            <Card>
+              <Typography variant="headingSm" style={{ marginBottom: spacing[1] }}>Admin Broadcast</Typography>
+              <Typography variant="bodySmMuted">Send an announcement to selected users and review recent delivery history.</Typography>
             </Card>
           </Pressable>
         </View>

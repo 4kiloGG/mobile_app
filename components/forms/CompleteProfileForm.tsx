@@ -7,26 +7,18 @@ import Select from '../primitives/Select';
 import ProfilePhotoPicker, { ProfilePhotoValue } from './ProfilePhotoPicker';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import {
-  departmentEnum,
   genderEnum,
   languageEnum,
   completeProfileSchema,
   CompleteProfileInput,
 } from '../../schemas/profile';
-import { getBatchYearOptions } from '@/utils/ethiopian-calendar';
+import { departmentOptions, batchYearOptions } from '@/utils/profile-options';
 
 interface Props {
   onSubmit: (data: CompleteProfileInput) => Promise<void> | void;
   loading?: boolean;
   animationValue: Animated.Value;
 }
-
-const batchYearOptions = getBatchYearOptions();
-
-const departmentOptions = departmentEnum.options.map(dept => ({
-  label: dept.charAt(0).toUpperCase() + dept.slice(1).replace(/_/g, ' '),
-  value: dept
-}));
 
 const genderOptions = genderEnum.options.map(option => ({
   label: option === 'other' ? 'Other' : option.charAt(0).toUpperCase() + option.slice(1),

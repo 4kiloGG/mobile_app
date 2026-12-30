@@ -73,6 +73,7 @@ export default function AdminReportsScreen() {
   const [format, setFormat] = useState<ReportFormat>('pdf');
   const [ecYearText, setEcYearText] = useState('');
   const [batchYearText, setBatchYearText] = useState('');
+  const [includeGraduated, setIncludeGraduated] = useState<boolean | null>(null);
   const [includeFooter, setIncludeFooter] = useState(false);
   const [footerOrg, setFooterOrg] = useState('Gibi Gubae Student Fellowship — ጊቢ ጉባኤ');
   const [footerPreparedBy, setFooterPreparedBy] = useState('');
@@ -106,6 +107,9 @@ export default function AdminReportsScreen() {
     const batchYear = parseOptionalInt(batchYearText);
     if (ecYear != null) filters.ec_year = ecYear;
     if (batchYear != null) filters.batch_year = batchYear;
+    if (dataSource === 'attendance' && includeGraduated !== null) {
+      filters.include_graduated = includeGraduated;
+    }
     return filters;
   };
 
@@ -303,6 +307,29 @@ export default function AdminReportsScreen() {
             style={[inputStyle, { flex: 1 }]}
           />
         </View>
+
+        {dataSource === 'attendance' ? (
+          <View style={{ gap: 6 }}>
+            <Typography variant="bodySmMuted">Graduated students</Typography>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {([
+                { value: null, label: 'Automatic' },
+                { value: true, label: 'Include' },
+                { value: false, label: 'Exclude' },
+              ] as const).map(option =>
+                renderPill(
+                  option.label,
+                  includeGraduated === option.value,
+                  () => setIncludeGraduated(option.value),
+                  `graduated-${String(option.value)}`
+                )
+              )}
+            </View>
+            <Typography variant="bodyXs">
+              Automatic includes graduates for a past E.C. year and excludes them for the current year or all years.
+            </Typography>
+          </View>
+        ) : null}
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Typography variant="bodySm">Include Stamp & Signature Footer</Typography>

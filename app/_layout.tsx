@@ -87,13 +87,13 @@ export default function RootLayout() {
 
 
 import { useAuth } from '@/contexts/AuthContext';
-import { Animated, Easing } from 'react-native';
+import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import AppLoader from '@/components/primitives/AppLoader';
 
 function RootLayoutNav() {
   // Central guard handles all routing decisions including welcome screen exposure
   useAuthGate();
-  const { loading, status, isAuthenticated } = useAuth();
+  const { loading, status, isAuthenticated, profileError, retryProfile, signOut } = useAuth();
   const pathname = usePathname();
   const fade = React.useRef(new Animated.Value(0)).current;
 
@@ -135,11 +135,32 @@ function RootLayoutNav() {
   return (
     <ThemeProvider value={DefaultTheme}>
       {shouldGate && (
-        <Animated.View 
-          pointerEvents="auto" 
+        <Animated.View
+          pointerEvents="auto"
           style={{ opacity: fade }}
         >
-          <AppLoader />
+          {profileError && status === 'initializing' ? (
+            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12, backgroundColor: '#ffffff' }}>
+              <Text style={{ fontSize: 18, fontWeight: '700', color: '#0f172a', textAlign: 'center' }}>
+                Couldn&apos;t load your profile
+              </Text>
+              <Text style={{ fontSize: 14, color: '#475569', textAlign: 'center' }}>{profileError}</Text>
+              <Pressable
+                onPress={() => void retryProfile()}
+                style={{ paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10, backgroundColor: '#0a5d47' }}
+              >
+                <Text style={{ color: '#ffffff', fontWeight: '600' }}>Retry</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void signOut()}
+                style={{ paddingHorizontal: 20, paddingVertical: 10 }}
+              >
+                <Text style={{ color: '#475569', fontWeight: '600' }}>Sign Out</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <AppLoader />
+          )}
         </Animated.View>
       )}
       <Stack screenOptions={{ headerShown: false }}>

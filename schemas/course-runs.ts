@@ -13,6 +13,7 @@ export const registrationRequestStatusEnum = z.enum([
   'declined',
   'cancelled',
 ]);
+export const telegramInvitationStatusEnum = z.enum(['queued', 'sent', 'failed', 'skipped']);
 
 export const courseRunSchema = z.object({
   id: z.string(),
@@ -59,6 +60,9 @@ export const courseRegistrationRequestItemSchema = z.object({
   status: registrationRequestStatusEnum,
   note: z.string().nullable().optional(),
   channels_sent: z.array(z.string()).optional().default([]),
+  telegram_status: telegramInvitationStatusEnum.nullable().optional(),
+  telegram_error: z.string().nullable().optional(),
+  telegram_sent_at: z.string().nullable().optional(),
   responded_at: z.string().nullable().optional(),
   created_at: z.string().nullable().optional(),
 });
@@ -66,7 +70,9 @@ export type CourseRegistrationRequestItem = z.infer<typeof courseRegistrationReq
 
 export const courseRegistrationRequestListResponseSchema = z.object({
   items: z.array(courseRegistrationRequestItemSchema),
+  telegram_counts: z.record(z.string(), z.number().int().nonnegative()).nullable().optional(),
 });
+export type CourseRegistrationRequestListResponse = z.infer<typeof courseRegistrationRequestListResponseSchema>;
 
 export const respondRegistrationRequestResponseSchema = z.object({
   request: courseRegistrationRequestItemSchema,

@@ -1,6 +1,7 @@
 import { apiPost, apiRequest, apiDelete } from '../api/client';
 import type { EventSummary, EventType } from './events';
 import { emitEventCreated, emitEventUpdated, emitEventDeleted } from './eventsLive';
+import { invalidateAfterEventDelete, invalidateEventCaches } from '../cache/invalidate-events';
 
 export interface EventCreatePayload {
   title: string;
@@ -33,18 +34,21 @@ export interface EventUpdatePayload {
 export async function createEvent(body: EventCreatePayload, token: string): Promise<EventSummary> {
   const created = await apiPost<EventSummary>('/events/', body, token);
   emitEventCreated(created);
+  invalidateEventCaches();
   return created;
 }
 
 export async function updateEvent(id: string, patch: EventUpdatePayload, token: string): Promise<EventSummary> {
   const updated = await apiRequest<EventSummary>(`/events/${id}`, { method: 'PUT', body: JSON.stringify(patch), token });
   emitEventUpdated(updated);
+  invalidateEventCaches();
   return updated;
 }
 
 export async function deleteEvent(id: string, token: string): Promise<void> {
   await apiDelete(`/events/${id}`, token);
   emitEventDeleted(id);
+  invalidateAfterEventDelete(id);
 }
 
 export async function createEventType(

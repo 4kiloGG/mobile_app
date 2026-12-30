@@ -6,13 +6,14 @@ export const leaveRequestSchema = z.object({
   member_id: z.string(),
   student_id: z.string(),
   requested_by: z.string(),
-  requested_at: z.string().datetime(),
+  requested_at: z.string().datetime({ offset: true }),
   description: z.string().optional().nullable(),
   father_approved: z.boolean().default(false),
   mother_approved: z.boolean().default(false),
   admin_approved: z.boolean().default(false),
-  resolved_at: z.string().datetime().optional().nullable(),
-  cancelled_at: z.string().datetime().optional().nullable(),
+  resolved_at: z.string().datetime({ offset: true }).optional().nullable(),
+  cancelled_at: z.string().datetime({ offset: true }).optional().nullable(),
+  warnings: z.array(z.string()).default([]),
 });
 export type LeaveRequest = z.infer<typeof leaveRequestSchema>;
 

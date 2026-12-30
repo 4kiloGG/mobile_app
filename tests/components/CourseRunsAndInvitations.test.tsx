@@ -7,6 +7,7 @@ import AdminCourseRunsScreen from '@/app/(main)/(admin)/courses/(course)/runs';
 import {
   dispatchCourseRun,
   listCourseRuns,
+  listRunRegistrationRequests,
   listMyRegistrationRequests,
   respondToRegistrationRequest,
 } from '@/services/course-runs';
@@ -54,6 +55,7 @@ jest.mock('@/services/course-runs', () => ({
   listMyRegistrationRequests: jest.fn(),
   respondToRegistrationRequest: jest.fn(),
   listCourseRuns: jest.fn(),
+  listRunRegistrationRequests: jest.fn(),
   createCourseRun: jest.fn(),
   updateCourseRun: jest.fn(),
   dispatchCourseRun: jest.fn(),
@@ -67,6 +69,7 @@ jest.mock('@/services/semesters', () => ({
 describe('Q29 & Q32 screens', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (listRunRegistrationRequests as jest.Mock).mockResolvedValue({ items: [], telegram_counts: { queued: 0, sent: 0, failed: 0, skipped: 0 } });
   });
 
   it('CourseInvitationsScreen accepts a pending invitation', async () => {
@@ -137,13 +140,14 @@ describe('Q29 & Q32 screens', () => {
       },
     ]);
     (listSemesters as jest.Mock).mockResolvedValue([]);
+    (listRunRegistrationRequests as jest.Mock).mockResolvedValue({ items: [], telegram_counts: { queued: 0, sent: 0, failed: 0, skipped: 0 } });
     (dispatchCourseRun as jest.Mock).mockResolvedValueOnce({
       run_id: 'r-1',
       mode: 'request_batch',
       invited_count: 10,
     });
 
-    const { findByText, getByText } = render(<AdminCourseRunsScreen />);
+    const { findByText, getByText } = render(<AdminCourseRunsScreen />, queryWrapper());
     expect(await findByText('2019 E.C. · Batch 2016')).toBeTruthy();
     fireEvent.press(getByText('Request whole batch'));
 

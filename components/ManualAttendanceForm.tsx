@@ -12,10 +12,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useQueryClient } from '@tanstack/react-query';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import Button from '@/components/primitives/Button';
 import Card from '@/components/primitives/Card';
 import { markAttendanceManual } from '@/services/attendance';
+import { invalidateAttendanceInClient } from '@/services/cache/invalidate-attendance';
 import { getCourseOfferings, getOfferingSchedule } from '@/services/courses';
 import { listUpcomingEvents } from '@/services/events/events';
 import { apiGet } from '@/services/api/client';
@@ -82,6 +84,7 @@ export default function ManualAttendanceForm({
   forcedTarget,
 }: ManualAttendanceFormProps) {
   const { colors } = useThemeTokens();
+  const client = useQueryClient();
 
   const [targetType, setTargetType] = useState<'offering' | 'event' | null>(
     forcedTarget ? forcedTarget.type : null
@@ -362,6 +365,7 @@ export default function ManualAttendanceForm({
     setSubmitting(true);
     try {
       const outcomes = await markAttendanceManual(token, payload);
+      invalidateAttendanceInClient(client);
       setResults(outcomes);
     } catch (error: any) {
       console.error('Failed to mark attendance:', error);

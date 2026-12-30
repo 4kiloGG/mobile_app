@@ -1,5 +1,6 @@
 import { fetchMyCourses, fetchCourseResources, createCourseResource as requestCreateCourseResource, fetchResource, fetchAdminCourses, fetchCourseDetail } from './courses/listings';
 import { fetchOfferingSchedule, fetchCurrentSessionWindow, fetchOffering, createOffering, updateOffering, fetchCourseOfferings, publishWeek as apiPublishWeek } from './courses/offerings';
+import { apiUpload } from './api/client';
 import {
   invalidateOfferingBundle,
   invalidateOfferingDetail,
@@ -153,24 +154,13 @@ export async function uploadCourseMedia(
   file: { uri: string; name: string; type: string },
   courseId?: string,
 ) {
+  // M1: use the shared apiUpload helper (token refresh + normalised errors).
   const form = new FormData();
   form.append('file', { uri: file.uri, name: file.name, type: file.type } as any);
   const params = new URLSearchParams();
   params.append('entity', 'course');
   if (courseId) params.append('entity_id', courseId);
-
-  const response = await fetch(`${process.env.EXPO_PUBLIC_API_BASE_URL}/media/upload?${params.toString()}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body: form,
-  });
-
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(text || 'Upload failed');
-  }
-
-  return response.json();
+  return apiUpload<any>(`/media/upload?${params.toString()}`, form, token);
 }
 
 export type {

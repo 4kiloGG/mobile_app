@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ActivityIndicator, FlatList, Pressable, Alert } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import Card from '@/components/primitives/Card';
@@ -7,11 +8,14 @@ import Button from '@/components/primitives/Button';
 import TagChip from '@/components/primitives/TagChip';
 import Select from '@/components/primitives/Select';
 import { listLeaveRequests, adminDecideLeaveRequest } from '@/services/families';
+import { adminKeys } from '@/services/cache/keys-admin';
+import type { LeaveRequest } from '@/schemas/leave';
 
 export default function AdminLeaveRequests() {
   const { token } = useAuth();
   const { colors } = useThemeTokens();
-  const [items, setItems] = useState<any[]>([]);
+  const queryClient = useQueryClient();
+  const [items, setItems] = useState<LeaveRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'pending' | 'closed'>('pending');
@@ -21,7 +25,7 @@ export default function AdminLeaveRequests() {
     if (!token) return;
     try {
       setLoading(true);
-      const res: any = await listLeaveRequests(token);
+      const res = await listLeaveRequests(token);
       setItems(res?.items || []);
     } catch (e: any) {
       setError(e?.message || 'Failed to load');
@@ -43,8 +47,13 @@ export default function AdminLeaveRequests() {
     if (!token) return;
     try {
       setDecidingId(id);
-      await adminDecideLeaveRequest(token, id, decision);
+      const result = await adminDecideLeaveRequest(token, id, decision);
       await load();
+      await queryClient.invalidateQueries({ queryKey: adminKeys.stats() });
+      const replyWarnings = Array.isArray(result?.request?.warnings) ? result.request.warnings : [];
+      if (replyWarnings.length) {
+        Alert.alert('Decision saved with warnings', replyWarnings.map((w: string) => `• ${w}`).join('\n'));
+      }
     } catch (e: any) {
       Alert.alert('Action failed', e?.message || 'Failed to apply decision');
     } finally {
@@ -84,6 +93,12 @@ export default function AdminLeaveRequests() {
               <Card padded style={{ marginBottom: 12, borderColor: colors.borderSubtle, borderWidth: 1 }}>
                 <Text style={{ color: colors.charcoal, fontWeight: '600', marginBottom: 4 }}>Request {item.id.slice(0, 8)}…</Text>
                 <Text style={{ color: colors.textMuted, marginBottom: 8 }}>{item.description || 'No description'}</Text>
+                {(item.warnings ?? []).length ? (
+                  <View accessibilityRole="alert" style={{ borderRadius: 8, padding: 10, marginBottom: 8, backgroundColor: colors.surfaceAlt }}>
+                    <Text style={{ color: colors.statusError, fontWeight: '600', marginBottom: 4 }}>Approval warnings</Text>
+                    {(item.warnings ?? []).map((warning, index) => <Text key={`${item.id}-warning-${index}`} style={{ color: colors.textMuted, marginBottom: 2 }}>• {warning}</Text>)}
+                  </View>
+                ) : null}
                 <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
                   <TagChip label={`Father ${item.father_approved ? 'approved' : 'pending'}`} tone={item.father_approved ? 'success' : 'neutral'} size="sm" />
                   <TagChip label={`Mother ${item.mother_approved ? 'approved' : 'pending'}`} tone={item.mother_approved ? 'success' : 'neutral'} size="sm" />
@@ -100,18 +115,17 @@ export default function AdminLeaveRequests() {
                       title={decidingId === item.id ? 'Approving…' : 'Approve'}
                       onPress={() => {
                         const needsCosign = !(item.father_approved && item.mother_approved);
-                        if (needsCosign) {
-                          Alert.alert(
-                            'Approve without both leaders?',
-                            'This will override leader approvals and immediately resolve the request. Continue?',
-                            [
-                              { text: 'Cancel', style: 'cancel' },
-                              { text: 'Approve', style: 'destructive', onPress: () => decide(item.id, { admin_approved: true }) },
-                            ]
-                          );
-                        } else {
-                          decide(item.id, { admin_approved: true });
-                        }
+                        const warnings = item.warnings ?? [];
+                        const impact = warnings.length
+                          ? `Warnings:\n${warnings.map(w => `• ${w}`).join('\n')}`
+                          : 'No family leadership warnings were returned.';
+                        const leaderStatus = needsCosign
+                          ? '\n\nOne or both family leaders have not approved. Admin approval may resolve the request without both approvals.'
+                          : '';
+                        Alert.alert('Confirm leave approval', `${impact}${leaderStatus}\n\nApprove this request and remove the student from the family?`, [
+                          { text: 'Cancel', style: 'cancel' },
+                          { text: 'Approve', style: 'destructive', onPress: () => decide(item.id, { admin_approved: true }) },
+                        ]);
                       }}
                       loading={decidingId === item.id}
                     />

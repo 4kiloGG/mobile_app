@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert } from 'react-native';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, render, fireEvent, waitFor } from '@testing-library/react-native';
 import FamilyChangeRequestScreen from '@/app/(main)/hub/family-change-request';
 import AdminFamilyChangeRequestsScreen from '@/app/(main)/(admin)/family-change-requests';
 import {
@@ -11,6 +11,7 @@ import {
   listMyFamilyChangeRequests,
 } from '@/services/family-change-requests';
 import { listFamilies } from '@/services/families';
+import { queryWrapper } from '../helpers/query';
 
 jest.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ token: 'tok' }),
@@ -102,7 +103,7 @@ describe('Q33 Family Change Request screens', () => {
     alertSpy.mockRestore();
   });
 
-  it('admin picks target family and approves change request', async () => {
+  it('shows leadership warnings and waits for confirmation before approving a family change', async () => {
     const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     (listAdminFamilyChangeRequests as jest.Mock).mockResolvedValue([
       {
@@ -114,6 +115,7 @@ describe('Q33 Family Change Request screens', () => {
         current_family_code: 'F01',
         reason: 'Schedule conflict',
         status: 'pending',
+        warnings: ['family_left_without_father'],
       },
     ]);
     (listFamilies as jest.Mock).mockResolvedValue({
@@ -130,10 +132,19 @@ describe('Q33 Family Change Request screens', () => {
       status: 'approved',
     });
 
-    const { findByText, getByText } = render(<AdminFamilyChangeRequestsScreen />);
+    const { findByText, getByText } = render(<AdminFamilyChangeRequestsScreen />, queryWrapper());
     expect(await findByText('Abel One')).toBeTruthy();
     fireEvent.press(getByText('F02 · Family B'));
     fireEvent.press(getByText('Approve & Assign'));
+
+    expect(decideFamilyChangeRequest).not.toHaveBeenCalled();
+    const confirmation = alertSpy.mock.calls.find(([title]) => title === 'Confirm family change');
+    expect(confirmation?.[1]).toContain('family_left_without_father');
+    const confirmButton = confirmation?.[2]?.find(button => button.text === 'Approve & Assign');
+    expect(confirmButton).toBeTruthy();
+    await act(async () => {
+      confirmButton?.onPress?.();
+    });
 
     await waitFor(() => {
       expect(decideFamilyChangeRequest).toHaveBeenCalledWith('tok', 'fcr-1', {

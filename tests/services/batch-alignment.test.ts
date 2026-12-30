@@ -4,7 +4,7 @@ import {
   updateStudentBatch,
 } from '@/services/admin';
 import { getMyBatchHistory } from '@/services/profile';
-import { listStudents } from '@/services/families';
+import { listAllUnassignedStudents, listStudents } from '@/services/families';
 import { profileSchema } from '@/schemas/profile';
 import { apiGet, apiPost, apiRequest } from '@/services/api/client';
 
@@ -89,6 +89,27 @@ describe('batch alignment services and schemas', () => {
     expect(mockedGet).toHaveBeenCalledWith('/students/?batch_year=2016&unassigned_only=true', 'tok');
     expect(res.items[0].batch_year).toBe(2016);
     expect(res.items[0].year_of_study).toBe(4);
+  });
+
+  it('loads every unassigned-student page with the allocation filter', async () => {
+    const student = (id: string) => ({
+      id,
+      full_name: id,
+      department: 'CS',
+      academic_year: null,
+      batch_year: 2016,
+      joined_on: '2023-09-12',
+      year_of_study: 4,
+    });
+    mockedGet
+      .mockResolvedValueOnce({ items: [student('s-1')], next_cursor: 'next-page' })
+      .mockResolvedValueOnce({ items: [student('s-2')], next_cursor: null });
+
+    const result = await listAllUnassignedStudents('tok', 'Abel');
+
+    expect(result.map(item => item.id)).toEqual(['s-1', 's-2']);
+    expect(mockedGet).toHaveBeenNthCalledWith(1, '/students/?search=Abel&unassigned_only=true&limit=100', 'tok');
+    expect(mockedGet).toHaveBeenNthCalledWith(2, '/students/?search=Abel&unassigned_only=true&limit=100&cursor=next-page', 'tok');
   });
 
   it('parses batch_year, joined_on, and year_of_study on profileSchema', () => {

@@ -59,7 +59,7 @@ export function formatMemberIdentity(
 }
 
 export function getBatchYearOptions(
-  count: number = 7,
+  count: number = 5,
   currentEcYear: number = ethiopianYear()
 ): Array<{ label: string; value: string }> {
   const options: Array<{ label: string; value: string }> = [];

@@ -34,7 +34,8 @@ export function useHomeData() {
   const announcements = useAnnouncements();
   const events = useQuery({
     queryKey: contentKeys.home.events(),
-    queryFn: async () => (await listUpcomingEvents({ days: 30, limit: 10 })).items,
+    queryFn: async () => (await listUpcomingEvents({ days: 30, limit: 10 }, token!)).items,
+    enabled,
   });
   const attendance = useQuery({
     queryKey: contentKeys.home.attendance(),

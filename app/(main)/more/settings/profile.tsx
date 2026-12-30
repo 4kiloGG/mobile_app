@@ -1,14 +1,20 @@
-import React, { useEffect, useState } from 'react';
-import { View, Alert, ScrollView } from 'react-native';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { View, Alert, ScrollView, AppState, AppStateStatus } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import * as WebBrowser from 'expo-web-browser';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Typography } from '@/components/primitives/Typography';
 import Card from '@/components/primitives/Card';
 import Button from '@/components/primitives/Button';
 import { useAuth } from '@/contexts/AuthContext';
 import ProfilePhotoPicker, { ProfilePhotoValue } from '@/components/forms/ProfilePhotoPicker';
-import { getMyProfile, updateMyProfile } from '@/services/profile';
+import {
+  getMyProfile,
+  updateMyProfile,
+  createTelegramLink,
+  unlinkTelegram,
+} from '@/services/profile';
 import TextField from '@/components/primitives/TextField';
 import Select from '@/components/primitives/Select';
 import { departmentEnum, genderEnum, languageEnum, profileUpdateSchema } from '@/schemas/profile';
@@ -19,7 +25,7 @@ const batchYearOptions = getBatchYearOptions();
 
 const departmentOptions = departmentEnum.options.map(dept => ({
   label: dept.charAt(0).toUpperCase() + dept.slice(1).replace(/_/g, ' '),
-  value: dept
+  value: dept,
 }));
 
 const genderOptions = genderEnum.options.map(option => ({
@@ -43,6 +49,11 @@ export default function EditProfileScreen() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const isGraduated = authGraduated || profile?.account_verified === 'graduated';
 
+  // Telegram state
+  const [telegramLinked, setTelegramLinked] = useState(false);
+  const [telegramLoading, setTelegramLoading] = useState(false);
+  const awaitingTelegramLinkRef = useRef(false);
+
   // Form fields
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -52,40 +63,64 @@ export default function EditProfileScreen() {
   const [department, setDepartment] = useState<string | null>(null);
   const [gender, setGender] = useState<string | null>(null);
   const [language, setLanguage] = useState<string | null>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
 
-  useEffect(() => {
-    let mounted = true;
-    (async () => {
-      try {
-        if (!token) return;
-        setLoading(true);
-        const res = await getMyProfile(token);
-        if (!mounted) return;
-        const profileData = res.profile;
-        setProfile(profileData);
-        setFirstName(profileData.first_name || '');
-        setLastName(profileData.last_name || '');
-        setPhone(profileData.phone || '');
-        setTelegramUsername(profileData.telegram_username || '');
-        setBatchYear(profileData.batch_year != null ? String(profileData.batch_year) : null);
-        setDepartment(profileData.department || null);
-        setGender(profileData.gender || null);
-        setLanguage(profileData.language || null);
-        const url = profileData.profile_image_url || null;
-        setInitialUrl(url);
-      } catch { }
-      finally {
-        if (mounted) setLoading(false);
-      }
-    })();
-    return () => { mounted = false; };
+  // ── load profile ───────────────────────────────────────────────────────────
+
+  const loadProfile = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    try {
+      const res = await getMyProfile(token);
+      const p = res.profile;
+      setProfile(p);
+      setFirstName(p.first_name || '');
+      setLastName(p.last_name || '');
+      setPhone(p.phone || '');
+      setTelegramUsername(p.telegram_username || '');
+      setBatchYear(p.batch_year != null ? String(p.batch_year) : null);
+      setDepartment(p.department || null);
+      setGender(p.gender || null);
+      setLanguage(p.language || null);
+      setInitialUrl(p.profile_image_url || null);
+      setTelegramLinked(Boolean(p.telegram_linked));
+    } catch {}
+    finally { setLoading(false); }
   }, [token]);
+
+  const refreshTelegramStatus = useCallback(async () => {
+    if (!token) return;
+    try {
+      const res = await getMyProfile(token);
+      const p = res.profile;
+      setTelegramLinked(Boolean(p.telegram_linked));
+      setProfile(prev =>
+        prev
+          ? { ...prev, telegram_linked: p.telegram_linked, telegram_username: p.telegram_username }
+          : p
+      );
+    } catch {}
+  }, [token]);
+
+  useEffect(() => { loadProfile(); }, [loadProfile]);
+
+  // Refetch Telegram link status only when returning from the bot link flow,
+  // so unsaved edits on other fields are never wiped on normal app resume.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state: AppStateStatus) => {
+      if (state === 'active' && awaitingTelegramLinkRef.current) {
+        awaitingTelegramLinkRef.current = false;
+        void refreshTelegramStatus();
+      }
+    });
+    return () => sub.remove();
+  }, [refreshTelegramStatus]);
+
+  // ── save changes ───────────────────────────────────────────────────────────
 
   const handleSave = async () => {
     if (!token) return;
 
-    // Build update payload
     const updates: any = {};
     if (photo?.path) updates.profile_image_path = photo.path;
     if (firstName.trim() !== (profile?.first_name || '')) updates.first_name = firstName.trim() || undefined;
@@ -101,7 +136,6 @@ export default function EditProfileScreen() {
     if (gender !== profile?.gender) updates.gender = gender || undefined;
     if (language !== profile?.language) updates.language = language || undefined;
 
-    // Validate
     const parsed = profileUpdateSchema.safeParse(updates);
     if (!parsed.success) {
       const fieldErrors: Record<string, string> = {};
@@ -116,7 +150,7 @@ export default function EditProfileScreen() {
     }
 
     if (Object.keys(updates).length === 0) {
-      Alert.alert('No Changes', 'You haven\'t made any changes to save.');
+      Alert.alert('No Changes', "You haven't made any changes to save.");
       return;
     }
 
@@ -130,16 +164,86 @@ export default function EditProfileScreen() {
       }
       Alert.alert('Profile Updated', 'Your profile has been updated successfully.');
     } catch (e: any) {
-      Alert.alert('Update Failed', e?.message || 'Please try again.');
+      // M1: handle batch_year_too_old from the backend
+      const code = e?.code || '';
+      const msg: string = e?.message || '';
+      if (code === 'batch_year_too_old' || msg.toLowerCase().includes('batch_year_too_old')) {
+        setErrors(prev => ({
+          ...prev,
+          batch_year: 'That batch year is too far in the past. Please select a more recent year.',
+        }));
+      } else {
+        Alert.alert('Update Failed', msg || 'Please try again.');
+      }
     } finally {
       setSaving(false);
     }
   };
 
+  // ── Telegram linking ───────────────────────────────────────────────────────
+
+  const handleTelegramLink = async () => {
+    if (!token) return;
+    setTelegramLoading(true);
+    try {
+      const res = await createTelegramLink(token);
+      // Open the bot deep-link; refresh both on browser dismissal (iOS) and on foreground resume.
+      awaitingTelegramLinkRef.current = true;
+      await WebBrowser.openBrowserAsync(res.url);
+      awaitingTelegramLinkRef.current = false;
+      await refreshTelegramStatus();
+    } catch (e: any) {
+      const code = e?.code || '';
+      const msg: string = e?.message || '';
+      if (
+        code === 'telegram_not_configured' ||
+        msg.toLowerCase().includes('telegram_not_configured')
+      ) {
+        Alert.alert(
+          'Telegram not configured',
+          'The Telegram bot is not set up on this server. Contact your administrator.',
+        );
+      } else {
+        Alert.alert('Link failed', msg || 'Could not create a Telegram link. Try again later.');
+      }
+    } finally {
+      setTelegramLoading(false);
+    }
+  };
+
+  const handleTelegramUnlink = async () => {
+    if (!token) return;
+    Alert.alert(
+      'Unlink Telegram',
+      'Are you sure you want to remove your Telegram connection?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Unlink',
+          style: 'destructive',
+          onPress: async () => {
+            setTelegramLoading(true);
+            try {
+              await unlinkTelegram(token);
+              setTelegramLinked(false);
+              setProfile(prev => prev ? { ...prev, telegram_linked: false } : prev);
+            } catch (e: any) {
+              Alert.alert('Unlink failed', e?.message || 'Could not unlink Telegram. Try again.');
+            } finally {
+              setTelegramLoading(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  // ── render ─────────────────────────────────────────────────────────────────
+
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 56, justifyContent: 'center', alignItems: 'center' }}>
-        <Typography variant="bodyMuted">Loading profile...</Typography>
+        <Typography variant="bodySmMuted">Loading profile…</Typography>
       </View>
     );
   }
@@ -161,6 +265,8 @@ export default function EditProfileScreen() {
             </Typography>
           </Card>
         ) : null}
+
+        {/* Profile photo */}
         <Card className="mb-4" style={{ marginHorizontal: 20 }}>
           <Typography variant="body" className="font-inter-semibold text-base mb-3">Profile Photo</Typography>
           <ProfilePhotoPicker
@@ -169,58 +275,43 @@ export default function EditProfileScreen() {
           />
         </Card>
 
+        {/* Personal information */}
         <Card className="mb-4" style={{ marginHorizontal: 20 }}>
           <Typography variant="body" className="font-inter-semibold text-base mb-3">Personal Information</Typography>
-
           <View style={{ gap: spacing[3] }}>
             <TextField
               variant="floating"
               label="First Name"
               value={firstName}
-              onChangeText={(val) => {
-                setFirstName(val);
-                setErrors(prev => ({ ...prev, first_name: undefined }));
-              }}
+              onChangeText={(val) => { setFirstName(val); setErrors(prev => ({ ...prev, first_name: undefined })); }}
               placeholder="Enter your first name"
               leftIcon={<Ionicons name="person-outline" size={20} color={colors.textMuted} />}
               error={errors.first_name}
             />
-
             <TextField
               variant="floating"
               label="Last Name"
               value={lastName}
-              onChangeText={(val) => {
-                setLastName(val);
-                setErrors(prev => ({ ...prev, last_name: undefined }));
-              }}
+              onChangeText={(val) => { setLastName(val); setErrors(prev => ({ ...prev, last_name: undefined })); }}
               placeholder="Enter your last name"
               leftIcon={<Ionicons name="person-outline" size={20} color={colors.textMuted} />}
               error={errors.last_name}
             />
-
             <TextField
               variant="floating"
               label="Phone Number"
               value={phone}
-              onChangeText={(val) => {
-                setPhone(val);
-                setErrors(prev => ({ ...prev, phone: undefined }));
-              }}
+              onChangeText={(val) => { setPhone(val); setErrors(prev => ({ ...prev, phone: undefined })); }}
               placeholder="Enter your phone number"
               keyboardType="phone-pad"
               leftIcon={<Ionicons name="call-outline" size={20} color={colors.textMuted} />}
               error={errors.phone}
             />
-
             <TextField
               variant="floating"
               label="Telegram Username"
               value={telegramUsername}
-              onChangeText={(val) => {
-                setTelegramUsername(val);
-                setErrors(prev => ({ ...prev, telegram_username: undefined }));
-              }}
+              onChangeText={(val) => { setTelegramUsername(val); setErrors(prev => ({ ...prev, telegram_username: undefined })); }}
               placeholder="e.g. @username"
               autoCapitalize="none"
               leftIcon={<Ionicons name="paper-plane-outline" size={20} color={colors.textMuted} />}
@@ -229,14 +320,48 @@ export default function EditProfileScreen() {
           </View>
         </Card>
 
+        {/* Telegram account linking */}
+        <Card className="mb-4" style={{ marginHorizontal: 20 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginBottom: spacing[3] }}>
+            <Ionicons name="paper-plane-outline" size={20} color={colors.textMuted} />
+            <Typography variant="body" className="font-inter-semibold text-base">Telegram</Typography>
+          </View>
+          {telegramLinked ? (
+            <View style={{ gap: spacing[2] }}>
+              <Typography variant="bodySm" style={{ color: colors.statusSuccess }}>
+                ✓ Telegram account linked
+                {telegramUsername ? ` as @${telegramUsername.replace(/^@/, '')}` : ''}
+              </Typography>
+              <Button
+                title={telegramLoading ? 'Unlinking…' : 'Unlink Telegram'}
+                variant="outline"
+                disabled={telegramLoading}
+                onPress={handleTelegramUnlink}
+              />
+            </View>
+          ) : (
+            <View style={{ gap: spacing[2] }}>
+              <Typography variant="bodySmMuted">
+                Link your Telegram account to receive notifications from the bot.
+              </Typography>
+              <Button
+                title={telegramLoading ? 'Opening…' : 'Link Telegram'}
+                variant="outline"
+                disabled={telegramLoading}
+                onPress={handleTelegramLink}
+              />
+            </View>
+          )}
+        </Card>
+
+        {/* Academic information */}
         <Card className="mb-4" style={{ marginHorizontal: 20 }}>
           <Typography variant="body" className="font-inter-semibold text-base mb-3">Academic Information</Typography>
-
           <View style={{ gap: spacing[3] }}>
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginBottom: spacing[2] }}>
                 <Ionicons name="school-outline" size={20} color={colors.textMuted} />
-                <Typography variant="bodySm" style={{ color: colors.textMuted }}>Member ID & Batch</Typography>
+                <Typography variant="bodySm" style={{ color: colors.textMuted }}>Member ID &amp; Batch</Typography>
               </View>
               {profile?.batch_year != null ? (
                 <View style={{ gap: 6 }}>
@@ -260,16 +385,12 @@ export default function EditProfileScreen() {
                 <Select
                   value={batchYear}
                   options={batchYearOptions}
-                  onChange={(val) => {
-                    setBatchYear(val);
-                    setErrors(prev => ({ ...prev, batch_year: undefined }));
-                  }}
+                  onChange={(val) => { setBatchYear(val); setErrors(prev => ({ ...prev, batch_year: undefined })); }}
                   error={errors.batch_year}
                   placeholder="Select your batch (E.C. year joined)"
                 />
               )}
             </View>
-
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginBottom: spacing[2] }}>
                 <Ionicons name="library-outline" size={20} color={colors.textMuted} />
@@ -278,10 +399,7 @@ export default function EditProfileScreen() {
               <Select
                 value={department}
                 options={departmentOptions}
-                onChange={(val) => {
-                  setDepartment(val);
-                  setErrors(prev => ({ ...prev, department: undefined }));
-                }}
+                onChange={(val) => { setDepartment(val); setErrors(prev => ({ ...prev, department: undefined })); }}
                 error={errors.department}
                 placeholder="Select your department"
               />
@@ -289,9 +407,9 @@ export default function EditProfileScreen() {
           </View>
         </Card>
 
+        {/* Preferences */}
         <Card className="mb-4" style={{ marginHorizontal: 20 }}>
           <Typography variant="body" className="font-inter-semibold text-base mb-3">Preferences</Typography>
-
           <View style={{ gap: spacing[3] }}>
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginBottom: spacing[2] }}>
@@ -301,15 +419,11 @@ export default function EditProfileScreen() {
               <Select
                 value={gender}
                 options={genderOptions}
-                onChange={(val) => {
-                  setGender(val);
-                  setErrors(prev => ({ ...prev, gender: undefined }));
-                }}
+                onChange={(val) => { setGender(val); setErrors(prev => ({ ...prev, gender: undefined })); }}
                 error={errors.gender}
                 placeholder="Select your gender"
               />
             </View>
-
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginBottom: spacing[2] }}>
                 <Ionicons name="language-outline" size={20} color={colors.textMuted} />
@@ -318,10 +432,7 @@ export default function EditProfileScreen() {
               <Select
                 value={language}
                 options={languageOptions}
-                onChange={(val) => {
-                  setLanguage(val);
-                  setErrors(prev => ({ ...prev, language: undefined }));
-                }}
+                onChange={(val) => { setLanguage(val); setErrors(prev => ({ ...prev, language: undefined })); }}
                 error={errors.language}
                 placeholder="Select your preferred language"
               />

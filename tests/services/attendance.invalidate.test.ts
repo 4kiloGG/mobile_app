@@ -1,6 +1,15 @@
+import { QueryObserver } from '@tanstack/react-query';
+import { waitFor } from '@testing-library/react-native';
+
+import { attendanceKeys } from '@/services/cache/keys-attendance';
+import { eventKeys } from '@/services/cache/keys-events';
+import { contentKeys } from '@/services/cache/keys-content';
+import { getQueryClient } from '@/services/cache/queryClient';
+
 jest.mock('../../services/api/client', () => ({
   apiPost: jest.fn(),
   apiGet: jest.fn(),
+  apiDelete: jest.fn(),
 }));
 
 const mockInvalidateOfferingSchedule = jest.fn();
@@ -11,19 +20,38 @@ jest.mock('../../services/courses', () => ({
   invalidateAttendanceWindow: mockInvalidateAttendanceWindow,
 }));
 
-const { apiPost } = jest.requireMock('../../services/api/client') as {
+const { apiPost, apiDelete } = jest.requireMock('../../services/api/client') as {
   apiPost: jest.Mock;
+  apiDelete: jest.Mock;
 };
 
 const attendanceModule = jest.requireActual<typeof import('../../services/attendance')>(
-  '../../services/attendance',
+  '../../services/attendance'
 );
 
-const { markAttendanceQR, markAttendanceManual } = attendanceModule;
+const { markAttendanceQR, markAttendanceManual, deleteAttendance } = attendanceModule;
+
+function expectAttendanceQueriesInvalidated() {
+  const client = getQueryClient();
+  const expectedKeys = [
+    attendanceKeys.meAll(),
+    attendanceKeys.lists(),
+    contentKeys.home.attendance(),
+    eventKeys.all,
+    contentKeys.home.events(),
+  ];
+  for (const queryKey of expectedKeys) {
+    expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey });
+  }
+}
 
 describe('services/attendance cache invalidation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('invalidates caches after markAttendanceQR', async () => {
@@ -125,5 +153,104 @@ describe('services/attendance cache invalidation', () => {
 
     expect(mockInvalidateOfferingSchedule).toHaveBeenCalledWith('off-789');
     expect(mockInvalidateAttendanceWindow).toHaveBeenCalledWith('off-789');
+  });
+
+  it('invalidates the student history and staff lists after a scan', async () => {
+    jest.spyOn(getQueryClient(), 'invalidateQueries');
+    apiPost.mockResolvedValue({
+      id: 'att-1',
+      student_id: 'student-1',
+      course_offering_id: null,
+      event_id: null,
+      timestamp: new Date().toISOString(),
+      method: 'qr',
+    });
+
+    await markAttendanceQR('token', 'qr-code');
+
+    expectAttendanceQueriesInvalidated();
+  });
+
+  it('invalidates the student history and staff lists after a manual mark', async () => {
+    jest.spyOn(getQueryClient(), 'invalidateQueries');
+    apiPost.mockResolvedValue([
+      { student_id: 's1', outcome: 'marked', record: null },
+    ]);
+
+    await markAttendanceManual('token', {
+      event_id: 'event-1',
+      student_ids: ['s1'],
+    });
+
+    expectAttendanceQueriesInvalidated();
+  });
+
+  it('refetches an active student history query after a scan', async () => {
+    const client = getQueryClient();
+    client.clear();
+    const queryFn = jest.fn().mockResolvedValue({ runs: [], events: [] });
+    const options = client.defaultQueryOptions({ queryKey: attendanceKeys.me('run-1'), queryFn });
+    await client.fetchQuery(options);
+    const close = new QueryObserver(client, options).subscribe(() => undefined);
+
+    apiPost.mockResolvedValue({
+      id: 'att-1',
+      student_id: 'student-1',
+      course_offering_id: null,
+      event_id: null,
+      timestamp: new Date().toISOString(),
+      method: 'qr',
+    });
+
+    await markAttendanceQR('token', 'qr-code');
+
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+    close();
+    client.clear();
+  });
+
+  it('undoes an attendance record with DELETE and refreshes the lists (204)', async () => {
+    jest.spyOn(getQueryClient(), 'invalidateQueries');
+    apiDelete.mockResolvedValue(undefined);
+
+    const removed = await deleteAttendance('att-1', 'token');
+
+    expect(apiDelete).toHaveBeenCalledWith('/attendance/att-1', 'token');
+    expect(removed).toBe(true);
+    expectAttendanceQueriesInvalidated();
+  });
+
+  it('treats an already removed record (404) as done and still refreshes the lists', async () => {
+    jest.spyOn(getQueryClient(), 'invalidateQueries');
+    apiDelete.mockRejectedValue({ status: 404, code: 'not_found', message: 'attendance_not_found' });
+
+    const removed = await deleteAttendance('att-1', 'token');
+
+    expect(removed).toBe(false);
+    expectAttendanceQueriesInvalidated();
+  });
+
+  it('refetches active event attendee queries after an undo', async () => {
+    const client = getQueryClient();
+    client.clear();
+    const queryFn = jest.fn().mockResolvedValue([]);
+    const options = client.defaultQueryOptions({ queryKey: eventKeys.attendees('event-1'), queryFn });
+    await client.fetchQuery(options);
+    const close = new QueryObserver(client, options).subscribe(() => undefined);
+    apiDelete.mockResolvedValue(undefined);
+
+    await deleteAttendance('att-event', 'token');
+
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+    close();
+    client.clear();
+  });
+
+  it('keeps other undo failures as errors and does not refresh', async () => {
+    const invalidateSpy = jest.spyOn(getQueryClient(), 'invalidateQueries');
+    apiDelete.mockRejectedValue({ status: 500, code: 'API_ERROR', message: 'Server is down.' });
+
+    await expect(deleteAttendance('att-1', 'token')).rejects.toMatchObject({ status: 500 });
+    expect(invalidateSpy).not.toHaveBeenCalled();
   });
 });
