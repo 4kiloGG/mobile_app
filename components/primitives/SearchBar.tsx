@@ -32,7 +32,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           minHeight: 44,
           paddingLeft: 12,
           paddingRight: value ? 4 : 12,
-          borderRadius: radii.md,
+          borderRadius: radii?.md ?? 12,
           borderWidth: 1,
           borderColor: colors.borderSubtle,
           backgroundColor: colors.surfaceElevated,
