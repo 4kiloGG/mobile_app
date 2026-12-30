@@ -80,10 +80,10 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
             onChange({ path, url });
           }
         } else {
-          onChange(path ? { path, url: path } : previousValue);
+          onChange(path ? { path, url: path } : (previousValue ?? null));
         }
       } catch (uploadErr: any) {
-        onChange(previousValue);
+        onChange(previousValue ?? null);
         setError(uploadErr?.message || 'Failed to update photo');
       } finally {
         setLoading(false);
@@ -124,7 +124,7 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
       }
       console.log('✅ Permission granted, opening image picker...');
       const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: [ImagePicker.MediaType.Images],
+        mediaTypes: ['images'],
         allowsMultipleSelection: false,
         allowsEditing: true, // let user crop
         aspect: [1, 1],     // enforce square avatar
@@ -187,11 +187,11 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
         } else {
           // If server didn't return URL, try to construct it or use path
           console.warn('Profile photo upload response missing URL:', { path, profile: response.profile });
-          onChange(path ? { path, url: path } : previousValue);
+          onChange(path ? { path, url: path } : (previousValue ?? null));
         }
       } catch (uploadErr: any) {
         // Revert to previous value on error
-        onChange(previousValue);
+        onChange(previousValue ?? null);
         throw uploadErr;
       }
     } catch (err: any) {
@@ -231,7 +231,8 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
             onError={async (e) => {
               console.warn('Failed to load profile image:', value.url, e.nativeEvent.error);
               // If it's a local preview (blob/data URI), don't try signed URL
-              if (value.url.startsWith('data:') || value.url.startsWith('blob:')) {
+              const currentUrl = value?.url;
+              if (!currentUrl || currentUrl.startsWith('data:') || currentUrl.startsWith('blob:')) {
                 return;
               }
 

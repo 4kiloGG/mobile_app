@@ -83,7 +83,7 @@ export default function ForumDetailScreen() {
         gradient={gradient}
         onBack={handleBack}
         onShare={handleShare}
-        canManage={canManage}
+        canManage={Boolean(canManage)}
         onEdit={handleEdit}
         onDelete={confirmDelete}
         deleting={deleting}

@@ -19,7 +19,7 @@ export const ModalNotice: React.FC<ModalNoticeProps> = ({ open, title, message, 
         <View className="w-full max-w-md bg-white rounded-2xl p-6 shadow-2xl border border-lemongrass/30">
           <Typography variant="headingLg" className="mb-2 text-center">{title}</Typography>
           <Text className="text-center text-charcoal/70 font-inter mb-6">{message}</Text>
-          <Button title={confirmLabel} onPress={onConfirm || onClose} className="w-full" />
+          <Button title={confirmLabel} onPress={onConfirm || onClose} style={{ width: '100%' }} />
           {onClose && !onConfirm && (
             <Pressable onPress={onClose} className="mt-3">
               <Text className="text-center text-forest font-inter-semibold text-sm">Close</Text>

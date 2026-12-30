@@ -12,7 +12,8 @@ jest.mock('@/contexts/ThemeContext', () => ({
     },
   }),
 }));
-jest.mock('@/components/primitives/Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
+const mockShow = jest.fn();
+jest.mock('@/components/primitives/Toast', () => ({ useToast: () => ({ show: mockShow }) }));
 jest.mock('@/theme/spacing', () => ({ spacing: { 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 10: 40 } }));
 jest.mock('@/components/primitives/Card', () => ({ children }: any) => children);
 jest.mock('@/components/primitives/Typography', () => ({
