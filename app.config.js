@@ -1,7 +1,7 @@
 // app.config.js
 
 export default {
-  name: "mobile",
+  name: "Gibi Gubae",
   slug: "4kilogibigubae",
   version: "1.0.0",
   orientation: "portrait",
@@ -27,6 +27,11 @@ export default {
       backgroundColor: "#ffffff"
     },
     edgeToEdgeEnabled: true,
+    // Libraries add these, but the app never records sound or draws over other apps.
+    blockedPermissions: [
+      "android.permission.RECORD_AUDIO",
+      "android.permission.SYSTEM_ALERT_WINDOW"
+    ],
     package: "com.gibigubae.mobile_app"
   },
   web: {
