@@ -3,7 +3,7 @@ import React, { useContext, useEffect, useState } from 'react';
 import { StatusBar } from 'react-native';
 
 /**
- * White status bar icons for a screen whose top is dark. The root layout sets the default from the theme.
+ * White status bar icons for a screen that draws a dark top under the status bar. The root layout sets the default from the theme.
  *
  * Screens stay mounted behind the one in front, so this applies only while its own screen has focus.
  */
