@@ -136,6 +136,7 @@ export async function downloadAndShareReport(
   });
   if (result.status === 401) {
     const refreshed = await attemptRefreshOnce(sessionOf(token));
+    if (refreshed.kind === 'unavailable') throw refreshed.error;
     if (refreshed.kind === 'ok') {
       result = await FileSystem.downloadAsync(url, targetUri, {
         headers: { Authorization: `Bearer ${refreshed.accessToken}` },
