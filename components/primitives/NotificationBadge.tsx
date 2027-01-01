@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ViewStyle, Animated, StyleSheet } from 'react-native';
+import { View, ViewStyle, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';
@@ -35,11 +35,6 @@ interface NotificationBadgeProps {
    * Show badge even when count is 0
    */
   showWhenZero?: boolean;
-  
-  /**
-   * Animate changes
-   */
-  animated?: boolean;
 }
 
 export function NotificationBadge({
@@ -49,7 +44,6 @@ export function NotificationBadge({
   position = 'top-right',
   style,
   showWhenZero = false,
-  animated = true,
 }: NotificationBadgeProps) {
   const { colors } = useThemeTokens();
   const contextCount = useUnreadCount();
@@ -89,14 +83,6 @@ export function NotificationBadge({
       </LinearGradient>
     </View>
   );
-
-  if (animated) {
-    return (
-      <Animated.View>
-        {badgeContent}
-      </Animated.View>
-    );
-  }
 
   return badgeContent;
 }

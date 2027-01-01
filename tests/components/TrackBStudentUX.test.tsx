@@ -194,6 +194,6 @@ describe('Track B student core UX', () => {
     const scanBtn = view.getByLabelText('Start scanning QR code');
     expect(scanBtn.props.accessibilityState).toEqual({ disabled: false, busy: false });
     expect(view.queryByText(/course:123/)).toBeNull();
-    expect(view.getByText(/rotate every ~20 seconds/)).toBeTruthy();
+    expect(view.getByText(/changes about every 20 seconds/)).toBeTruthy();
   });
 });
