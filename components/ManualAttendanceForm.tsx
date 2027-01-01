@@ -14,15 +14,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useQueryClient } from '@tanstack/react-query';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { LoadError } from '@/components/composite/LoadError';
 import Button from '@/components/primitives/Button';
 import Card from '@/components/primitives/Card';
-import { markAttendanceManual } from '@/services/attendance';
+import { getMarkingRoster, markAttendanceManual } from '@/services/attendance';
 import { invalidateAttendanceInClient } from '@/services/cache/invalidate-attendance';
-import { getCourseOfferings, getOfferingSchedule } from '@/services/courses';
+import { getCourseOfferings } from '@/services/courses';
 import { listUpcomingEvents } from '@/services/events/events';
-import { listAllStudents } from '@/services/families';
 import { apiGet } from '@/services/api/client';
 import type { ManualMarkResult, ManualOutcome } from '@/schemas/attendance';
+import { errorMessage } from '@/utils/error-message';
 import { formatBatchAndYear } from '@/utils/ethiopian-calendar';
 
 interface Course {
@@ -55,10 +56,9 @@ interface Student {
   member_id?: string | null;
   id: string;
   full_name: string;
-  academic_year?: string;
   batch_year?: number | null;
   year_of_study?: number | null;
-  email?: string;
+  already_marked?: boolean;
 }
 
 export type ForcedTarget =
@@ -120,13 +120,14 @@ export default function ManualAttendanceForm({
 
   const [loadingCourses, setLoadingCourses] = useState(false);
   const [loadingOfferings, setLoadingOfferings] = useState(false);
-  const [loadingWeeks, setLoadingWeeks] = useState(false);
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [studentSearch, setStudentSearch] = useState('');
-  const [filteredStudents, setFilteredStudents] = useState<Student[]>([]);
+  const [rosterError, setRosterError] = useState<string | null>(null);
+  /** Raised to load the list again: after marking, or when the user retries. */
+  const [rosterRound, setRosterRound] = useState(0);
 
   const studentNameById = useMemo(() => {
     const map: Record<string, string> = {};
@@ -164,29 +165,6 @@ export default function ManualAttendanceForm({
     }
   };
 
-  const loadStudents = async () => {
-    if (!token) return;
-    setLoadingStudents(true);
-    try {
-      const items = await listAllStudents(token);
-      const normalized = items.map(item => ({
-        id: item.id,
-        member_id: item.member_id ?? null,
-        full_name: item.full_name || item.id,
-        academic_year: item.academic_year ?? undefined,
-        batch_year: item.batch_year ?? null,
-        year_of_study: item.year_of_study ?? null,
-      }));
-      setStudents(normalized);
-      setFilteredStudents(normalized);
-    } catch (error: any) {
-      console.error('Failed to load students:', error);
-      Alert.alert('Error', error?.message || 'Failed to load students');
-    } finally {
-      setLoadingStudents(false);
-    }
-  };
-
   // Load offerings when a course is selected in standalone mode
   useEffect(() => {
     if (!visible || forcedTarget || !token || !selectedCourseId) {
@@ -213,66 +191,55 @@ export default function ManualAttendanceForm({
     };
   }, [visible, forcedTarget, token, selectedCourseId]);
 
-  // Load weeks whenever an offering is chosen and no week is forced
+  // Who can be marked depends on the target: a run's registered students, or for an event every active one.
+  // Every staff role that may mark can read this list; the full student list is for admins only.
   useEffect(() => {
-    if (!visible || !token || !selectedOfferingId) return;
-    if (forcedTarget?.type === 'offering' && forcedTarget.week_id) {
-      setSelectedWeekId(forcedTarget.week_id);
-      return;
-    }
+    if (!visible || !token) return;
+    const isOffering = targetType === 'offering' && selectedOfferingId;
+    const isEvent = targetType === 'event' && selectedEventId;
+    if (!isOffering && !isEvent) return;
     let active = true;
-    setLoadingWeeks(true);
-    getOfferingSchedule(selectedOfferingId, token)
-      .then(schedule => {
+    setLoadingStudents(true);
+    setRosterError(null);
+    getMarkingRoster(
+      token,
+      isOffering
+        ? { course_offering_id: selectedOfferingId, week_id: selectedWeekId ?? undefined }
+        : { event_id: selectedEventId! },
+    )
+      .then(roster => {
         if (!active) return;
-        const wk = (schedule.weeks || []).map(w => ({
-          id: w.week.id,
-          week_number: w.week.week_number,
-          title: w.week.title,
-        }));
-        setWeeks(wk);
-        setSelectedWeekId(prev => (prev && wk.some(w => w.id === prev) ? prev : (wk[0]?.id ?? null)));
+        setWeeks(roster.weeks);
+        setStudents(roster.students.map(s => ({ ...s, full_name: s.full_name || s.member_id || s.id })));
       })
-      .catch(() => {
-        if (active) setWeeks([]);
+      .catch(error => {
+        if (!active) return;
+        setStudents([]);
+        setRosterError(errorMessage(error, 'Failed to load students.'));
       })
       .finally(() => {
-        if (active) setLoadingWeeks(false);
+        if (active) setLoadingStudents(false);
       });
     return () => {
       active = false;
     };
-  }, [visible, token, selectedOfferingId, forcedTarget]);
+  }, [visible, token, targetType, selectedOfferingId, selectedWeekId, selectedEventId, rosterRound]);
 
-  const batchFilterOptions = useMemo(() => {
-    const batches = Array.from(
-      new Set(students.map(s => s.batch_year).filter((b): b is number => typeof b === 'number'))
-    ).sort((a, b) => b - a);
-    if (batches.length > 0) {
-      return batches.map(b => ({ key: `batch:${b}`, label: `Batch ${b}`, batchYear: b }));
-    }
-    const years = Array.from(
-      new Set(students.map(s => s.academic_year).filter((y): y is string => Boolean(y && y.trim())))
+  const batches = useMemo(
+    () => Array.from(new Set(students.map(s => s.batch_year).filter((b): b is number => typeof b === 'number')))
+      .sort((a, b) => b - a),
+    [students],
+  );
+
+  const filteredStudents = useMemo(() => {
+    const q = studentSearch.trim().toLowerCase();
+    if (!q) return students;
+    return students.filter(
+      student =>
+        student.full_name.toLowerCase().includes(q) ||
+        student.member_id?.toLowerCase().includes(q) ||
+        (student.batch_year != null && String(student.batch_year).includes(q))
     );
-    return years.map(y => ({ key: `year:${y}`, label: y, legacyYear: y }));
-  }, [students]);
-
-  // Filter students based on search
-  useEffect(() => {
-    if (!studentSearch.trim()) {
-      setFilteredStudents(students);
-    } else {
-      const q = studentSearch.toLowerCase();
-      setFilteredStudents(
-        students.filter(
-          student =>
-            student.full_name.toLowerCase().includes(q) ||
-            student.member_id?.toLowerCase().includes(q) ||
-            (student.batch_year != null && String(student.batch_year).includes(q)) ||
-            (student.academic_year && student.academic_year.toLowerCase().includes(q))
-        )
-      );
-    }
   }, [studentSearch, students]);
 
   // Sync forced target and load catalogs on open
@@ -294,7 +261,6 @@ export default function ManualAttendanceForm({
       void loadCourses();
       void loadEvents();
     }
-    void loadStudents();
   }, [visible, forcedTarget]);
 
   const resetSelection = () => {
@@ -316,6 +282,7 @@ export default function ManualAttendanceForm({
   const handleMarkMore = () => {
     setSelectedStudents(new Set());
     setResults(null);
+    setRosterRound(round => round + 1);
   };
 
   const toggleStudent = (studentId: string) => {
@@ -325,9 +292,9 @@ export default function ManualAttendanceForm({
     setSelectedStudents(next);
   };
 
-  const selectAllVisibleStudents = () => {
+  const selectStudents = (chosen: Student[]) => {
     const next = new Set(selectedStudents);
-    filteredStudents.forEach(student => next.add(student.id));
+    chosen.filter(student => !student.already_marked).forEach(student => next.add(student.id));
     setSelectedStudents(next);
   };
 
@@ -335,14 +302,8 @@ export default function ManualAttendanceForm({
     setSelectedStudents(new Set());
   };
 
-  const selectByBatchOption = (opt: { batchYear?: number; legacyYear?: string }) => {
-    const next = new Set(selectedStudents);
-    students
-      .filter(student =>
-        opt.batchYear != null ? student.batch_year === opt.batchYear : student.academic_year === opt.legacyYear
-      )
-      .forEach(student => next.add(student.id));
-    setSelectedStudents(next);
+  const selectBatch = (batchYear: number) => {
+    selectStudents(students.filter(student => student.batch_year === batchYear));
   };
 
   const hasValidTarget =
@@ -596,11 +557,11 @@ export default function ManualAttendanceForm({
               {needsWeekPicker && (
                 <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
                   <Text style={[styles.sectionTitle, { color: colors.primary }]}>Select Week (required)</Text>
-                  {loadingWeeks ? (
+                  {loadingStudents && weeks.length === 0 ? (
                     <ActivityIndicator size="small" color={colors.primary} />
                   ) : weeks.length === 0 ? (
                     <Text style={[styles.studentDetails, { color: colors.danger }]}>
-                      No weeks published for this offering yet.
+                      This offering has no weeks yet.
                     </Text>
                   ) : (
                     <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -675,6 +636,7 @@ export default function ManualAttendanceForm({
                   </Text>
 
                   <TextInput
+                    accessibilityLabel="Search students"
                     placeholder="Search students..."
                     value={studentSearch}
                     onChangeText={setStudentSearch}
@@ -690,7 +652,7 @@ export default function ManualAttendanceForm({
                   />
 
                   <View style={styles.bulkActions}>
-                    <Pressable onPress={selectAllVisibleStudents} style={styles.bulkButton}>
+                    <Pressable onPress={() => selectStudents(filteredStudents)} style={styles.bulkButton}>
                       <Text style={[styles.bulkButtonText, { color: colors.primary }]}>
                         Select All Visible
                       </Text>
@@ -703,21 +665,31 @@ export default function ManualAttendanceForm({
                   </View>
 
                   <View style={styles.yearFilters}>
-                    {batchFilterOptions.map(opt => (
+                    {batches.map(batch => (
                       <Pressable
-                        key={opt.key}
-                        onPress={() => selectByBatchOption(opt)}
+                        key={batch}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Select batch ${batch}`}
+                        onPress={() => selectBatch(batch)}
                         style={[styles.yearButton, { backgroundColor: colors.primary + '20' }]}
                       >
-                        <Text style={[styles.yearButtonText, { color: colors.primary }]}>
-                          {opt.label}
-                        </Text>
+                        <Text style={[styles.yearButtonText, { color: colors.primary }]}>Batch {batch}</Text>
                       </Pressable>
                     ))}
                   </View>
 
                   {loadingStudents ? (
                     <ActivityIndicator size="small" color={colors.primary} />
+                  ) : rosterError ? (
+                    <LoadError message={rosterError} onRetry={() => setRosterRound(round => round + 1)} />
+                  ) : students.length === 0 ? (
+                    <Text style={[styles.studentDetails, { color: colors.textMuted }]}>
+                      {targetType === 'offering'
+                        ? 'Nobody is registered for this course run yet.'
+                        : 'There are no active students yet.'}
+                    </Text>
+                  ) : filteredStudents.length === 0 ? (
+                    <Text style={[styles.studentDetails, { color: colors.textMuted }]}>No student matches your search.</Text>
                   ) : (
                     <ScrollView keyboardShouldPersistTaps="handled" style={styles.studentsList} nestedScrollEnabled>
                       {filteredStudents.map(student => (
@@ -737,8 +709,9 @@ export default function ManualAttendanceForm({
                               {student.full_name}
                             </Text>
                             <Text style={[styles.studentDetails, { color: colors.textMuted }]}>
-                              {formatBatchAndYear(student.batch_year, student.year_of_study, student.academic_year) || 'No batch'}
+                              {formatBatchAndYear(student.batch_year, student.year_of_study) || 'No batch'}
                               {student.member_id ? ` • ${student.member_id}` : ''}
+                              {student.already_marked ? ' • Already marked' : ''}
                             </Text>
                           </View>
                           <View

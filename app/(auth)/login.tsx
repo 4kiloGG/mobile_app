@@ -27,7 +27,6 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [showConfirmNotice, setShowConfirmNotice] = useState(false);
   const [showEmailVerificationNotice, setShowEmailVerificationNotice] = useState(false);
-  const [showForgotPasswordNotice, setShowForgotPasswordNotice] = useState(false);
   const { signIn } = useAuth();
   const router = useRouter();
   const { colors } = useThemeTokens();
@@ -81,8 +80,8 @@ export default function LoginScreen() {
     }
   };
 
-  const handleForgotPassword = () => {
-    setShowForgotPasswordNotice(true);
+  const handleForgotPassword = (email: string) => {
+    router.push({ pathname: '/(auth)/forgot-password', params: { email } });
   };
 
   // Parallax effect for background
@@ -181,15 +180,6 @@ export default function LoginScreen() {
         confirmLabel="Got it"
         onConfirm={() => setShowEmailVerificationNotice(false)}
         onClose={() => setShowEmailVerificationNotice(false)}
-      />
-
-      <ModalNotice
-        open={showForgotPasswordNotice}
-        title="Password Reset"
-        message="Self-service password reset is not enabled in the app yet. Please contact a Gibi Gubae administrator with your @aau.edu.et email to reset your password."
-        confirmLabel="Got it"
-        onConfirm={() => setShowForgotPasswordNotice(false)}
-        onClose={() => setShowForgotPasswordNotice(false)}
       />
     </KeyboardAvoidingView>
   );

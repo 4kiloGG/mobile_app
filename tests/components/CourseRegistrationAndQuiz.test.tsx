@@ -188,7 +188,7 @@ describe('quiz', () => {
     await act(async () => { fireEvent.press(view.getByText('Submit')); });
 
     expect(submitQuizAttempt).toHaveBeenLastCalledWith('t', 'q1', answers);
-    await view.findByText('Attempt 1: 3 of 3 (passed)');
+    await view.findByText('Attempt 1: 3 of 3 (100%)');
     await waitFor(() => expect(view.queryByText('Submit')).toBeNull());
   });
 

@@ -33,6 +33,24 @@ export const manualOutcomeEnum = z.enum([
   'student_not_found',
 ]);
 
+/** Who can be marked by hand, and for an offering, its weeks. */
+export const markingRosterSchema = z.object({
+  students: z.array(z.object({
+    id: z.string(),
+    full_name: z.string().nullable().optional(),
+    member_id: z.string().nullable().optional(),
+    batch_year: z.number().int().nullable().optional(),
+    year_of_study: z.number().int().nullable().optional(),
+    already_marked: z.boolean().optional().default(false),
+  })),
+  weeks: z.array(z.object({
+    id: z.string(),
+    week_number: z.number().int(),
+    title: z.string().nullable().optional(),
+  })),
+});
+export type MarkingRoster = z.infer<typeof markingRosterSchema>;
+
 export const manualMarkResultSchema = z.object({
   student_id: z.string(),
   outcome: manualOutcomeEnum,

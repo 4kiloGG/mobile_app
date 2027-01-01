@@ -38,7 +38,7 @@ const baseQuiz = {
   week_id: 'w1',
   title: 'Week 1 Quiz',
   description: 'Review',
-  passing_score: 1,
+  passing_score: 60,
   time_limit_minutes: null,
   max_attempts: 2,
   published: false,
@@ -112,7 +112,7 @@ describe('WeekQuizManager', () => {
 
     // Create quiz from empty state
     fireEvent.changeText(await view.findByLabelText('Quiz title'), 'Week 1 Quiz');
-    fireEvent.changeText(view.getByLabelText('Passing score'), '1');
+    fireEvent.changeText(view.getByLabelText('Pass mark in percent'), '60%');
     fireEvent.changeText(view.getByLabelText('Max attempts'), '2');
     await act(async () => {
       fireEvent.press(view.getByText('Create Quiz'));
@@ -120,7 +120,7 @@ describe('WeekQuizManager', () => {
     expect(createWeekQuiz).toHaveBeenCalledWith('tok', 'w1', {
       title: 'Week 1 Quiz',
       description: null,
-      passing_score: 1,
+      passing_score: 60,
       max_attempts: 2,
       time_limit_minutes: null,
     });
@@ -201,7 +201,7 @@ describe('WeekQuizManager', () => {
       fireEvent.press(view.getByText('View Attempts'));
     });
     expect(listQuizAttemptsAdmin).toHaveBeenCalledWith('tok', 'q1');
-    await view.findByText('#1 · student-1 · 2/2 (passed)');
+    await view.findByText('#1 · student-1 · 2 of 2 (100%) · passed');
 
     // Delete quiz
     await act(async () => {
@@ -213,19 +213,21 @@ describe('WeekQuizManager', () => {
     alertSpy.mockRestore();
   });
 
-  it('warns when the pass mark is more points than the quiz has', async () => {
+  it('shows the pass mark as a percentage and refuses more than 100', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const question = {
       id: 'qq1', quiz_id: 'q1', question_type: 'true_false' as const, prompt: 'Is water wet?',
-      options: ['True', 'False'], answer_key: 'True', points: 2, sequence: 1,
+      options: ['True', 'False'], answer_key: 'True', points: 5, sequence: 1,
     };
-    jest.mocked(getWeekQuizAdmin).mockResolvedValueOnce({ quiz: { ...baseQuiz, passing_score: 50 }, questions: [question] });
+    jest.mocked(getWeekQuizAdmin).mockResolvedValueOnce({ quiz: baseQuiz, questions: [question] });
     const view = render(<WeekQuizManager weekId="w1" weekNumber={1} />);
-    expect(await view.findByText(/Nobody can pass this quiz: it needs 50 points, but the questions add up to 2/)).toBeTruthy();
+    expect(await view.findByText(/Pass mark: 60% \(3 of 5 points\)/)).toBeTruthy();
 
-    view.unmount();
-    jest.mocked(getWeekQuizAdmin).mockResolvedValueOnce({ quiz: { ...baseQuiz, passing_score: 2 }, questions: [question] });
-    const passable = render(<WeekQuizManager weekId="w1" weekNumber={1} />);
-    await passable.findByText('Publish Quiz');
-    expect(passable.queryByText(/Nobody can pass/)).toBeNull();
+    fireEvent.press(view.getByText('Edit Quiz'));
+    fireEvent.changeText(view.getByLabelText('Pass mark in percent'), '101');
+    fireEvent.press(view.getByText('Save Quiz'));
+    expect(alertSpy).toHaveBeenCalledWith('Validation', expect.stringContaining('0 to 100'));
+    expect(updateWeekQuiz).not.toHaveBeenCalled();
+    alertSpy.mockRestore();
   });
 });

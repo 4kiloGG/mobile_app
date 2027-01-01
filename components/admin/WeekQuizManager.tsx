@@ -21,6 +21,7 @@ import {
   updateQuizQuestion,
   updateWeekQuiz,
 } from '@/services/quizzes';
+import { formatPassMark, formatScore } from '@/utils/quiz-score';
 import { errorMessage } from '@/utils/error-message';
 
 const QUESTION_TYPES: { value: QuizQuestionType; label: string }[] = [
@@ -136,11 +137,11 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
       Alert.alert('Validation', 'Quiz title is required.');
       return;
     }
-    const passing = Number(passingScore.trim() || '0');
+    const passing = Number(passingScore.replace('%', '').trim() || '0');
     const maxAtt = Number(maxAttempts.trim() || '1');
     const limitVal = timeLimit.trim() ? Number(timeLimit.trim()) : null;
-    if (!Number.isInteger(passing) || passing < 0) {
-      Alert.alert('Validation', 'Passing score must be a non-negative integer.');
+    if (!Number.isInteger(passing) || passing < 0 || passing > 100) {
+      Alert.alert('Validation', 'The pass mark is a percentage: a whole number from 0 to 100.');
       return;
     }
     if (!Number.isInteger(maxAtt) || maxAtt < 1) {
@@ -408,10 +409,11 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
           />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1, gap: 4 }}>
-              <Text style={{ color: colors.textMuted, fontSize: 12 }}>Points to pass</Text>
+              <Text style={{ color: colors.textMuted, fontSize: 12 }}>Pass mark (%)</Text>
               <TextInput
-                accessibilityLabel="Passing score"
-                placeholder="Passing score"
+                accessibilityLabel="Pass mark in percent"
+                placeholder="e.g. 60"
+                maxLength={4}
                 keyboardType="number-pad"
                 value={passingScore}
                 onChangeText={setPassingScore}
@@ -463,13 +465,8 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
               <Text style={{ color: colors.textMuted }}>{data.quiz.description}</Text>
             ) : null}
             <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-              {`${data.quiz.published ? 'Published' : 'Draft'} · Pass: ${data.quiz.passing_score} of ${totalPoints} points · Max attempts: ${data.quiz.max_attempts}${data.quiz.time_limit_minutes ? ` · ${data.quiz.time_limit_minutes} min` : ''}`}
+              {`${data.quiz.published ? 'Published' : 'Draft'} · ${formatPassMark(data.quiz.passing_score, totalPoints)} · Max attempts: ${data.quiz.max_attempts}${data.quiz.time_limit_minutes ? ` · ${data.quiz.time_limit_minutes} min` : ''}`}
             </Text>
-            {data.questions.length > 0 && data.quiz.passing_score > totalPoints ? (
-              <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 13 }}>
-                {`Nobody can pass this quiz: it needs ${data.quiz.passing_score} points, but the questions add up to ${totalPoints}.`}
-              </Text>
-            ) : null}
           </View>
 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -499,7 +496,7 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
               ) : (
                 attempts.map(att => (
                   <Text key={att.attempt_id} style={{ color: colors.charcoal, fontSize: 12 }}>
-                    {`#${att.attempt_number} · ${att.student_id ?? 'student'} · ${att.score}/${att.max_score} (${att.passed ? 'passed' : 'failed'})`}
+                    {`#${att.attempt_number} · ${att.student_id ?? 'student'} · ${formatScore(att.score, att.max_score)} · ${att.passed ? 'passed' : 'failed'}`}
                   </Text>
                 ))
               )}
