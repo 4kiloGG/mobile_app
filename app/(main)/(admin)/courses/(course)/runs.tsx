@@ -37,6 +37,7 @@ import {
 } from '@/services/course-runs';
 import { listSemesters } from '@/services/semesters';
 import { ethiopianYear } from '@/utils/ethiopian-calendar';
+import { runLabel } from '@/utils/course-runs';
 
 function runStatusTone(status: string): 'success' | 'neutral' | 'info' {
   if (status === 'active' || status === 'open') return 'success';
@@ -293,7 +294,7 @@ export default function AdminCourseRunsScreen() {
               <Card key={run.id} padded style={{ gap: 8 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <Typography variant="headingSm" style={{ flex: 1 }}>
-                    {run.ec_year} E.C. · {run.batch_year != null ? `Batch ${run.batch_year}` : 'All Batches'}
+                    {runLabel(run)}
                   </Typography>
                   <StatusBadge
                     label={run.status.charAt(0).toUpperCase() + run.status.slice(1)}

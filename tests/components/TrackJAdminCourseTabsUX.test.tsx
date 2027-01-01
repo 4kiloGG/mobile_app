@@ -26,6 +26,8 @@ jest.mock('@/contexts/AdminCourseContext', () => ({
   useAdminCourse: () => ({ courseId: 'c-1' }),
 }));
 
+jest.mock('@/services/course-runs', () => ({ listCourseRuns: jest.fn(async () => []) }));
+
 jest.mock('@/services/courses', () => ({
   getCourseOfferings: jest.fn(),
   createCourseOffering: jest.fn(),
