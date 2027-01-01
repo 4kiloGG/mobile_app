@@ -226,12 +226,26 @@ type RefreshResult =
   | { kind: 'inactive'; status: InactiveAccountStatus }
   /** The user signed out or switched account while the refresh was running. */
   | { kind: 'stale' }
-  | { kind: 'failed' };
+  /** The server refused the refresh token: the user must sign in again. */
+  | { kind: 'refused' }
+  /** No answer, or a server problem. It says nothing about the session, so the user stays signed in. */
+  | { kind: 'unavailable'; error: unknown };
+
+const REFRESH_REFUSED_STATUSES = new Set([400, 401, 422]);
+
+function refreshUnavailable(status: number): RefreshResult {
+  const error: ApiErrorShape = {
+    code: 'auth_unavailable',
+    message: 'The server is not available right now. Please try again shortly.',
+    status,
+  };
+  return { kind: 'unavailable', error };
+}
 
 export async function attemptRefreshOnce(session: number): Promise<RefreshResult> {
   if (!isCurrentSession(session)) return { kind: 'stale' };
   const auth = getAuth();
-  if (!auth || !auth.refreshToken) return { kind: 'failed' };
+  if (!auth || !auth.refreshToken) return { kind: 'refused' };
   const { refreshToken } = auth;
 
   // M1: if a refresh is already in flight for this session, reuse its result instead
@@ -253,17 +267,17 @@ export async function attemptRefreshOnce(session: number): Promise<RefreshResult
           try { auth.onAccountNotActive?.(inactiveStatus); } catch {}
           return { kind: 'inactive', status: inactiveStatus };
         }
-        return { kind: 'failed' };
+        return REFRESH_REFUSED_STATUSES.has(res.status) ? { kind: 'refused' } : refreshUnavailable(res.status);
       }
       const access = data?.access_token;
       const refresh = data?.refresh_token;
-      if (!access) return { kind: 'failed' };
+      if (!access) return refreshUnavailable(502);
       sessionByToken.set(access, session);
       if (auth.onTokens) await auth.onTokens(access, refresh);
       // Saving the tokens takes a moment, and the user can sign out during it.
       return isCurrentSession(session) ? { kind: 'ok', accessToken: access } : { kind: 'stale' };
-    } catch {
-      return { kind: isCurrentSession(session) ? 'failed' : 'stale' };
+    } catch (error) {
+      return isCurrentSession(session) ? { kind: 'unavailable', error } : { kind: 'stale' };
     }
   })();
 
@@ -318,6 +332,7 @@ export async function apiRequest<T = any>(path: string, options: RequestInit & {
         if (refreshed.kind === 'ok') {
           return apiRequest<T>(path, { ...options, token: refreshed.accessToken, _retried: true });
         }
+        if (refreshed.kind === 'unavailable') throw refreshed.error;
         if (refreshed.kind === 'inactive' || refreshed.kind === 'stale') {
           throw normalizeError(data, res.status);
         }
@@ -363,6 +378,7 @@ export async function apiUpload<T = any>(path: string, form: FormData, token?: s
         if (refreshed.kind === 'ok') {
           return apiUpload<T>(path, form, refreshed.accessToken, true);
         }
+        if (refreshed.kind === 'unavailable') throw refreshed.error;
         if (refreshed.kind === 'inactive' || refreshed.kind === 'stale') {
           throw normalizeError(data, res.status);
         }

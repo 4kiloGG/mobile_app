@@ -218,7 +218,7 @@ describe('refresh failure — API client boundary', () => {
 //    The question is: does onInvalid() actually result in session invalidation?
 //
 //    Code path:
-//      apiRequest → 401 → attemptRefreshOnce → refresh 401 → { kind:'failed' }
+//      apiRequest → 401 → attemptRefreshOnce → refresh 401 → { kind:'refused' }
 //      → getAuth()?.onInvalid?.()
 //      → AuthContext useEffect: onInvalid: () => { handleSessionLost(); }
 //      → handleSessionLost:
@@ -481,6 +481,45 @@ describe('request that outlives its session', () => {
     expect(await pending).toMatchObject({ status: 401 });
     expect(sent()).toEqual(['/forum/posts', '/auth/refresh']);
     expect(onInvalid).not.toHaveBeenCalled();
+  });
+});
+
+describe('refresh that gets no real answer', () => {
+  const noAnswer: [string, () => Promise<Response>, object][] = [
+    ['the connection drops', async () => { throw new TypeError('Network request failed'); }, { message: 'Network request failed' }],
+    ['the server has a problem', async () => jsonResponse({ detail: 'down' }, 503), { code: 'auth_unavailable', status: 503 }],
+    ['there are too many requests', async () => jsonResponse({ detail: 'slow down' }, 429), { code: 'auth_unavailable', status: 429 }],
+    ['something else answers', async () => jsonResponse('<html>Wi-Fi login</html>' as any), { code: 'auth_unavailable' }],
+  ];
+
+  it.each(noAnswer)('keeps the user signed in when %s, and works again later', async (_name, refreshAnswer, error) => {
+    let online = false;
+    store['authToken'] = 'old-token';
+    store['refreshToken'] = 'refresh-1';
+    let expired = false;
+    mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/auth/refresh')) {
+        return online ? jsonResponse({ access_token: 'new-token', refresh_token: 'refresh-2' }) : refreshAnswer();
+      }
+      if (expired && (init?.headers as any).Authorization === 'Bearer old-token') return response401();
+      if (url.endsWith('/profile/me')) {
+        return jsonResponse({ profile: { user_id: 'u1', role: 'student', account_verified: 'active' }, profile_complete: true });
+      }
+      return jsonResponse({ ok: true });
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(freshQueryClient()) });
+    await waitFor(() => expect(result.current.status).toBe('authenticated'));
+    expired = true;
+
+    let failure: unknown;
+    await act(async () => { failure = await apiGet('/courses', 'old-token').catch(e => e); });
+    expect(failure).toMatchObject(error);
+    expect(result.current.status).toBe('authenticated');
+    expect(store).toMatchObject({ authToken: 'old-token', refreshToken: 'refresh-1' });
+
+    online = true;
+    await act(async () => { expect(await apiGet('/courses', 'old-token')).toEqual({ ok: true }); });
+    expect(store).toMatchObject({ authToken: 'new-token', refreshToken: 'refresh-2' });
   });
 });
 
