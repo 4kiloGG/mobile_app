@@ -86,10 +86,10 @@ export default function QRScanner({ onScan, onClose, isScanning }: QRScannerProp
             We need camera access to scan QR codes for attendance tracking
           </Text>
           <TouchableOpacity 
-            style={[styles.permissionButton, { backgroundColor: colors.accent }]} 
+            style={[styles.permissionButton, { backgroundColor: colors.primary }]} 
             onPress={requestPermission}
           >
-            <Text style={[styles.permissionButtonText, { color: colors.surface }]}>
+            <Text style={[styles.permissionButtonText, { color: colors.primaryContrast }]}>
               Grant Permission
             </Text>
           </TouchableOpacity>

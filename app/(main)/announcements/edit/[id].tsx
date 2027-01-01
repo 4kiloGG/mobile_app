@@ -78,7 +78,7 @@ export default function EditAnnouncementScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+      <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
         <ProfessionalHeader
           title="Loading..."
           subtitle="Please wait while we load the announcement"
@@ -91,7 +91,7 @@ export default function EditAnnouncementScreen() {
 
   if (error || !announcement) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+      <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
         <ProfessionalHeader
           title="Error"
           subtitle={error || "Announcement not found"}
@@ -103,7 +103,7 @@ export default function EditAnnouncementScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+    <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
       <ProfessionalHeader
         title="Edit Announcement"
         subtitle={`Editing: ${announcement.title}`}
