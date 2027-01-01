@@ -105,7 +105,9 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
               activeOpacity={0.75}
               style={styles.tabButton}
             >
-              <View style={[styles.iconWrap, { backgroundColor: isFocused ? activePillBg : 'transparent' }]}>
+              <View style={styles.iconWrap}>
+                {/* A shape of its own: Android draws a background that is added later without the round corners. */}
+                {isFocused ? <View style={[StyleSheet.absoluteFill, { borderRadius: 14, backgroundColor: activePillBg }]} /> : null}
                 <Ionicons name={isFocused ? meta.iconFocused : meta.icon} size={22} color={tint} />
                 {route.name === 'more' ? (
                   <NotificationBadge

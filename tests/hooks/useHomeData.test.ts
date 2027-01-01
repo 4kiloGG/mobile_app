@@ -31,7 +31,7 @@ describe('useHomeData', () => {
     jest.mocked(listUpcomingEvents).mockResolvedValue({ items: [{ id: 'e1', title: 'Retreat', starts_at: '', created_at: '' }] });
     jest.mocked(getMyProfile).mockResolvedValue({ profile: { user_id: 'u1', first_name: 'Sara' }, profile_complete: true });
     jest.mocked(getMyAttendance).mockResolvedValue({
-      runs: [run('Bible', 'active', [true, true, false]), run('Old', 'completed', [false, false]), run('New', 'active', [])],
+      runs: [run('Bible', 'open', [true, true, false]), run('Old', 'completed', [false, false]), run('New', 'open', [])],
       events: [],
     } as Awaited<ReturnType<typeof getMyAttendance>>);
   });
