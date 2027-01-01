@@ -7,7 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 import { AuthContext, AuthProvider } from '../contexts/AuthContext';
-import { ThemeProvider as AppThemeProvider } from '../contexts/ThemeContext';
+import { ThemeProvider as AppThemeProvider, useThemeTokens } from '../contexts/ThemeContext';
 import { NotificationProvider } from '../contexts/NotificationContext';
 import { ExpoNotificationProvider } from '../contexts/ExpoNotificationContext';
 import { ToastProvider } from '../components/primitives/Toast';
@@ -79,7 +79,7 @@ export default function RootLayout() {
 
 
 import { useAuth } from '@/contexts/AuthContext';
-import { Animated, Easing, Pressable, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, StatusBar, Text, View } from 'react-native';
 import AppLoader from '@/components/primitives/AppLoader';
 
 function RootLayoutNav() {
@@ -88,6 +88,7 @@ function RootLayoutNav() {
   const { loading, status, isAuthenticated, profileError, retryProfile, signOut } = useAuth();
   // Paths drop group names, so Home and the welcome screen are both '/'. Segments tell them apart.
   const [group] = useSegments() as string[];
+  const { mode } = useThemeTokens();
   const fade = React.useRef(new Animated.Value(0)).current;
 
   const shouldGate = React.useMemo(() => {
@@ -126,6 +127,8 @@ function RootLayoutNav() {
   
   return (
     <ThemeProvider value={DefaultTheme}>
+      {/* Icons that show on the theme's background. Screens with a dark top render LightStatusBar. */}
+      <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} />
       {shouldGate && (
         <Animated.View
           pointerEvents="auto"

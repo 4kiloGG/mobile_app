@@ -128,6 +128,7 @@ export default function OfferingPickerScreen() {
               style={{ overflow: 'hidden', borderColor: colors.borderSubtle, borderWidth: 1 }}
             >
               <Pressable
+                cssInterop={false}
                 accessibilityRole="button"
                 accessibilityLabel={title}
                 android_ripple={{ color: colors.surfacePressed }}

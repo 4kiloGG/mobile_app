@@ -23,6 +23,7 @@ function SettingsNavRow({ icon, title, subtitle, onPress }: SettingsRowProps) {
   return (
     <Card padded={false} style={{ overflow: 'hidden' }}>
       <Pressable
+        cssInterop={false}
         accessibilityRole="button"
         accessibilityLabel={`${title}. ${subtitle}`}
         android_ripple={{ color: colors.surfacePressed }}

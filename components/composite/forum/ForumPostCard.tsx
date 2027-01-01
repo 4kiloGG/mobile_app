@@ -33,7 +33,8 @@ export function ForumPostCard({ post, onPress }: Props) {
   const cleanBody = post.body_markdown.replace(/[#!*_`>\-\[\]]/g, '').slice(0, 140);
   
   return (
-    <Pressable 
+    <Pressable
+      cssInterop={false}
       onPress={() => onPress?.(post)}
       style={({ pressed }) => ({
         opacity: pressed ? 0.95 : 1,

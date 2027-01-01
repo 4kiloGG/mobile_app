@@ -147,6 +147,7 @@ export default function FamiliesListScreen() {
         renderItem={({ item }: { item: any }) => (
           <Card padded={false} style={{ overflow: 'hidden', borderColor: colors.borderSubtle, borderWidth: 1 }}>
             <Pressable
+              cssInterop={false}
               accessibilityRole="button"
               accessibilityLabel={item.name ? `${item.code} ${item.name}` : item.code}
               android_ripple={{ color: colors.surfacePressed }}

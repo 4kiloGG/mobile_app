@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LightStatusBar } from '@/components/primitives/LightStatusBar';
 import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 
@@ -38,6 +39,7 @@ export function ProfessionalHeader({
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
     >
+      <LightStatusBar />
       <View
         style={{
           flexDirection: 'row',

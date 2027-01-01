@@ -29,6 +29,7 @@ export default function BlogListScreen() {
         rightActions={
           isAdmin ? (
             <Pressable
+              cssInterop={false}
               accessibilityRole="button"
               accessibilityLabel="Create blog post"
               hitSlop={8}

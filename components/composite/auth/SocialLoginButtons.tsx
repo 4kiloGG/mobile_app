@@ -60,6 +60,7 @@ export const SocialLoginButtons: React.FC<SocialLoginButtonsProps> = ({
       }}
     >
       <Pressable
+        cssInterop={false}
         style={({ pressed }) => getButtonStyle(pressed)}
         onPress={onGooglePress}
       >
@@ -74,6 +75,7 @@ export const SocialLoginButtons: React.FC<SocialLoginButtonsProps> = ({
       </Pressable>
       
       <Pressable
+        cssInterop={false}
         style={({ pressed }) => getButtonStyle(pressed)}
         onPress={onFacebookPress}
       >

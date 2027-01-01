@@ -297,6 +297,7 @@ export default function HubScreen() {
         {hubLinks.map(link => (
           <Card key={link.key} padded={false} style={{ overflow: 'hidden' }}>
             <Pressable
+              cssInterop={false}
               accessibilityRole="button"
               accessibilityLabel={`${link.title}. ${link.subtitle}`}
               android_ripple={{ color: colors.surfacePressed }}

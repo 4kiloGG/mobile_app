@@ -32,6 +32,7 @@ jest.mock('expo-router', () => ({
 }));
 
 jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
   useFocusEffect: () => {},
 }));
 

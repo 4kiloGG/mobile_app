@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Pressable, Alert, Animated, ScrollView, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
+import { Pressable, Alert, Animated, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { 
   PendingApprovalError, 
@@ -7,6 +7,7 @@ import {
   AccountRejectedError, 
   AccountDisabledError 
 } from '../../services/auth';
+import { LightStatusBar } from '@/components/primitives/LightStatusBar';
 import { Typography } from '@/components/primitives/Typography';
 import { useAuth } from '@/contexts/AuthContext';
 import ModalNotice from '@/components/primitives/ModalNotice';
@@ -95,7 +96,7 @@ export default function LoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={{ flex: 1, backgroundColor: colors.surface }}
     >
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <LightStatusBar />
       
       <ScrollView
         style={{ flex: 1 }}
@@ -133,7 +134,8 @@ export default function LoginScreen() {
           />
 
           {/* Sign Up Link - 24px spacing after CTA */}
-          <Pressable 
+          <Pressable
+            cssInterop={false}
             onPress={() => router.push('/(auth)/registration')}
             style={({ pressed }) => ({
               alignItems: 'center',

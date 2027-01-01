@@ -143,6 +143,7 @@ export function ReactionButton({
         {/* Main reaction button */}
         <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
           <Pressable
+            cssInterop={false}
             onPress={() => setShowPicker(!showPicker)}
             style={({ pressed }) => ({
               flexDirection: 'row',
@@ -221,6 +222,7 @@ export function ReactionButton({
               
               return (
                 <Pressable
+                  cssInterop={false}
                   key={emoji}
                   onPress={() => handleReaction(emoji)}
                   style={({ pressed }) => ({

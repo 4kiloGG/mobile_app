@@ -1,7 +1,8 @@
 
 import React, { useRef } from 'react';
-import { Pressable, Animated, ScrollView, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
+import { Pressable, Animated, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
+import { LightStatusBar } from '@/components/primitives/LightStatusBar';
 import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useEntranceAnimations } from '@/hooks/useEntranceAnimations';
@@ -30,7 +31,7 @@ export default function RegistrationScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={{ flex: 1, backgroundColor: colors.surface }}
     >
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <LightStatusBar />
       
       <ScrollView
         style={{ flex: 1 }}
@@ -65,7 +66,8 @@ export default function RegistrationScreen() {
           />
 
           {/* Sign In Link - 24px spacing after CTA */}
-          <Pressable 
+          <Pressable
+            cssInterop={false}
             onPress={() => router.push('/(auth)/login')}
             style={({ pressed }) => ({
               alignItems: 'center',

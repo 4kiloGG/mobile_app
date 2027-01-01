@@ -5,7 +5,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StatusBar,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -15,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import CompleteProfileForm from '@/components/forms/CompleteProfileForm';
 import ModalNotice from '@/components/primitives/ModalNotice';
+import { LightStatusBar } from '@/components/primitives/LightStatusBar';
 import { Typography } from '@/components/primitives/Typography';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
@@ -97,7 +97,7 @@ export default function CompleteProfileScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={{ flex: 1, backgroundColor: colors.bg }}
     >
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <LightStatusBar />
 
       <LinearGradient
         colors={[colors.forest ?? '#03291F', colors.brandEmphasis ?? '#064434', '#0A5D47']}
