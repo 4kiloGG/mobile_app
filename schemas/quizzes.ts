@@ -19,6 +19,7 @@ export const learnerQuizSchema = z.object({
     week_id: z.string(),
     title: z.string(),
     description: z.string().nullable().optional(),
+    /** Pass mark, as a percentage of the quiz's points. */
     passing_score: z.number().int(),
     time_limit_minutes: z.number().int().nullable().optional(),
   }),
@@ -83,7 +84,7 @@ export type AdminWeekQuiz = z.infer<typeof adminQuizResponseSchema>;
 export const weekQuizCreatePayloadSchema = z.object({
   title: z.string().min(1),
   description: z.string().nullable().optional(),
-  passing_score: z.number().int().min(0).optional(),
+  passing_score: z.number().int().min(0).max(100).optional(),
   time_limit_minutes: z.number().int().positive().nullable().optional(),
   max_attempts: z.number().int().positive().optional(),
 });
@@ -92,7 +93,7 @@ export type WeekQuizCreatePayload = z.infer<typeof weekQuizCreatePayloadSchema>;
 export const weekQuizUpdatePayloadSchema = z.object({
   title: z.string().min(1).optional(),
   description: z.string().nullable().optional(),
-  passing_score: z.number().int().min(0).optional(),
+  passing_score: z.number().int().min(0).max(100).optional(),
   time_limit_minutes: z.number().int().positive().nullable().optional(),
   max_attempts: z.number().int().positive().optional(),
   published: z.boolean().optional(),

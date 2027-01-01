@@ -15,14 +15,14 @@ import { useAdminCourse } from '@/contexts/AdminCourseContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { invalidateAttendanceCaches } from '@/services/cache/invalidate-attendance';
-import { getCourseOfferings, getOfferingSchedule } from '@/services/courses';
+import { getMarkingRoster } from '@/services/attendance';
+import { getCourseOfferings } from '@/services/courses';
 import { canManageCourses, isStaffRole } from '@/utils/staff-access';
 
 export default function AdminCourseAttendance() {
   const { colors, spacing } = useThemeTokens();
-  const { token, isAdmin, user } = useAuth();
-  // QR moderators can show the QR code, but the backend keeps the weekly schedule from them.
-  const canSeeSchedule = canManageCourses(user?.role);
+  const { token, user } = useAuth();
+  const canAddOfferings = canManageCourses(user?.role);
   const { courseId } = useAdminCourse();
   const [offerings, setOfferings] = useState<any[]>([]);
   const [offeringsLoading, setOfferingsLoading] = useState(false);
@@ -64,10 +64,10 @@ export default function AdminCourseAttendance() {
     setScheduleLoading(true);
     setScheduleError(null);
     try {
-      const resp = await getOfferingSchedule(targetOfferingId, token);
-      const wk = (resp.weeks || []).map(w => ({ id: w.week.id, week_number: w.week.week_number }));
+      // The full schedule is closed to QR moderators; this list of weeks is open to every staff role.
+      const { weeks: wk } = await getMarkingRoster(token, { course_offering_id: targetOfferingId });
       setWeeks(wk);
-      setSelectedWeekId(prev => (prev && wk.some((w: { id: string }) => w.id === prev) ? prev : wk[0]?.id ?? null));
+      setSelectedWeekId(prev => (prev && wk.some(w => w.id === prev) ? prev : wk[0]?.id ?? null));
     } catch (e: any) {
       setScheduleError(e?.message || 'Failed to load offering schedule.');
     } finally {
@@ -81,9 +81,9 @@ export default function AdminCourseAttendance() {
   }, [loadOfferings]));
 
   useFocusEffect(useCallback(() => {
-    if (!offeringId || !canSeeSchedule) return;
+    if (!offeringId) return;
     void loadSchedule(offeringId);
-  }, [offeringId, loadSchedule, canSeeSchedule]));
+  }, [offeringId, loadSchedule]));
 
   const offering = offerings.find(o => o.id === offeringId);
   const offeringName: string = offering?.label || offering?.cohort || 'This offering';
@@ -113,7 +113,7 @@ export default function AdminCourseAttendance() {
           onRefresh={() => {
             void invalidateAttendanceCaches(queryClient);
             void loadOfferings();
-            if (offeringId && canSeeSchedule) void loadSchedule(offeringId);
+            if (offeringId) void loadSchedule(offeringId);
           }}
           tintColor={colors.primary}
           colors={[colors.primary]}
@@ -136,7 +136,7 @@ export default function AdminCourseAttendance() {
           icon="calendar-outline"
           title="No offerings yet"
           description={
-            canSeeSchedule
+            canAddOfferings
               ? 'Create an offering in the Overview tab before taking attendance.'
               : 'An admin or course manager needs to add an offering to this course first.'
           }
@@ -217,15 +217,12 @@ export default function AdminCourseAttendance() {
         {offeringId ? (
           <Button title="Generate Offering QR" variant="outline" onPress={() => setShowQR(true)} />
         ) : null}
-        {/* Marking by hand needs the student list, which only admins can read. */}
-        {isAdmin ? (
-          <Button
-            title="Manual Attendance"
-            variant="outline"
-            onPress={() => setShowManual(true)}
-            disabled={!offeringId}
-          />
-        ) : null}
+        <Button
+          title="Manual Attendance"
+          variant="outline"
+          onPress={() => setShowManual(true)}
+          disabled={!offeringId}
+        />
       </View>
 
       {scheduleLoading ? (

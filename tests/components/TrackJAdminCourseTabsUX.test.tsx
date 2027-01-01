@@ -7,10 +7,10 @@ import AdminCourseEnrollments from '@/app/(main)/(admin)/courses/(course)/enroll
 import AdminCourseOverview from '@/app/(main)/(admin)/courses/(course)/overview';
 import AdminCourseSettings from '@/app/(main)/(admin)/courses/(course)/settings';
 import { ThemeProvider } from '@/contexts/ThemeContext';
+import { getMarkingRoster } from '@/services/attendance';
 import {
   getCourseDetail,
   getCourseOfferings,
-  getOfferingSchedule,
   listEnrollments,
   updateCourse,
 } from '@/services/courses';
@@ -26,9 +26,11 @@ jest.mock('@expo/vector-icons', () => ({
   Ionicons: () => null,
 }));
 
+let mockRole = 'admin';
 jest.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({ token: 'admin-tok', isAdmin: true, user: { role: 'admin' } }),
+  useAuth: () => ({ token: 'admin-tok', isAdmin: mockRole === 'admin', user: { role: mockRole } }),
 }));
+jest.mock('@/services/attendance', () => ({ getMarkingRoster: jest.fn() }));
 
 jest.mock('@/contexts/AdminCourseContext', () => ({
   useAdminCourse: () => ({ courseId: 'c-1' }),
@@ -80,6 +82,7 @@ function wrap(node: React.ReactElement) {
 describe('Track J admin course inner tabs UX', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockRole = 'admin';
   });
 
   it('AdminCourseOverview shows skeleton, LoadError retry, and EmptyState', async () => {
@@ -133,13 +136,14 @@ describe('Track J admin course inner tabs UX', () => {
     jest.mocked(getCourseOfferings).mockResolvedValueOnce([
       { id: 'off-1', code: 'OFF-1', label: 'Morning Cohort' },
     ] as any);
-    jest.mocked(getOfferingSchedule).mockResolvedValueOnce({
-      weeks: [{ week: { id: 'w1', week_number: 1 } }],
-    } as any);
+    jest.mocked(getMarkingRoster).mockResolvedValueOnce({ students: [], weeks: [{ id: 'w1', week_number: 1 }] });
 
+    // A QR moderator sees the weeks and may mark by hand, like the other staff.
+    mockRole = 'qr-moderator';
     const loadedView = wrap(<AdminCourseAttendance />);
     await waitFor(() => expect(loadedView.getByText('Week 1')).toBeTruthy());
     expect(loadedView.getAllByRole('tab')).toHaveLength(2);
+    expect(loadedView.getByText('Manual Attendance')).toBeTruthy();
   });
 
   it('AdminCourseSettings shows LoadError retry and saves updated course title', async () => {

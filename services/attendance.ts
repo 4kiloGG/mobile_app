@@ -6,10 +6,12 @@ import {
   AttendanceListParams,
   AttendanceResponse,
   ManualMarkResult,
+  MarkingRoster,
   MyAttendanceResponse,
   QRCodeResponse,
   attendanceResponseSchema,
   manualMarkResultSchema,
+  markingRosterSchema,
   myAttendanceResponseSchema,
   qrCodeResponseSchema,
 } from '../schemas/attendance';
@@ -146,6 +148,18 @@ export async function generateEventQR(
   if (!parsed.success) {
     throw new Error('Invalid QR code response format');
   }
+  return parsed.data;
+}
+
+/** The students to choose from: a run's registered students, or for an event every active student. */
+export async function getMarkingRoster(
+  token: string,
+  target: { course_offering_id: string; week_id?: string } | { event_id: string },
+): Promise<MarkingRoster> {
+  const params = Object.entries(target).filter(([, value]) => Boolean(value)) as [string, string][];
+  const raw = await apiGet(`/attendance/roster?${new URLSearchParams(params).toString()}`, token);
+  const parsed = markingRosterSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Invalid student list format');
   return parsed.data;
 }
 

@@ -464,24 +464,26 @@ export default function EventDetailScreen() {
               </Pressable>
             ) : null}
 
+            {showStaffAttendance ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Mark attendance by hand"
+                onPress={() => setShowManualAttendance(true)}
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  backgroundColor: 'rgba(59,130,246,0.8)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="people-outline" size={20} color="white" />
+              </Pressable>
+            ) : null}
+
             {isAdmin && (
               <>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Mark attendance by hand"
-                  onPress={() => setShowManualAttendance(true)}
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 20,
-                    backgroundColor: 'rgba(59,130,246,0.8)',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Ionicons name="people-outline" size={20} color="white" />
-                </Pressable>
-                
                 <Pressable accessibilityRole="button" accessibilityLabel="Edit"
                   onPress={() => router.push({ pathname: '/(main)/events/edit/[id]', params: { id: String(id) } } as any)}
                   style={{
