@@ -1,6 +1,6 @@
 import React from 'react';
 import { AppState } from 'react-native';
-import { render, waitFor, act } from '@testing-library/react-native';
+import { render, waitFor, act, screen } from '@testing-library/react-native';
 import QRCodeGenerator from '@/components/QRCodeGenerator';
 import { generateOfferingQR } from '@/services/attendance';
 
@@ -41,22 +41,13 @@ jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('expo-linear-gradient', () => ({
   LinearGradient: ({ children }: any) => children,
 }));
-jest.mock('expo-file-system', () => ({
-  documentDirectory: '/tmp/',
-  EncodingType: { Base64: 'base64' },
-  writeAsStringAsync: jest.fn(),
-}));
-jest.mock('expo-sharing', () => ({
-  isAvailableAsync: jest.fn(async () => false),
-  shareAsync: jest.fn(),
-}));
-jest.mock('expo-media-library', () => ({
-  requestPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
-  createAssetAsync: jest.fn(),
-  createAlbumAsync: jest.fn(),
-}));
+const mockKeepAwake = jest.fn();
+jest.mock('expo-keep-awake', () => ({ useKeepAwake: () => mockKeepAwake() }));
 
 const mockedGenerateOfferingQR = generateOfferingQR as jest.Mock;
+
+const shownCode = () =>
+  screen.queryByLabelText('Check-in QR code')?.props.source.uri.replace('data:image/png;base64,', '');
 
 describe('QRCodeGenerator', () => {
   beforeEach(() => {
@@ -72,21 +63,21 @@ describe('QRCodeGenerator', () => {
   it('auto-fetches on open and refreshes before expires_at', async () => {
     mockedGenerateOfferingQR
       .mockResolvedValueOnce({
-        qr_code: 'abc',
+        qr_code: 'payload-1',
         payload: 'payload-1',
         target_type: 'offering',
         target_id: 'off-1',
         expires_at: '2026-12-23T20:00:10Z',
       })
       .mockResolvedValueOnce({
-        qr_code: 'def',
+        qr_code: 'payload-2',
         payload: 'payload-2',
         target_type: 'offering',
         target_id: 'off-1',
         expires_at: '2026-12-23T20:00:30Z',
       });
 
-    const { getByText, unmount } = render(
+    const { unmount } = render(
       <QRCodeGenerator
         visible
         onClose={jest.fn()}
@@ -99,7 +90,7 @@ describe('QRCodeGenerator', () => {
 
     await waitFor(() => {
       expect(mockedGenerateOfferingQR).toHaveBeenCalledTimes(1);
-      expect(getByText('payload-1')).toBeTruthy();
+      expect(shownCode()).toBe('payload-1');
     });
 
     // Advance past expires_at - 4s buffer (6s)
@@ -109,14 +100,14 @@ describe('QRCodeGenerator', () => {
 
     await waitFor(() => {
       expect(mockedGenerateOfferingQR).toHaveBeenCalledTimes(2);
-      expect(getByText('payload-2')).toBeTruthy();
+      expect(shownCode()).toBe('payload-2');
     });
 
     unmount();
   });
 
   const qr = (payload: string, expires_at: string) => ({
-    qr_code: 'img',
+    qr_code: payload,
     payload,
     target_type: 'offering' as const,
     target_id: 'off-1',
@@ -142,9 +133,9 @@ describe('QRCodeGenerator', () => {
       .mockRejectedValueOnce(new Error('network down'))
       .mockResolvedValueOnce(qr('payload-2', '2026-12-23T20:00:30Z'));
 
-    const { getByText, unmount } = renderOpen();
+    const { unmount } = renderOpen();
 
-    await waitFor(() => expect(getByText('payload-1')).toBeTruthy());
+    await waitFor(() => expect(shownCode()).toBe('payload-1'));
 
     await act(async () => {
       jest.advanceTimersByTime(6500);
@@ -158,7 +149,7 @@ describe('QRCodeGenerator', () => {
 
     await waitFor(() => {
       expect(mockedGenerateOfferingQR).toHaveBeenCalledTimes(3);
-      expect(getByText('payload-2')).toBeTruthy();
+      expect(shownCode()).toBe('payload-2');
     });
 
     unmount();
@@ -170,8 +161,8 @@ describe('QRCodeGenerator', () => {
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce(qr('payload-2', '2026-12-23T20:00:30Z'));
 
-    const { queryByText, getByText, unmount } = renderOpen();
-    await waitFor(() => expect(getByText('payload-1')).toBeTruthy());
+    const { unmount } = renderOpen();
+    await waitFor(() => expect(shownCode()).toBe('payload-1'));
 
     // The refresh at 2s fails and the code expires at 6s: it must not stay on screen.
     await act(async () => {
@@ -179,7 +170,7 @@ describe('QRCodeGenerator', () => {
     });
     await waitFor(() => {
       expect(mockedGenerateOfferingQR).toHaveBeenCalledTimes(2);
-      expect(queryByText('payload-1')).toBeNull();
+      expect(shownCode()).not.toBe('payload-1');
     });
 
     // Retry 3s after the failure succeeds.
@@ -188,7 +179,7 @@ describe('QRCodeGenerator', () => {
     });
     await waitFor(() => {
       expect(mockedGenerateOfferingQR).toHaveBeenCalledTimes(3);
-      expect(getByText('payload-2')).toBeTruthy();
+      expect(shownCode()).toBe('payload-2');
     });
 
     unmount();
@@ -208,8 +199,8 @@ describe('QRCodeGenerator', () => {
       .mockResolvedValueOnce(qr('payload-2', '2026-12-23T20:00:40Z'));
 
     try {
-      const { getByText, unmount } = renderOpen();
-      await waitFor(() => expect(getByText('payload-1')).toBeTruthy());
+      const { unmount } = renderOpen();
+      await waitFor(() => expect(shownCode()).toBe('payload-1'));
 
       await act(async () => {
         listeners.forEach(listener => listener('active'));
@@ -217,11 +208,25 @@ describe('QRCodeGenerator', () => {
 
       await waitFor(() => {
         expect(mockedGenerateOfferingQR).toHaveBeenCalledTimes(2);
-        expect(getByText('payload-2')).toBeTruthy();
+        expect(shownCode()).toBe('payload-2');
       });
       unmount();
     } finally {
       addListenerSpy.mockRestore();
     }
+  });
+
+  it('keeps the phone awake and offers no copy of a code that is about to expire', async () => {
+    mockedGenerateOfferingQR.mockResolvedValue(qr('payload-1', '2026-12-23T20:00:20Z'));
+    const props = { onClose: jest.fn(), targetType: 'offering' as const, targetId: 'off-1', targetTitle: 'Cohort', token: 'tok' };
+    mockKeepAwake.mockClear();
+    const { rerender, unmount } = render(<QRCodeGenerator visible={false} {...props} />);
+    expect(mockKeepAwake).not.toHaveBeenCalled();
+
+    rerender(<QRCodeGenerator visible {...props} />);
+    await waitFor(() => expect(shownCode()).toBe('payload-1'));
+    expect(mockKeepAwake).toHaveBeenCalled();
+    expect(screen.queryByText(/Save|Share|payload/)).toBeNull();
+    unmount();
   });
 });
