@@ -1,24 +1,32 @@
-import React, { useState } from 'react';
-import { 
-  View, 
-  Text, 
-  TouchableOpacity, 
-  StyleSheet, 
-  Alert, 
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
   Modal,
-  Animated,
   ActivityIndicator,
   ScrollView,
-  RefreshControl 
+  RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQueryClient } from '@tanstack/react-query';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import QRScanner from './QRScanner';
 import { markAttendanceQR } from '@/services/attendance';
+import {
+  invalidateAttendanceCaches,
+  invalidateAttendanceInClient,
+} from '@/services/cache/invalidate-attendance';
 import { AttendanceResponse } from '@/schemas/attendance';
+import { formatAttendanceError, isRegistrationCodeError } from '@/utils/attendance-errors';
+import { useRouter } from 'expo-router';
+import { useCourseRegistration } from '@/hooks/useCourseRegistration';
+import { isRegistrationQr, registrationErrorMessage } from '@/utils/registration';
 
 interface AttendanceScreenProps {
   onBack?: () => void;
@@ -32,44 +40,76 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
   const [refreshing, setRefreshing] = useState(false);
   
   const { colors } = useThemeTokens();
-  const { token, user } = useAuth();
-  const insets = useSafeAreaInsets();
+  const { token } = useAuth();
+  const router = useRouter();
+  const { register } = useCourseRegistration();
+  const queryClient = useQueryClient();
+  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (successTimerRef.current) {
+        clearTimeout(successTimerRef.current);
+      }
+    };
+  }, []);
+
+  const openCourseList = (title: string, message: string) => {
+    Alert.alert(title, message, [
+      { text: 'Close', style: 'cancel' },
+      { text: 'Open courses', onPress: () => router.push('/(main)/hub/register-course') },
+    ]);
+  };
+
+  /** The student scanned a course registration code here: register them instead. */
+  const registerFromScan = async (qrCode: string) => {
+    setIsProcessing(true);
+    try {
+      const { already_registered } = await register({ qr_code: qrCode });
+      Alert.alert(
+        already_registered ? 'Already registered' : 'Registered',
+        already_registered
+          ? 'You are already in this course. For attendance, scan the code shown in class.'
+          : 'This was a course registration code. You can find the course in My Courses.'
+      );
+    } catch (error) {
+      openCourseList('Not registered', registrationErrorMessage(error));
+    } finally {
+      setShowScanner(false);
+      setIsProcessing(false);
+    }
+  };
 
   const handleQRScan = async (qrCode: string) => {
     if (!token) {
       Alert.alert('Error', 'You must be logged in to mark attendance');
       return;
     }
+    if (isRegistrationQr(qrCode)) {
+      await registerFromScan(qrCode);
+      return;
+    }
 
     setIsProcessing(true);
     try {
       const response = await markAttendanceQR(token, qrCode);
+      invalidateAttendanceInClient(queryClient);
       setLastAttendance(response);
       setShowScanner(false);
       setShowSuccess(true);
       
       // Auto-hide success modal after 3 seconds
-      setTimeout(() => {
+      if (successTimerRef.current) clearTimeout(successTimerRef.current);
+      successTimerRef.current = setTimeout(() => {
         setShowSuccess(false);
       }, 3000);
       
     } catch (error: any) {
       setShowScanner(false);
-      
-      // Handle specific error cases
-      const errorMessage = error.message || 'Failed to mark attendance';
-      
-      if (errorMessage.includes('invalid_qr_payload')) {
-        Alert.alert('Invalid QR Code', 'This QR code is not valid for attendance tracking.');
-      } else if (errorMessage.includes('not_found')) {
-        Alert.alert('Not Found', 'The course or event associated with this QR code was not found.');
-      } else if (errorMessage.includes('student_profile_not_found')) {
-        Alert.alert('Profile Error', 'Student profile not found. Please complete your profile first.');
-      } else if (errorMessage.includes('duplicate')) {
-        Alert.alert('Already Marked', 'Your attendance has already been recorded for this session.');
-      } else {
-        Alert.alert('Error', errorMessage);
-      }
+      const { title, message } = formatAttendanceError(error);
+      // An old printed course code: it names a course, not a run, so the student picks from the list.
+      if (isRegistrationCodeError(error)) openCourseList(title, message);
+      else Alert.alert(title, message);
     } finally {
       setIsProcessing(false);
     }
@@ -86,17 +126,10 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    
-    // Simulate refresh action - you can add actual data loading here
-    // For example, reload attendance history, user data, etc.
     try {
-      // Add any refresh logic here, such as:
-      // - Reload user profile
-      // - Refresh attendance history
-      // - Clear any cached data
-      await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate network request
-    } catch (error) {
-      console.log('Refresh failed:', error);
+      await invalidateAttendanceCaches(queryClient);
+    } catch {
+      // Refresh errors are surfaced by the consuming queries
     } finally {
       setRefreshing(false);
     }
@@ -104,19 +137,15 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top }]}>
-        {onBack && (
-          <TouchableOpacity style={styles.backButton} onPress={onBack}>
-            <Ionicons name="arrow-back" size={24} color={colors.primary} />
-          </TouchableOpacity>
-        )}
-        <Text style={[styles.headerTitle, { color: colors.primary }]}>Attendance</Text>
-        <View style={{ width: 24 }} />
-      </View>
+      <ProfessionalHeader
+        title="Attendance"
+        subtitle="Scan a live class, event, or registration QR"
+        icon="qr-code-outline"
+        onBack={onBack}
+      />
 
       {/* Main Content */}
-      <ScrollView 
+      <ScrollView
         style={styles.content}
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
@@ -124,36 +153,41 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            colors={[colors.accent]}
-            tintColor={colors.accent}
+            colors={[colors.primary]}
+            tintColor={colors.primary}
           />
         }
       >
-        {/* QR Scanner Card */}
-        <View style={[styles.card, { backgroundColor: colors.surface }]}>
+        {/* High-contrast QR Scanner Card */}
+        <View style={[styles.card, { backgroundColor: colors.surfaceElevated }]}>
           <LinearGradient
-            colors={[colors.accent, colors.primaryHover]}
+            colors={[colors.forest, colors.brandEmphasis]}
             style={styles.cardGradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
           >
             <View style={styles.cardContent}>
-              <Ionicons name="qr-code" size={64} color={colors.surface} />
-              <Text style={[styles.cardTitle, { color: colors.surface }]}>
+              <Ionicons name="qr-code" size={64} color="#FFFFFF" />
+              <Text style={[styles.cardTitle, { color: '#FFFFFF' }]}>
                 Scan QR Code
               </Text>
-              <Text style={[styles.cardDescription, { color: colors.surface }]}>
-                Scan the QR code provided by your instructor to mark your attendance
+              <Text style={[styles.cardDescription, { color: 'rgba(255,255,255,0.88)' }]}>
+                Scan the live QR code shown by staff to mark attendance, or a course registration QR to enroll
               </Text>
               <TouchableOpacity
-                style={[styles.scanButton, { backgroundColor: colors.surface }]}
+                accessibilityRole="button"
+                accessibilityLabel="Start scanning QR code"
+                accessibilityState={{ disabled: isProcessing, busy: isProcessing }}
+                style={[styles.scanButton, { backgroundColor: '#FFFFFF', minHeight: 48 }]}
                 onPress={handleStartScan}
                 disabled={isProcessing}
               >
                 {isProcessing ? (
-                  <ActivityIndicator size="small" color={colors.accent} />
+                  <ActivityIndicator size="small" color={colors.forest} />
                 ) : (
                   <>
-                    <Ionicons name="camera" size={20} color={colors.accent} />
-                    <Text style={[styles.scanButtonText, { color: colors.accent }]}>
+                    <Ionicons name="camera" size={20} color={colors.forest} />
+                    <Text style={[styles.scanButtonText, { color: colors.forest }]}>
                       Start Scanning
                     </Text>
                   </>
@@ -216,7 +250,7 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
             <View style={styles.instructionItem}>
               <Ionicons name="ellipse" size={6} color={colors.textSubtle} />
               <Text style={[styles.instructionText, { color: colors.textSubtle }]}>
-                QR codes should be in format: "course:123" or "event:456"
+                Attendance QR codes rotate every ~20 seconds — scan the live screen shown by staff. Course registration codes start with &quot;run:&quot;.
               </Text>
             </View>
           </View>

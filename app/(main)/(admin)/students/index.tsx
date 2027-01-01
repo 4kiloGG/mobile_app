@@ -1,131 +1,264 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, ActivityIndicator, FlatList, Share, Switch } from 'react-native';
-import { useThemeTokens } from '@/contexts/ThemeContext';
-import { useAuth } from '@/contexts/AuthContext';
-import { listStudents } from '@/services/families';
-import TextField from '@/components/primitives/TextField';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, RefreshControl, Share, Switch, View } from 'react-native';
+import { useRouter } from 'expo-router';
+
+import { LoadError } from '@/components/composite/LoadError';
 import Button from '@/components/primitives/Button';
 import Card from '@/components/primitives/Card';
+import { EmptyState } from '@/components/primitives/EmptyState';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import { SearchBar } from '@/components/primitives/SearchBar';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
+import { StatusBadge } from '@/components/primitives/StatusBadge';
+import TextField from '@/components/primitives/TextField';
+import { Typography } from '@/components/primitives/Typography';
+import { useAuth } from '@/contexts/AuthContext';
+import { useThemeTokens } from '@/contexts/ThemeContext';
+import { listStudents } from '@/services/families';
+import { formatMemberIdentity } from '@/utils/ethiopian-calendar';
 
-type Row = { id: string; full_name?: string | null; department?: string | null; academic_year?: string | null };
+type Row = {
+  id: string;
+  member_id?: string | null;
+  full_name?: string | null;
+  department?: string | null;
+  academic_year?: string | null;
+  batch_year?: number | null;
+  joined_on?: string | null;
+  year_of_study?: number | null;
+};
 
 export default function AdminStudentsScreen() {
+  const router = useRouter();
   const { token } = useAuth();
-  const { colors } = useThemeTokens();
+  const { colors, spacing } = useThemeTokens();
   const [search, setSearch] = useState('');
   const [department, setDepartment] = useState<string | undefined>();
-  const [academicYear, setAcademicYear] = useState<string | undefined>();
+  const [batchYearInput, setBatchYearInput] = useState('');
   const [unassignedOnly, setUnassignedOnly] = useState(false);
   const [items, setItems] = useState<Row[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const cursorRef = useRef<string | null>(null);
+  const loadingMoreRef = useRef(false);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchPage = useCallback(async (reset = false) => {
-    if (!token) return;
-    if (reset) {
-      setCursor(null);
-      setItems([]);
-      setLoading(true);
-    } else {
-      setLoadingMore(true);
-    }
-    try {
-      const res = await listStudents(token, {
-        search: search || undefined,
-        department: department || undefined,
-        academic_year: academicYear || undefined,
-        limit: 50,
-        cursor: reset ? undefined : cursor || undefined,
-        // backend supports unassigned_only; pass-through
-        // @ts-expect-error service typing may not include it yet
-        unassigned_only: unassignedOnly,
-      });
-      const page: Row[] = res?.items || [];
-      setItems(prev => (reset ? page : [...prev, ...page]));
-      setCursor(res?.next_cursor ?? null);
-    } catch (e: any) {
-      setError(e?.message || 'Failed to load students');
-    } finally {
-      setLoading(false);
-      setLoadingMore(false);
-    }
-  }, [token, search, department, academicYear, cursor]);
+  const parsedBatchYear = useMemo(() => {
+    const trimmed = batchYearInput.trim();
+    if (!/^\d{4}$/.test(trimmed)) return undefined;
+    return Number(trimmed);
+  }, [batchYearInput]);
 
-  // Unassigned filter done client-side using existing fields; if backend supports, wire its param later.
-  const filtered = useMemo(() => items, [items]);
+  const fetchPage = useCallback(
+    async (
+      reset = false,
+      overrides?: {
+        search?: string;
+        department?: string | undefined;
+        batchYear?: number | undefined;
+        unassignedOnly?: boolean;
+      },
+      isRefresh = false,
+    ) => {
+      if (!token) return;
+      if (!reset && (loadingMoreRef.current || !cursorRef.current)) return;
+
+      const activeSearch = overrides?.search ?? search;
+      const activeDept = overrides && 'department' in overrides ? overrides.department : department;
+      const activeBatch = overrides && 'batchYear' in overrides ? overrides.batchYear : parsedBatchYear;
+      const activeUnassigned = overrides?.unassignedOnly ?? unassignedOnly;
+
+      if (reset) {
+        cursorRef.current = null;
+        if (isRefresh) setRefreshing(true);
+        else setLoading(true);
+      } else {
+        loadingMoreRef.current = true;
+        setLoadingMore(true);
+      }
+
+      try {
+        const res = await listStudents(token, {
+          search: activeSearch || undefined,
+          department: activeDept || undefined,
+          batch_year: activeBatch,
+          unassigned_only: activeUnassigned,
+          limit: 50,
+          cursor: reset ? undefined : cursorRef.current || undefined,
+        });
+        const page: Row[] = res?.items || [];
+        setItems(prev => (reset ? page : [...prev, ...page]));
+        cursorRef.current = res?.next_cursor ?? null;
+        setHasMore(Boolean(res?.next_cursor));
+        setError(null);
+      } catch (e: any) {
+        setError(e?.message || 'Failed to load students');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+        setLoadingMore(false);
+        loadingMoreRef.current = false;
+      }
+    },
+    [token, search, department, parsedBatchYear, unassignedOnly],
+  );
 
   useEffect(() => {
-    let mounted = true;
-    (async () => {
-      if (!mounted) return;
-      await fetchPage(true);
-    })();
-    return () => { mounted = false; };
+    void fetchPage(true);
   }, [fetchPage]);
 
-  const onEndReached = () => {
-    if (!loading && !loadingMore && cursor) fetchPage(false);
-  };
+  const onEndReached = useCallback(() => {
+    if (!loading && !loadingMore && hasMore) {
+      void fetchPage(false);
+    }
+  }, [loading, loadingMore, hasMore, fetchPage]);
 
-  const onExport = async () => {
-    const rows = filtered.filter(r => (unassignedOnly ? true : true));
-    const header = ['id', 'full_name', 'department', 'academic_year'];
-    const body = rows.map(r => [r.id, r.full_name || '', r.department || '', r.academic_year || ''].join(','));
+  const handleReset = useCallback(() => {
+    setSearch('');
+    setDepartment(undefined);
+    setBatchYearInput('');
+    setUnassignedOnly(false);
+  }, []);
+
+  const onExport = useCallback(async () => {
+    const header = ['id', 'member_id', 'full_name', 'department', 'batch_year', 'joined_on', 'year_of_study'];
+    const body = items.map(r =>
+      [
+        r.id,
+        r.member_id || '',
+        r.full_name || '',
+        r.department || '',
+        r.batch_year ?? '',
+        r.joined_on || '',
+        r.year_of_study ?? '',
+      ].join(','),
+    );
     const csv = [header.join(','), ...body].join('\n');
     try {
       await Share.share({ message: csv });
-    } catch {}
-  };
+    } catch {
+      // User dismissed share sheet
+    }
+  }, [items]);
+
+  const renderItem = useCallback(
+    ({ item }: { item: Row }) => {
+      const identity = formatMemberIdentity(
+        item.member_id,
+        item.batch_year,
+        item.year_of_study,
+        item.academic_year,
+      );
+      return (
+        <Card padded style={{ marginBottom: 12, borderColor: colors.borderSubtle, borderWidth: 1, gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <Typography
+              variant="bodyMd"
+              style={{ color: colors.charcoal, fontFamily: 'Inter_600SemiBold', flex: 1 }}
+            >
+              {item.full_name || item.id}
+            </Typography>
+            {item.batch_year != null ? (
+              <StatusBadge label={`Batch ${item.batch_year}`} tone="info" />
+            ) : null}
+          </View>
+          <Typography variant="bodySmMuted">
+            {[item.department, identity].filter(Boolean).join(' • ')}
+          </Typography>
+        </Card>
+      );
+    },
+    [colors],
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ padding: 16 }}>
-        <TextField placeholder="Search name" value={search} onChangeText={setSearch} autoCapitalize="words" />
-        <View style={{ height: 12 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ color: colors.textMuted }}>Unassigned only</Text>
-          <Switch value={unassignedOnly} onValueChange={setUnassignedOnly} />
-        </View>
-        <View style={{ height: 12 }} />
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Button title="Apply" variant="outline" onPress={() => fetchPage(true)} />
-          <Button title="Reset" variant="ghost" onPress={() => { setSearch(''); setDepartment(undefined); setAcademicYear(undefined); setUnassignedOnly(false); fetchPage(true); }} />
-          <Button title="Export CSV" onPress={onExport} />
-        </View>
-      </View>
-      {loading ? (
-        <View style={{ flex:1, alignItems:'center', justifyContent:'center' }}>
-          <ActivityIndicator />
-        </View>
-      ) : error ? (
-        <View style={{ padding:16 }}>
-          <Text style={{ color: colors.danger }}>{error}</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={filtered}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
-          onEndReachedThreshold={0.5}
-          onEndReached={onEndReached}
-          ListEmptyComponent={
-            <View style={{ flex:1, alignItems:'center', justifyContent:'center', paddingTop: 40 }}>
-              <Card padded style={{ width: '90%', borderColor: colors.borderSubtle, borderWidth: 1 }}>
-                <Text style={{ color: colors.textMuted, textAlign: 'center' }}>No students found.</Text>
-              </Card>
+      <ProfessionalHeader
+        title="Students"
+        subtitle="Search, filter & export fellowship members"
+        icon="people-outline"
+        onBack={typeof router?.back === 'function' ? () => router.back() : undefined}
+      />
+
+      <FlatList<Row>
+        data={items}
+        keyExtractor={item => item.id}
+        renderItem={renderItem}
+        contentContainerStyle={{
+          padding: spacing[4],
+          paddingBottom: 112,
+          flexGrow: 1,
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void fetchPage(true, undefined, true)}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+        onEndReachedThreshold={0.5}
+        onEndReached={onEndReached}
+        ListHeaderComponent={
+          <View style={{ gap: 12, marginBottom: 16 }}>
+            <SearchBar
+              placeholder="Search name or member ID"
+              accessibilityLabel="Search students"
+              value={search}
+              onChangeText={setSearch}
+            />
+            <TextField
+              placeholder="Batch year (E.C., e.g. 2016)"
+              value={batchYearInput}
+              onChangeText={setBatchYearInput}
+              keyboardType="numeric"
+            />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
+              <Typography variant="bodySmMuted">Unassigned only</Typography>
+              <Switch
+                accessibilityLabel="Show unassigned students only"
+                value={unassignedOnly}
+                onValueChange={setUnassignedOnly}
+              />
             </View>
-          }
-          renderItem={({ item }) => (
-            <Card padded style={{ marginBottom: 12, borderColor: colors.borderSubtle, borderWidth: 1 }}>
-              <Text style={{ color: colors.charcoal, fontWeight: '600' }}>{item.full_name || item.id}</Text>
-              <Text style={{ color: colors.textMuted }}>{[item.department, item.academic_year].filter(Boolean).join(' • ')}</Text>
-            </Card>
-          )}
-          ListFooterComponent={loadingMore ? <ActivityIndicator /> : null}
-        />
-      )}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <Button title="Add student" size="sm" onPress={() => router.push('/students/add')} />
+              <Button title="Apply" size="sm" variant="outline" onPress={() => void fetchPage(true)} />
+              <Button title="Reset" size="sm" variant="ghost" onPress={handleReset} />
+              <Button title="Export CSV" size="sm" variant="outline" onPress={() => void onExport()} />
+            </View>
+          </View>
+        }
+        ListEmptyComponent={
+          loading ? (
+            <ListSkeleton count={4} />
+          ) : error ? (
+            <LoadError message={error} onRetry={() => void fetchPage(true)} />
+          ) : (
+            <EmptyState
+              compact
+              icon="people-outline"
+              title="No Students Found"
+              description="Try adjusting your search or filter criteria."
+              action={
+                <Button title="Reset filters" variant="outline" onPress={handleReset} />
+              }
+            />
+          )
+        }
+        ListFooterComponent={
+          loadingMore ? (
+            <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+              <ActivityIndicator size="small" color={colors.primary} />
+            </View>
+          ) : null
+        }
+        removeClippedSubviews
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      />
     </View>
   );
 }

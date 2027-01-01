@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { formatRelativeTime } from '@/utils/relative-time';
+import AttendedBadge from '@/components/composite/events/AttendedBadge';
 
 interface Props {
   title: string;
@@ -14,6 +15,8 @@ interface Props {
   description?: string;
   onPress: () => void;
   loading?: boolean;
+  /** From the API (`attended`): whether the signed-in student checked in to this event. */
+  attended?: boolean;
 }
 
 const gradientColors = [
@@ -32,6 +35,7 @@ export const EnhancedEventCard: React.FC<Props> = ({
   description,
   onPress,
   loading = false,
+  attended = false,
 }) => {
   const { colors } = useThemeTokens();
   const scaleAnim = useRef(new Animated.Value(1)).current;
@@ -198,6 +202,8 @@ export const EnhancedEventCard: React.FC<Props> = ({
                 {description}
               </Typography>
             )}
+
+            {attended && <AttendedBadge compact />}
 
             {/* Action Indicator */}
             <View style={{

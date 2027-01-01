@@ -2,6 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+
 import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 
@@ -10,33 +11,37 @@ interface EmptyStateProps {
   title: string;
   description: string;
   action?: React.ReactNode;
+  compact?: boolean;
 }
 
-export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
+export function EmptyState({ icon, title, description, action, compact = false }: EmptyStateProps) {
   const { colors } = useThemeTokens();
 
   return (
-    <View style={{
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: 40,
-      paddingVertical: 60,
-    }}>
+    <View
+      accessibilityRole="summary"
+      style={{
+        flex: compact ? undefined : 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: compact ? 24 : 36,
+        paddingVertical: compact ? 28 : 56,
+      }}
+    >
       <LinearGradient
-        colors={[colors.primary, colors.brandEmphasis]}
+        colors={[colors.forest, colors.brandEmphasis]}
         style={{
-          width: 64,
-          height: 64,
-          borderRadius: 32,
+          width: compact ? 52 : 64,
+          height: compact ? 52 : 64,
+          borderRadius: compact ? 26 : 32,
           alignItems: 'center',
           justifyContent: 'center',
-          marginBottom: 24,
+          marginBottom: compact ? 16 : 24,
         }}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
-        <Ionicons name={icon} size={32} color="white" />
+        <Ionicons name={icon} size={compact ? 24 : 30} color="#FFFFFF" />
       </LinearGradient>
 
       <Typography
@@ -58,7 +63,7 @@ export function EmptyState({ icon, title, description, action }: EmptyStateProps
           fontFamily: 'Inter_400Regular',
           textAlign: 'center',
           lineHeight: 22,
-          marginBottom: 32,
+          marginBottom: action ? (compact ? 20 : 28) : 0,
         }}
       >
         {description}
@@ -68,3 +73,5 @@ export function EmptyState({ icon, title, description, action }: EmptyStateProps
     </View>
   );
 }
+
+export default EmptyState;

@@ -1,56 +1,107 @@
-
 import React from 'react';
-import { View, Text, Pressable, Image, Dimensions } from 'react-native';
+import { Image, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/primitives/Button';
+import { Typography } from '@/components/primitives/Typography';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 
 const illustration = require('../assets/images/splash-icon.png');
 
 export default function WelcomeScreen() {
   const router = useRouter();
+  const { colors, radii, spacing } = useThemeTokens();
+  const insets = useSafeAreaInsets();
+
   return (
-  <View className="flex-1 bg-surface">
-      {/* Top Illustration Section */}
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <LinearGradient
-        colors={['#03291F', '#03291F', '#064434']}
-        start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-        className="flex-[0.55] items-center justify-center pt-12 px-6"
+        colors={[colors.forest, colors.brandEmphasis, '#064434']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{
+          flex: 0.55,
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingTop: insets.top + 32,
+          paddingHorizontal: spacing?.[6] ?? 24,
+        }}
       >
         <Image
           source={illustration}
           resizeMode="contain"
-          className="w-full h-full"
-          style={{ maxHeight: 320 }}
+          accessibilityLabel="Gibi Gubae logo"
+          style={{ width: '100%', height: '100%', maxHeight: 320 }}
         />
       </LinearGradient>
 
-      {/* Bottom Card Section */}
-      <View className="flex-1 -mt-4 rounded-t-3xl bg-white px-6 pt-10 pb-8 shadow-2xl border-t border-lemongrass/30">
-        <View className="items-center mb-6">
-          <View className="h-1.5 w-16 bg-lemongrass/60 rounded-full mb-4" />
-          <Text className="text-2xl font-bold text-forest mb-3 tracking-tight text-center">Discover Gibi Gubae</Text>
-          <Text className="text-charcoal/60 text-sm leading-relaxed text-center">Your unified hub for students, leaders and admins. Smart, secure and beautifully simple.</Text>
+      <View
+        style={{
+          flex: 0.45,
+          marginTop: -16,
+          borderTopLeftRadius: radii?.xl ?? 24,
+          borderTopRightRadius: radii?.xl ?? 24,
+          backgroundColor: colors.surface,
+          borderTopWidth: 1,
+          borderTopColor: colors.borderSubtle,
+          paddingHorizontal: spacing?.[6] ?? 24,
+          paddingTop: spacing?.[8] ?? 32,
+          paddingBottom: Math.max(insets.bottom + 16, 28),
+          justifyContent: 'space-between',
+        }}
+      >
+        <View style={{ alignItems: 'center' }}>
+          <View
+            style={{
+              height: 5,
+              width: 56,
+              borderRadius: 3,
+              backgroundColor: colors.borderSubtle,
+              marginBottom: 20,
+            }}
+          />
+          <Typography
+            variant="headingLg"
+            accessibilityRole="header"
+            style={{
+              color: colors.charcoal,
+              textAlign: 'center',
+              marginBottom: 12,
+              fontFamily: 'Inter_700Bold',
+            }}
+          >
+            Discover Gibi Gubae
+          </Typography>
+          <Typography
+            variant="body"
+            style={{
+              color: colors.textMuted,
+              textAlign: 'center',
+              lineHeight: 22,
+            }}
+          >
+            Your unified hub for students, leaders and admins. Smart, secure and beautifully simple.
+          </Typography>
         </View>
 
-        <Pressable
-          onPress={() => router.push('/(auth)/registration')}
-          className="bg-forest active:bg-forest/90 rounded-xl py-4 items-center shadow-xl shadow-forest/30 mb-4"
-        >
-          <Text className="text-white text-base font-semibold tracking-wide">Get Started</Text>
-        </Pressable>
-
-        <Pressable onPress={() => router.push('/(auth)/login')} className="py-3 items-center">
-          <Text className="text-forest font-medium">I already have an account</Text>
-        </Pressable>
-
-        {/* Pagination Dots (placeholder for future slides) */}
-        <View className="flex-row justify-center items-center mt-4 space-x-2">
-          <View className="w-2 h-2 rounded-full bg-forest" />
-          <View className="w-2 h-2 rounded-full bg-gray-300" />
-          <View className="w-2 h-2 rounded-full bg-gray-300" />
+        <View style={{ gap: 12 }}>
+          <Button
+            title="Get Started"
+            variant="solid"
+            size="lg"
+            fullWidth
+            onPress={() => router.push('/(auth)/registration')}
+          />
+          <Button
+            title="I already have an account"
+            variant="outline"
+            size="md"
+            fullWidth
+            onPress={() => router.push('/(auth)/login')}
+          />
         </View>
-        {/* <Text className="text-center text-[10px] text-gray-400 mt-6">© {new Date().getFullYear()} Gibi Gubae</Text> */}
       </View>
     </View>
   );

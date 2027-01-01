@@ -218,6 +218,19 @@ export function BlogPostContent({
           size="md"
           showCounts={true}
         />
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Ionicons name="chatbubble-outline" size={16} color={colors.textMuted} />
+          <Typography
+            variant="bodySm"
+            style={{
+              color: colors.textMuted,
+              fontFamily: 'Inter_500Medium',
+              marginLeft: 6,
+            }}
+          >
+            {post.comment_count ?? 0}
+          </Typography>
+        </View>
       </View>
     </View>
   );

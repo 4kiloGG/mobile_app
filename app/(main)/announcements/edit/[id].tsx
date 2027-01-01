@@ -8,7 +8,10 @@ import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/primitives/Toast';
 import AnnouncementEditor from '@/components/composite/AnnouncementEditor';
-import { updateAnnouncement } from '@/services/announcements/announcementsAdmin';
+import { useQueryClient } from '@tanstack/react-query';
+import { useConfirmDelete } from '@/hooks/useConfirmDelete';
+import { contentKeys } from '@/services/cache/keys-content';
+import { updateAnnouncement, deleteAnnouncement } from '@/services/announcements/announcementsAdmin';
 import { getAnnouncement, Announcement } from '@/services/announcements/announcements';
 
 export default function EditAnnouncementScreen() {
@@ -17,6 +20,7 @@ export default function EditAnnouncementScreen() {
   const router = useRouter();
   const { colors } = useThemeTokens();
   const { show } = useToast();
+  const client = useQueryClient();
   
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
   const [loading, setLoading] = useState(true);
@@ -51,6 +55,7 @@ export default function EditAnnouncementScreen() {
 
     try {
       await updateAnnouncement(announcement.id, announcementData, token);
+      void client.invalidateQueries({ queryKey: contentKeys.announcements.all });
       show('Announcement updated successfully!', 'success');
       router.back();
     } catch (error) {
@@ -63,10 +68,13 @@ export default function EditAnnouncementScreen() {
     router.back();
   };
 
-  const handleDelete = () => {
-    // TODO: Implement delete functionality
-    show('Delete functionality coming soon', 'info');
-  };
+  const { confirmDelete, deleting } = useConfirmDelete({
+    title: 'Delete Announcement',
+    message: 'Are you sure you want to delete this announcement? This action cannot be undone.',
+    remove: () => deleteAnnouncement(id!, token!),
+    listKey: contentKeys.announcements.lists(),
+    onDeleted: () => router.replace('/announcements'),
+  });
 
   if (loading) {
     return (
@@ -103,7 +111,9 @@ export default function EditAnnouncementScreen() {
         onBack={handleBack}
         rightActions={
           <Pressable
-            onPress={handleDelete}
+            onPress={confirmDelete}
+            disabled={deleting}
+            accessibilityLabel="Delete"
             style={{
               width: 40,
               height: 40,

@@ -41,16 +41,55 @@ export async function getFamilyMembers(token: string, familyId: string) {
   try { return apiFamilyMembersResponseSchema.parse(raw); } catch { return raw; }
 }
 
-export async function listStudents(token: string, params: { search?: string; department?: string; academic_year?: string; limit?: number; cursor?: string } = {}) {
+export async function listStudents(
+  token: string,
+  params: {
+    search?: string;
+    department?: string;
+    academic_year?: string;
+    batch_year?: number;
+    account_status?: string;
+    unassigned_only?: boolean;
+    limit?: number;
+    cursor?: string;
+  } = {}
+) {
   const q: string[] = [];
   if (params.search) q.push(`search=${encodeURIComponent(params.search)}`);
   if (params.department) q.push(`department=${encodeURIComponent(params.department)}`);
   if (params.academic_year) q.push(`academic_year=${encodeURIComponent(params.academic_year)}`);
+  if (params.batch_year != null) q.push(`batch_year=${encodeURIComponent(String(params.batch_year))}`);
+  if (params.account_status) q.push(`account_status=${encodeURIComponent(params.account_status)}`);
+  if (params.unassigned_only) q.push('unassigned_only=true');
   if (params.limit) q.push(`limit=${params.limit}`);
   if (params.cursor) q.push(`cursor=${encodeURIComponent(params.cursor)}`);
   const qs = q.length ? `?${q.join('&')}` : '';
   const raw = await apiGet<StudentsListResponse>(`/students/${qs}`, token);
   try { return studentsListResponseSchema.parse(raw); } catch { return raw; }
+}
+
+export async function listAllStudents(
+  token: string,
+  params: Omit<NonNullable<Parameters<typeof listStudents>[1]>, 'cursor' | 'limit'> & { pageSize?: number } = {}
+): Promise<StudentsListResponse['items']> {
+  const { pageSize = 200, ...rest } = params;
+  const items: StudentsListResponse['items'] = [];
+  const seenCursors = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    if (cursor) {
+      if (seenCursors.has(cursor)) break;
+      seenCursors.add(cursor);
+    }
+    const page = await listStudents(token, { ...rest, limit: pageSize, cursor });
+    items.push(...(page?.items ?? []));
+    cursor = page?.next_cursor || undefined;
+  } while (cursor);
+  return items;
+}
+
+export async function listAllUnassignedStudents(token: string, search?: string) {
+  return listAllStudents(token, { unassigned_only: true, search, pageSize: 100 });
 }
 
 // Placeholder leader candidates endpoints (D2)

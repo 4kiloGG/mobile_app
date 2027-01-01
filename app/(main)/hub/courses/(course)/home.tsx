@@ -1,17 +1,21 @@
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo, useEffect, useRef } from 'react';
-import { View, Text, ActivityIndicator, TouchableOpacity, ScrollView } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
-import { useThemeTokens } from '@/contexts/ThemeContext';
-import { useCourseContext } from '@/contexts/CourseContext';
-import type { CourseResourceItem } from '@/contexts/CourseContext';
+import { LoadError } from '@/components/composite/LoadError';
+import { Button } from '@/components/primitives/Button';
 import Card from '@/components/primitives/Card';
-import OfferingSummaryCard from '../components/OfferingSummaryCard';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
+import { Typography } from '@/components/primitives/Typography';
+import { useAuth } from '@/contexts/AuthContext';
+import { useCourseContext } from '@/contexts/CourseContext';
+import { useThemeTokens } from '@/contexts/ThemeContext';
+import { getCourseOfferings } from '@/services/courses';
 import AttendanceWindowCard from '../components/AttendanceWindowCard';
+import OfferingSummaryCard from '../components/OfferingSummaryCard';
 import { WeekBrowser } from '../components/WeekBrowser';
 import type { WeekBrowserResourceSelection } from '../components/WeekBrowser';
-import { useAuth } from '@/contexts/AuthContext';
-import { getCourseOfferings } from '@/services/courses';
 
 export default function CourseHomeTab() {
   const {
@@ -19,7 +23,7 @@ export default function CourseHomeTab() {
     title,
     offeringId: offeringIdParam,
   } = useLocalSearchParams<{ courseId?: string; title?: string; offeringId?: string }>();
-  const { colors } = useThemeTokens();
+  const { colors, spacing } = useThemeTokens();
   const router = useRouter();
   const { token } = useAuth();
   const {
@@ -38,13 +42,12 @@ export default function CourseHomeTab() {
     windowStatusRange,
     weeklyModules,
     hasWeeks,
-  // resources, // moved to Resources tab exclusively
-  // hasResources,
   } = useCourseContext();
 
   const resolvedCourseId = courseIdParam ?? activeCourseId ?? null;
   const resolvedOfferingId = offeringIdParam ?? activeOfferingId ?? null;
   const awaitingHydration = !hydrated && !offeringIdParam;
+  const horizontalPad = spacing?.[4] ?? 16;
 
   useEffect(() => {
     if (resolvedCourseId && resolvedCourseId !== activeCourseId) {
@@ -75,7 +78,6 @@ export default function CourseHomeTab() {
           setOffering(list[0].id);
         }
       } catch (e) {
-        // soft-fail: keep UI as-is
         console.warn('[CourseHomeTab] auto-select offering failed:', (e as any)?.message ?? e);
       }
     };
@@ -83,10 +85,7 @@ export default function CourseHomeTab() {
   }, [resolvedCourseId, resolvedOfferingId, setOffering, token]);
 
   const handleSessionPress = useCallback((sessionId: string) => {
-    if (!resolvedOfferingId) {
-      return;
-    }
-
+    if (!resolvedOfferingId) return;
     router.push({
       pathname: '/(main)/hub/courses/session-detail',
       params: { offeringId: resolvedOfferingId, sessionId, courseId: resolvedCourseId ?? '' },
@@ -104,83 +103,88 @@ export default function CourseHomeTab() {
     });
   }, [resolvedCourseId, resolvedOfferingId, router]);
 
-  const handleWeekQuizPress = useCallback((payload: { weekId: string; quizId: string; weekNumber: number }) => {
-    router.push({
-      pathname: '/(main)/hub/courses/week-quiz',
-      params: {
-        weekId: payload.weekId,
-        quizId: payload.quizId,
-        weekNumber: String(payload.weekNumber),
-        offeringId: resolvedOfferingId ?? undefined,
-        courseId: resolvedCourseId ?? undefined,
-      },
-    });
-  }, [resolvedCourseId, resolvedOfferingId, router]);
-
   const scheduleErrorMessage = scheduleError?.message ?? null;
   const screenTitle = useMemo(() => title ?? 'Course Overview', [title]);
   const isLoading = scheduleLoading || offeringLoading;
 
-  if (awaitingHydration) {
+  if (awaitingHydration || (isLoading && !offering && !hasWeeks)) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
-        <ActivityIndicator />
-      </View>
-    );
-  }
-
-  if (isLoading) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
-        <ActivityIndicator />
+      <View style={{ flex: 1, backgroundColor: colors.bg, padding: horizontalPad }}>
+        <ListSkeleton count={3} />
       </View>
     );
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <Text style={{ fontSize: 20, fontWeight: '600', color: colors.charcoal }}>{screenTitle}</Text>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ padding: horizontalPad, gap: 16, paddingBottom: 48 }}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={isLoading}
+          onRefresh={handleRefreshSchedule}
+          tintColor={colors.primary}
+          colors={[colors.primary]}
+        />
+      }
+    >
+      <Typography variant="headingMd" style={{ color: colors.charcoal }}>
+        {screenTitle}
+      </Typography>
 
       <View style={{ gap: 16 }}>
         {resolvedOfferingId && offering ? <OfferingSummaryCard offering={offering} /> : null}
 
         <View style={{ gap: 12 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.charcoal }}>Weekly Modules</Text>
-            <TouchableOpacity
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <Typography variant="headingSm" style={{ color: colors.charcoal }}>
+              Weekly Modules
+            </Typography>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="View schedule detail"
+              hitSlop={8}
               disabled={!resolvedOfferingId}
-              onPress={() => router.push({ pathname: '/(main)/hub/courses/offering-detail', params: { offeringId: resolvedOfferingId ?? undefined } })}
+              onPress={() =>
+                router.push({
+                  pathname: '/(main)/hub/courses/offering-detail',
+                  params: { offeringId: resolvedOfferingId ?? undefined },
+                })
+              }
               style={{ opacity: resolvedOfferingId ? 1 : 0.5 }}
             >
-              <Text style={{ color: colors.primary }}>View schedule detail</Text>
-            </TouchableOpacity>
+              <Typography variant="bodySm" style={{ color: colors.primary, fontFamily: 'Inter_600SemiBold' }}>
+                View schedule detail
+              </Typography>
+            </Pressable>
           </View>
 
           {!resolvedOfferingId ? (
-            <Card padded style={{ borderColor: colors.borderSubtle, borderWidth: 1 }}>
-              <Text style={{ color: colors.charcoal, fontWeight: '600', marginBottom: 6 }}>No schedule selected</Text>
-              <Text style={{ color: colors.textMuted, marginBottom: 8 }}>
+            <Card padded style={{ borderColor: colors.borderSubtle, borderWidth: 1, gap: 10 }}>
+              <Typography variant="headingSm" style={{ color: colors.charcoal }}>
+                No schedule selected
+              </Typography>
+              <Typography variant="bodySmMuted">
                 This course doesn't have an active schedule selected in the new weekly flow. Select one to view weekly modules.
-              </Text>
-              <TouchableOpacity
-                onPress={() => router.push({ pathname: '/(main)/hub/courses/offering-picker', params: { courseId: resolvedCourseId ?? undefined } })}
-                style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.accent }}
-              >
-                <Text style={{ color: colors.bg, fontWeight: '600' }}>Select schedule</Text>
-              </TouchableOpacity>
+              </Typography>
+              <View style={{ alignSelf: 'flex-start' }}>
+                <Button
+                  title="Select schedule"
+                  size="sm"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/(main)/hub/courses/offering-picker',
+                      params: { courseId: resolvedCourseId ?? undefined },
+                    })
+                  }
+                />
+              </View>
             </Card>
           ) : null}
 
           {scheduleErrorMessage && resolvedOfferingId ? (
-            <View style={{ gap: 12, padding: 12, borderRadius: 12, backgroundColor: colors.surfaceAlt }}>
-              <Text style={{ color: colors.textMuted }}>{scheduleErrorMessage}</Text>
-              <TouchableOpacity
-                onPress={handleRefreshSchedule}
-                style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.accent }}
-              >
-                <Text style={{ color: colors.bg, fontWeight: '600' }}>Retry schedule</Text>
-              </TouchableOpacity>
-            </View>
+            <LoadError message={scheduleErrorMessage} onRetry={handleRefreshSchedule} />
           ) : null}
 
           {resolvedOfferingId && !scheduleErrorMessage ? (
@@ -189,7 +193,7 @@ export default function CourseHomeTab() {
                 modules={weeklyModules}
                 onSessionPress={handleSessionPress}
                 onResourcePress={handleModuleResourcePress}
-                onQuizPress={handleWeekQuizPress}
+                onQuizPress={weekId => router.push({ pathname: '/(main)/hub/courses/quiz', params: { weekId } })}
                 isolateActiveWeek
               />
             ) : (
@@ -204,23 +208,56 @@ export default function CourseHomeTab() {
           range={windowStatusRange}
           offeringId={resolvedOfferingId}
           weekId={windowStatus?.week?.week.id ?? null}
+          runId={offering?.run_id ?? null}
+          weekNumber={windowStatus?.week?.week.week_number ?? null}
         />
       </View>
 
       {resolvedOfferingId ? (
-        <TouchableOpacity
-          onPress={() => router.push({ pathname: '/(main)/hub/courses/attendance-history', params: { offeringId: resolvedOfferingId ?? undefined } })}
-          style={{
-            padding: 12,
-            borderRadius: 12,
-            backgroundColor: colors.surfaceAlt,
-          }}
-        >
-          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.charcoal, marginBottom: 4 }}>Attendance History</Text>
-          <Text style={{ color: colors.textMuted }}>
-              Review session participation and manual adjustments once the unified attendance flow is fully enabled.
-          </Text>
-        </TouchableOpacity>
+        <Card padded={false} style={{ overflow: 'hidden', borderColor: colors.borderSubtle, borderWidth: 1 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open attendance history"
+            android_ripple={{ color: colors.surfacePressed }}
+            onPress={() =>
+              router.push({
+                pathname: '/(main)/hub/courses/attendance-history',
+                params: { offeringId: resolvedOfferingId ?? undefined },
+              })
+            }
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              minHeight: 68,
+              paddingHorizontal: 16,
+              paddingVertical: 14,
+              gap: 14,
+              backgroundColor: pressed ? colors.surfaceHover : 'transparent',
+            })}
+          >
+            <View
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                backgroundColor: `${colors.primary}18`,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Typography variant="headingSm" style={{ color: colors.charcoal }}>
+                Attendance History
+              </Typography>
+              <Typography variant="bodySmMuted" style={{ marginTop: 2 }}>
+                Review your past attendance records for this course.
+              </Typography>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
+          </Pressable>
+        </Card>
       ) : null}
     </ScrollView>
   );

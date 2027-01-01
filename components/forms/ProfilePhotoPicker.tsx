@@ -66,11 +66,9 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
           : undefined;
 
         if (path && url) {
-          console.log('Profile photo uploaded successfully. Public URL:', url);
           try {
             const signedResponse = await getProfilePhotoSignedUrl(token!, 3600);
             if (signedResponse.url) {
-              console.log('✅ Using signed URL (more reliable):', signedResponse.url);
               onChange({ path, url: signedResponse.url });
             } else {
               onChange({ path, url });
@@ -80,10 +78,10 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
             onChange({ path, url });
           }
         } else {
-          onChange(path ? { path, url: path } : previousValue);
+          onChange(path ? { path, url: path } : (previousValue ?? null));
         }
       } catch (uploadErr: any) {
-        onChange(previousValue);
+        onChange(previousValue ?? null);
         setError(uploadErr?.message || 'Failed to update photo');
       } finally {
         setLoading(false);
@@ -124,7 +122,7 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
       }
       console.log('✅ Permission granted, opening image picker...');
       const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: [ImagePicker.MediaType.Images],
+        mediaTypes: ['images'],
         allowsMultipleSelection: false,
         allowsEditing: true, // let user crop
         aspect: [1, 1],     // enforce square avatar
@@ -141,7 +139,6 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
         setError('Unable to read selected image');
         return;
       }
-      console.log('✅ Image selected:', { uri: asset.uri.substring(0, 50) + '...', fileName: asset.fileName, fileSize: asset.fileSize });
       if (asset.fileSize && asset.fileSize > maxSizeMB * 1024 * 1024) {
         setError(`File exceeds ${maxSizeMB}MB limit`);
         return;
@@ -167,13 +164,11 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
 
         // Update with the final URL from server
         if (path && url) {
-          console.log('Profile photo uploaded successfully. Public URL:', url);
           // Try to get signed URL immediately and use it (public URLs often fail if bucket isn't public)
           // This ensures the image loads even if the bucket isn't configured as public
           try {
             const signedResponse = await getProfilePhotoSignedUrl(token, 3600);
             if (signedResponse.url) {
-              console.log('✅ Using signed URL (more reliable):', signedResponse.url);
               onChange({ path, url: signedResponse.url });
             } else {
               console.warn('Signed URL response missing URL, falling back to public URL');
@@ -187,11 +182,11 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
         } else {
           // If server didn't return URL, try to construct it or use path
           console.warn('Profile photo upload response missing URL:', { path, profile: response.profile });
-          onChange(path ? { path, url: path } : previousValue);
+          onChange(path ? { path, url: path } : (previousValue ?? null));
         }
       } catch (uploadErr: any) {
         // Revert to previous value on error
-        onChange(previousValue);
+        onChange(previousValue ?? null);
         throw uploadErr;
       }
     } catch (err: any) {
@@ -231,7 +226,8 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
             onError={async (e) => {
               console.warn('Failed to load profile image:', value.url, e.nativeEvent.error);
               // If it's a local preview (blob/data URI), don't try signed URL
-              if (value.url.startsWith('data:') || value.url.startsWith('blob:')) {
+              const currentUrl = value?.url;
+              if (!currentUrl || currentUrl.startsWith('data:') || currentUrl.startsWith('blob:')) {
                 return;
               }
 
@@ -243,7 +239,6 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
                   console.log('Attempting to fetch signed URL as fallback...');
                   const signedResponse = await getProfilePhotoSignedUrl(token, 3600);
                   if (signedResponse.url) {
-                    console.log('✅ Using signed URL as fallback:', signedResponse.url);
                     onChange({ ...value, url: signedResponse.url });
                     setError(null);
                     return;

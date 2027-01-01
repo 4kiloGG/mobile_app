@@ -2,6 +2,13 @@ import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
 import CandidateSelectionList from '../../components/composite/family/CandidateSelectionList';
 import { RoleCategory } from '../../components/composite/family/CandidateSelectionList';
+import { ThemeProvider } from '../../contexts/ThemeContext';
+
+// Wrap renders in ThemeProvider because primitives (Card, Typography) call
+// useThemeTokens which requires the context to be present.
+function Wrapper({ children }: { children: React.ReactNode }) {
+  return <ThemeProvider>{children}</ThemeProvider>;
+}
 
 const students = [
   { id: '1', full_name: 'Alice', department: 'ENG', academic_year: '2025' },
@@ -10,22 +17,43 @@ const students = [
 
 describe('CandidateSelectionList exclusivity', () => {
   it('toggles selection and reflects state', () => {
-    const selected = { mother: new Set<string>(), father: new Set<string>(), apostle: new Set<string>() };
+    const selected = {
+      mother: new Set<string>(),
+      father: new Set<string>(),
+      apostle: new Set<string>(),
+    };
+
     const onToggle = jest.fn((id: string, role: RoleCategory) => {
       // mimic exclusivity (remove from all other roles then add to chosen)
-      (['mother','father','apostle'] as RoleCategory[]).forEach(r => selected[r].delete(id));
+      (['mother', 'father', 'apostle'] as RoleCategory[]).forEach(r => selected[r].delete(id));
       selected[role].add(id);
     });
 
     const { getByText, rerender } = render(
-      <CandidateSelectionList students={students} selected={selected} activeRole="mother" onToggle={onToggle} />
+      <Wrapper>
+        <CandidateSelectionList
+          students={students}
+          selected={selected}
+          activeRole="mother"
+          onToggle={onToggle}
+        />
+      </Wrapper>,
     );
 
     fireEvent.press(getByText('Alice'));
     expect(onToggle).toHaveBeenCalledWith('1', 'mother');
 
     // simulate state update by rerendering
-    rerender(<CandidateSelectionList students={students} selected={selected} activeRole="mother" onToggle={onToggle} />);
+    rerender(
+      <Wrapper>
+        <CandidateSelectionList
+          students={students}
+          selected={selected}
+          activeRole="mother"
+          onToggle={onToggle}
+        />
+      </Wrapper>,
+    );
     expect(getByText('Mother')).toBeTruthy();
   });
 });

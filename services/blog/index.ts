@@ -19,8 +19,9 @@ export async function fetchBlogPosts(
   return { items: parsed.data.items, next_cursor: parsed.data.next_cursor ?? null };
 }
 
-export async function fetchBlogPost(slug: string): Promise<BlogPost> {
-  const data = await apiGet(`/blog/posts/${slug}`);
+/** Admins can open drafts too, but only when the token is sent. */
+export async function fetchBlogPost(slug: string, token?: string): Promise<BlogPost> {
+  const data = await apiGet(`/blog/posts/${slug}`, token);
   const parsed = blogPostSchema.safeParse(data);
   if (!parsed.success) throw new Error('invalid_blog_post');
   return parsed.data;

@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import { apiGet, apiPost, apiDelete, apiRequest } from '../api/client';
 import {
+  courseChapterSummarySchema,
   courseWeekDetailSchema,
   courseChapterSessionSummarySchema,
   sessionBlockSchema,
   sessionResourceSchema,
 } from '@/schemas/courses';
 import type {
+  CourseChapterSummary,
   CourseWeekDetail,
   CourseChapterSessionSummary,
   SessionBlock,
@@ -14,6 +16,13 @@ import type {
 } from '@/schemas/courses';
 
 // Payload schemas (mirror backend requests)
+export const createChapterPayloadSchema = z.object({
+  sequence: z.number().int().min(1),
+  title: z.string().min(1),
+  description: z.string().nullable().optional(),
+  learning_objectives: z.array(z.string()).nullable().optional(),
+});
+export type CreateChapterPayload = z.infer<typeof createChapterPayloadSchema>;
 export const createWeekPayloadSchema = z.object({
   week_number: z.number().int().min(1),
   title: z.string().nullable().optional(),
@@ -78,6 +87,18 @@ function parseOrThrow<T>(schema: z.ZodType<T>, payload: unknown, context: string
     throw new Error(`Invalid ${context} response`);
   }
   return parsed.data;
+}
+
+// Chapters ------------------------------------------------------------------
+export async function listChapters(courseId: string, token: string): Promise<CourseChapterSummary[]> {
+  const raw = await apiGet(`/courses/${encodeURIComponent(courseId)}/chapters`, token);
+  return parseOrThrow(z.array(courseChapterSummarySchema), raw, 'listChapters');
+}
+
+export async function createChapter(courseId: string, payload: CreateChapterPayload, token: string): Promise<CourseChapterSummary> {
+  const body = createChapterPayloadSchema.parse(payload);
+  const raw = await apiPost(`/courses/${encodeURIComponent(courseId)}/chapters`, body, token);
+  return parseOrThrow(courseChapterSummarySchema, raw, 'createChapter');
 }
 
 // Weeks ---------------------------------------------------------------------

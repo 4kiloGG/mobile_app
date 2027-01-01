@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { expoPushService, setAuthTokenProvider } from '@/services/expo-push';
 import { useAuth } from '@/contexts/AuthContext';
 import { ExpoPushNotificationData, ExpoPushNotificationDataSchema } from '@/schemas/notifications/notification';
+import { notificationPath } from '@/utils/notification-path';
 
 interface ExpoNotificationContextType {
   // Push notification state
@@ -133,12 +134,10 @@ export function ExpoNotificationProvider({ children }: ExpoNotificationProviderP
    * Handle incoming notification (foreground)
    */
   const handleNotificationReceived = useCallback((notification: Notifications.Notification) => {
-    console.log('📱 Notification received (foreground):', notification);
     
     // Parse notification data
     try {
       const data = ExpoPushNotificationDataSchema.parse(notification.request.content.data || {});
-      console.log('Parsed notification data:', data);
       
       // You can trigger additional actions here, like:
       // - Update in-app notification list
@@ -154,18 +153,16 @@ export function ExpoNotificationProvider({ children }: ExpoNotificationProviderP
    * Handle notification interaction (user tapped)
    */
   const handleNotificationResponse = useCallback((response: Notifications.NotificationResponse) => {
-    console.log('📱 Notification response received:', response);
     
     try {
       const data = ExpoPushNotificationDataSchema.parse(response.notification.request.content.data || {});
-      console.log('Parsed notification response data:', data);
       
       // Handle navigation based on action_url or type
       if (data.action_url) {
         console.log('Navigating to:', data.action_url);
         // Parse the action_url and navigate appropriately
         // This could be a deep link like '/announcements/123' or '/events/456'
-        router.push(data.action_url as any);
+        router.push(notificationPath(data.action_url) as any);
       } else {
         // Default navigation based on type
         switch (data.type) {
@@ -181,6 +178,9 @@ export function ExpoNotificationProvider({ children }: ExpoNotificationProviderP
           case 'security':
             router.push('/(main)/more/settings'); // should be /(main)/more/security
             break;
+          case 'blog':
+          case 'blog_comment':
+          case 'forum_comment':
           case 'social':
             router.push('/(main)/community');
             break;
@@ -243,7 +243,6 @@ export function ExpoNotificationProvider({ children }: ExpoNotificationProviderP
       // Check if app was opened by a notification
       const lastNotificationResponse = await expoPushService.getLastNotificationResponse();
       if (lastNotificationResponse) {
-        console.log('App opened via notification:', lastNotificationResponse);
         handleNotificationResponse(lastNotificationResponse);
       }
 

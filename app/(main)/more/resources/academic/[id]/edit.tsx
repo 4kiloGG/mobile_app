@@ -1,65 +1,134 @@
-import React, { useEffect, useState } from 'react';
-import { ScrollView, View, TextInput, Pressable, Alert, ActivityIndicator, Platform } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  TextInput,
+  View,
+} from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import * as DocumentPicker from 'expo-document-picker';
+
+import { LoadError } from '@/components/composite/LoadError';
+import { Button } from '@/components/primitives/Button';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
-import { Typography } from '@/components/primitives/Typography';
-import { getResource, updateResource, uploadResourceAsset, deleteResource } from '@/services/resources';
-import { emit } from '@/utils/events';
-import * as DocumentPicker from 'expo-document-picker';
+import { useConfirmDelete } from '@/hooks/useConfirmDelete';
+import { contentKeys } from '@/services/cache/keys-content';
+import {
+  deleteResource,
+  getResource,
+  updateResource,
+  uploadResourceAsset,
+} from '@/services/resources';
 
 export default function AcademicEditScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { isAdmin, token } = useAuth();
-  const { colors } = useThemeTokens();
+  const { colors, spacing } = useThemeTokens();
   const router = useRouter();
+  const client = useQueryClient();
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
   const [year, setYear] = useState('');
   const [description, setDescription] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
+  const horizontalPad = spacing?.[4] ?? 16;
+
+  const inputStyle = {
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: 10,
+    padding: 12,
+    backgroundColor: colors.surface,
+    color: colors.charcoal,
+  };
+
+  const load = useCallback(async () => {
     if (!id) return;
-    getResource(String(id), token || undefined).then((r) => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const r = await getResource(String(id), token || undefined);
       setTitle(r.title || '');
       setAuthor(r.author || '');
       setYear(r.year ? String(r.year) : '');
       setDescription(r.description || '');
-    }).catch(() => {});
+    } catch (e: any) {
+      setLoadError(e?.message || 'Failed to load resource.');
+    } finally {
+      setLoading(false);
+    }
   }, [id, token]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const onSave = async () => {
     if (!isAdmin || !id) return;
-    if (!title.trim()) { Alert.alert('Validation', 'Title is required'); return; }
+    if (!title.trim()) {
+      Alert.alert('Validation', 'Title is required');
+      return;
+    }
     try {
       setSaving(true);
-      await updateResource(String(id), {
-        title: title.trim(),
-        author: author || undefined,
-        year: year ? Number(year) : undefined,
-        description: description || undefined
-      }, token || undefined);
-  emit('resource.changed');
+      await updateResource(
+        String(id),
+        {
+          title: title.trim(),
+          author: author || undefined,
+          year: year ? Number(year) : undefined,
+          description: description || undefined,
+        },
+        token || undefined,
+      );
+      void client.invalidateQueries({ queryKey: contentKeys.library.all });
       router.back();
-    } catch (e: any) { Alert.alert('Error', e?.message || 'Failed to update'); }
-    finally { setSaving(false); }
+    } catch (e: any) {
+      Alert.alert('Error', e?.message || 'Failed to update');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const pickAndUpload = async () => {
     if (!isAdmin || !id) return;
-    const res = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, type: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/*'] });
+    const res = await DocumentPicker.getDocumentAsync({
+      copyToCacheDirectory: true,
+      type: [
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'image/*',
+      ],
+    });
     if (res.canceled || !res.assets?.length) return;
     const file = res.assets[0];
     const ext = (file.name || '').toLowerCase();
-    const kind: 'pdf' | 'doc' | 'image' = ext.endsWith('.pdf') ? 'pdf' : (ext.endsWith('.doc') || ext.endsWith('.docx')) ? 'doc' : 'image';
+    const kind: 'pdf' | 'doc' | 'image' = ext.endsWith('.pdf')
+      ? 'pdf'
+      : ext.endsWith('.doc') || ext.endsWith('.docx')
+        ? 'doc'
+        : 'image';
     try {
       setUploading(true);
-      await uploadResourceAsset(String(id), kind, { uri: file.uri, name: file.name, type: file.mimeType }, token || undefined);
+      await uploadResourceAsset(
+        String(id),
+        kind,
+        { uri: file.uri, name: file.name, type: file.mimeType },
+        token || undefined,
+      );
       Alert.alert('Uploaded', 'File uploaded successfully.');
-    emit('resource.changed');
+      void client.invalidateQueries({ queryKey: contentKeys.library.all });
     } catch (e: any) {
       Alert.alert('Upload failed', e?.message || 'Failed to upload');
     } finally {
@@ -67,63 +136,99 @@ export default function AcademicEditScreen() {
     }
   };
 
-  const onDelete = async () => {
-    if (!isAdmin || !id) return;
-    if (Platform.OS === 'web') {
-      // RN Alert with multiple buttons isn't supported on web; use confirm.
-      const ok = (window as any).confirm?.('Delete this resource?');
-      if (!ok) return;
-      try {
-        setDeleting(true);
-  await deleteResource(String(id), token || undefined);
-  emit('resource.changed');
-  router.replace('/(main)/more/resources/academic' as any);
-      } catch (e: any) {
-        Alert.alert('Error', e?.message || 'Failed to delete');
-      } finally {
-        setDeleting(false);
-      }
-    } else {
-      Alert.alert('Delete Resource', 'Are you sure you want to delete this resource?', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: async () => {
-            try {
-              setDeleting(true);
-              await deleteResource(String(id), token || undefined);
-              emit('resource.changed');
-              router.replace('/(main)/more/resources/academic' as any);
-            } catch (e: any) {
-              Alert.alert('Error', e?.message || 'Failed to delete');
-            } finally {
-              setDeleting(false);
-            }
-          } }
-      ]);
-    }
-  };
+  const { confirmDelete, deleting } = useConfirmDelete({
+    title: 'Delete Resource',
+    message: 'Are you sure you want to delete this resource?',
+    remove: () => deleteResource(String(id), token || undefined),
+    listKey: contentKeys.library.lists(),
+    onDeleted: () => router.replace('/(main)/more/resources/academic' as any),
+  });
 
   return (
-    <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal:20, paddingTop:56, paddingBottom:72 }}>
-      <Typography variant="headingLg" className="mb-6 font-inter-semibold">Edit Academic Resource</Typography>
-      <View style={{ gap: 12 }}>
-        <TextInput placeholder="Title" value={title} onChangeText={setTitle} style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111' }} />
-        <TextInput placeholder="Author" value={author} onChangeText={setAuthor} style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111' }} />
-        <TextInput placeholder="Year" value={year} onChangeText={setYear} keyboardType="numeric" style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111' }} />
-        <TextInput placeholder="Description" value={description} onChangeText={setDescription} multiline style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, minHeight:100, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111' }} />
-        <Pressable disabled={saving} onPress={onSave} style={{ paddingVertical:12, alignItems:'center', backgroundColor: saving ? '#1e3a8a' : '#2563eb', borderRadius:8, opacity: saving ? 0.7 : 1 }}>
-          {saving ? <ActivityIndicator color="#fff" /> : <Typography className="text-white">Save</Typography>}
-        </Pressable>
-        {isAdmin ? (
-          <Pressable onPress={pickAndUpload} style={{ paddingVertical:12, alignItems:'center', backgroundColor: colors.surface || '#fff', borderRadius:8, borderWidth:1, borderColor: colors.forest || '#E5E7EB' }}>
-            {uploading ? <ActivityIndicator color={colors.forest || '#111'} /> : <Typography>Upload file</Typography>}
-          </Pressable>
-        ) : null}
-        {isAdmin ? (
-          <Pressable disabled={deleting} onPress={onDelete} style={{ paddingVertical:12, alignItems:'center', backgroundColor: '#dc2626', borderRadius:8, opacity: deleting ? 0.7 : 1 }}>
-            {deleting ? <ActivityIndicator color="#fff" /> : <Typography className="text-white">Delete</Typography>}
-          </Pressable>
-        ) : null}
-      </View>
-    </ScrollView>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={{ flex: 1, backgroundColor: colors.bg }}
+    >
+      <ProfessionalHeader
+        title="Edit Academic Resource"
+        subtitle="Update details or attach files"
+        icon="school-outline"
+        onBack={() => router.back()}
+      />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: horizontalPad, gap: 12, paddingBottom: 72 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {loading ? (
+          <ListSkeleton count={3} />
+        ) : loadError ? (
+          <LoadError message={loadError} onRetry={() => void load()} />
+        ) : (
+          <View style={{ gap: 12 }}>
+            <TextInput
+              accessibilityLabel="Resource title"
+              placeholder="Title"
+              placeholderTextColor={colors.textPlaceholder}
+              value={title}
+              onChangeText={setTitle}
+              style={inputStyle}
+            />
+            <TextInput
+              accessibilityLabel="Author"
+              placeholder="Author"
+              placeholderTextColor={colors.textPlaceholder}
+              value={author}
+              onChangeText={setAuthor}
+              style={inputStyle}
+            />
+            <TextInput
+              accessibilityLabel="Year"
+              placeholder="Year"
+              placeholderTextColor={colors.textPlaceholder}
+              value={year}
+              onChangeText={setYear}
+              keyboardType="numeric"
+              style={inputStyle}
+            />
+            <TextInput
+              accessibilityLabel="Description"
+              placeholder="Description"
+              placeholderTextColor={colors.textPlaceholder}
+              value={description}
+              onChangeText={setDescription}
+              multiline
+              style={[inputStyle, { minHeight: 100, textAlignVertical: 'top' }]}
+            />
+            <Button
+              title={saving ? 'Saving…' : 'Save'}
+              variant="solid"
+              loading={saving}
+              disabled={saving}
+              onPress={onSave}
+            />
+            {isAdmin ? (
+              <Button
+                title={uploading ? 'Uploading…' : 'Upload file'}
+                variant="outline"
+                loading={uploading}
+                disabled={uploading}
+                onPress={pickAndUpload}
+              />
+            ) : null}
+            {isAdmin ? (
+              <Button
+                title={deleting ? 'Deleting…' : 'Delete'}
+                variant="danger"
+                loading={deleting}
+                disabled={deleting}
+                onPress={confirmDelete}
+              />
+            ) : null}
+          </View>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

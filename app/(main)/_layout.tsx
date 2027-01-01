@@ -10,7 +10,7 @@ export default function MainTabsLayout() {
   
   return (
     <View style={{ flex: 1, paddingTop: insets.top }}>
-      <Tabs tabBar={(props) => <MainTabBar {...props} />} screenOptions={{ headerShown: false }}>
+      <Tabs backBehavior="history" tabBar={(props) => <MainTabBar {...props} />} screenOptions={{ headerShown: false }}>
         <Tabs.Screen name="index" options={{ title: 'Home' }} />
         <Tabs.Screen name="announcements" options={{ title: 'Announcements' }} />
         <Tabs.Screen name="events" options={{ title: 'Events' }} />

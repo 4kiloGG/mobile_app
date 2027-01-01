@@ -1,52 +1,31 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { ScrollView, RefreshControl, View, Pressable, ImageBackground, Animated, StatusBar } from 'react-native';
-import { useAuth } from '@/contexts/AuthContext';
-import { listAnnouncements, AnnouncementSummary } from '@/services/announcements/announcements';
-import { listUpcomingEvents, EventSummary } from '@/services/events/events';
+import React, { useEffect, useRef } from 'react';
+import { ScrollView, RefreshControl, View, Animated, StatusBar, Pressable } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Typography } from '@/components/primitives/Typography';
+import { useHomeData } from '@/hooks/useHomeData';
+import { errorMessage } from '@/utils/error-message';
+import { LoadError } from '@/components/composite/LoadError';
 import WelcomeHero from '@/components/composite/home/WelcomeHero';
-import ProgressStreakCard from '@/components/composite/home/ProgressStreakCard';
+import AttendanceProgressCard from '@/components/composite/home/AttendanceProgressCard';
 import FeaturedAnnouncement from '@/components/composite/home/FeaturedAnnouncement';
 import RecentAnnouncements from '@/components/composite/home/RecentAnnouncements';
-import TodaysEvents from '@/components/composite/home/TodaysEvents';
+import UpcomingEvents from '@/components/composite/home/UpcomingEvents';
 import DailyInspiration from '@/components/composite/home/DailyInspiration';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useRouter } from 'expo-router';
 
 export default function HomeDashboard() {
-  const { user } = useAuth();
   const { colors, mode } = useThemeTokens();
   const router = useRouter();
 
-  const [loading, setLoading] = useState(false);
-  const [announcements, setAnnouncements] = useState<AnnouncementSummary[]>([]);
-  const [events, setEvents] = useState<EventSummary[]>([]);
-  const [refreshing, setRefreshing] = useState(false);
-  
+  const { announcements, events, attendance, firstName, refreshing, refresh } = useHomeData();
+
   // Animation values
   const heroAnim = useRef(new Animated.Value(0)).current;
   const progressAnim = useRef(new Animated.Value(0)).current;
   const contentAnim = useRef(new Animated.Value(0)).current;
-    const load = useCallback(async () => {
-    if (!refreshing) {
-      setLoading(true);
-    }
-    try {
-      const [announcementsRes, eventsRes] = await Promise.all([
-        listAnnouncements({ limit: 10 }),
-        listUpcomingEvents({ days: 30, limit: 10 })
-      ]);
-      setAnnouncements(announcementsRes.items);
-      setEvents(eventsRes.items);
-    } catch (e) {
-      console.warn('Failed to load home data', e);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [refreshing]);
-  useEffect(() => { 
-    load(); 
-    
+
+  useEffect(() => {
     // Entrance animation choreography
     Animated.stagger(200, [
       Animated.timing(heroAnim, {
@@ -65,25 +44,9 @@ export default function HomeDashboard() {
         useNativeDriver: true,
       }),
     ]).start();
-  }, [load]);
-  
-  const onRefresh = useCallback(() => { 
-    setRefreshing(true);
-    setLoading(true); // Show skeleton loading during refresh
-    load(); 
-  }, [load]);
+  }, [heroAnim, progressAnim, contentAnim]);
 
-  const hero = announcements[0];
-  const secondaryAnnouncements = announcements.slice(1);
-
-  // Mock gamification data (will be replaced with real data from backend)
-  const mockUserData = {
-    name: user?.id || 'Student', // Using user.id since first_name doesn't exist
-    streakDays: 7,
-    totalPoints: 1250,
-    weeklyGoal: 7,
-    completedDays: 5,
-  };
+  const [hero, ...secondaryAnnouncements] = announcements.items;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -95,7 +58,7 @@ export default function HomeDashboard() {
         refreshControl={
           <RefreshControl 
             refreshing={refreshing} 
-            onRefresh={onRefresh}
+            onRefresh={refresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />
@@ -104,19 +67,68 @@ export default function HomeDashboard() {
       > 
         {/* Welcome Hero Section */}
         <WelcomeHero
-          userName={mockUserData.name}
-          streakDays={mockUserData.streakDays}
-          totalPoints={mockUserData.totalPoints}
+          userName={firstName ?? 'Student'}
+          attendance={attendance.data ?? null}
           animationValue={heroAnim}
         />
 
-        {/* Progress Streak Card */}
-        <ProgressStreakCard
-          currentStreak={mockUserData.streakDays}
-          weeklyGoal={mockUserData.weeklyGoal}
-          completedDays={mockUserData.completedDays}
-          animationValue={progressAnim}
-        />
+        {/* Quick Actions */}
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: 10,
+            paddingHorizontal: 20,
+            marginBottom: 20,
+          }}
+        >
+          {([
+            { label: 'Courses', a11y: 'Open my courses', icon: 'book-outline', route: '/(main)/hub/my-courses' },
+            { label: 'Updates', a11y: 'Open announcements', icon: 'megaphone-outline', route: '/(main)/announcements' },
+            { label: 'Alerts', a11y: 'Open notifications', icon: 'notifications-outline', route: '/(main)/notifications' },
+            { label: 'Scorecard', a11y: 'Open attendance scorecard', icon: 'stats-chart-outline', route: '/(main)/hub/scorecard' },
+          ] as const).map(action => (
+            <Pressable
+              key={action.label}
+              accessibilityRole="button"
+              accessibilityLabel={action.a11y}
+              onPress={() => router.push(action.route as any)}
+              style={({ pressed }) => ({
+                flexGrow: 1,
+                flexBasis: '44%',
+                minHeight: 48,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: colors.borderSubtle,
+                backgroundColor: pressed ? colors.surfaceHover : colors.surfaceElevated,
+              })}
+            >
+              <Ionicons name={action.icon} size={20} color={colors.primary} />
+              <Typography
+                variant="bodySm"
+                numberOfLines={1}
+                style={{ color: colors.charcoal, fontFamily: 'Inter_600SemiBold' }}
+              >
+                {action.label}
+              </Typography>
+            </Pressable>
+          ))}
+        </View>
+
+        {attendance.data ? (
+          <AttendanceProgressCard runs={attendance.data.runs} animationValue={progressAnim} />
+        ) : attendance.error ? (
+          <LoadError
+            message={errorMessage(attendance.error, 'Failed to load your attendance.')}
+            onRetry={() => attendance.refetch()}
+          />
+        ) : null}
+
         {/* Content Sections */}
         <Animated.View
           style={{
@@ -129,25 +141,35 @@ export default function HomeDashboard() {
             }]
           }}
         >
-          <FeaturedAnnouncement
-            announcement={hero}
-            loading={loading}
-            onPress={(id) => router.push({ pathname: '/announcements/[id]', params: { id } } as any)}
-          />
+          {announcements.error && !hero ? (
+            <LoadError message={announcements.error.message} onRetry={announcements.refresh} />
+          ) : (
+            <>
+              <FeaturedAnnouncement
+                announcement={hero}
+                loading={announcements.loading}
+                onPress={(id) => router.push({ pathname: '/announcements/[id]', params: { id } } as any)}
+              />
 
-          <RecentAnnouncements
-            announcements={secondaryAnnouncements}
-            loading={loading}
-            onAnnouncementPress={(id) => router.push({ pathname: '/announcements/[id]', params: { id } } as any)}
-            onViewAllPress={() => router.push('/announcements' as any)}
-          />
+              <RecentAnnouncements
+                announcements={secondaryAnnouncements.slice(0, 9)}
+                loading={announcements.loading}
+                onAnnouncementPress={(id) => router.push({ pathname: '/announcements/[id]', params: { id } } as any)}
+                onViewAllPress={() => router.push('/announcements' as any)}
+              />
+            </>
+          )}
 
-          <TodaysEvents
-            events={events}
-            loading={loading}
-            onEventPress={(id) => router.push({ pathname: '/events/[id]', params: { id } } as any)}
-            onViewAllPress={() => router.push('/events' as any)}
-          />
+          {events.error && !events.data ? (
+            <LoadError message={errorMessage(events.error, 'Failed to load events.')} onRetry={() => events.refetch()} />
+          ) : (
+            <UpcomingEvents
+              events={events.data ?? []}
+              loading={events.isLoading}
+              onEventPress={(id) => router.push({ pathname: '/events/[id]', params: { id } } as any)}
+              onViewAllPress={() => router.push('/events' as any)}
+            />
+          )}
 
           <DailyInspiration />
         </Animated.View>

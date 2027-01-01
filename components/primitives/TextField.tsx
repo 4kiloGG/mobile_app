@@ -44,7 +44,8 @@ export const TextField: React.FC<TextFieldProps> = ({
   
   const conf = SIZE_CONF[size];
   
-  const handleFocus = () => {
+  const handleFocus: TextInputProps['onFocus'] = event => {
+    rest.onFocus?.(event);
     setIsFocused(true);
     Animated.parallel([
       Animated.timing(focusAnim, {
@@ -65,7 +66,8 @@ export const TextField: React.FC<TextFieldProps> = ({
     ]).start();
   };
 
-  const handleBlur = () => {
+  const handleBlur: TextInputProps['onBlur'] = event => {
+    rest.onBlur?.(event);
     setIsFocused(false);
     const shouldFloatLabel = hasContent || !!rest.placeholder;
     
@@ -147,9 +149,13 @@ export const TextField: React.FC<TextFieldProps> = ({
     ? getPasswordStrength(value) 
     : null;
 
+  const labelShift = label && variant !== 'floating' ? 6 : 0;
   const baseStyle = {
     flex: 1,
-    paddingVertical: conf.py,
+    minWidth: 0,
+    // The raised label sits inside the field, so the text moves down to stay clear of it.
+    paddingTop: conf.py + labelShift,
+    paddingBottom: conf.py - labelShift,
     paddingHorizontal: leftIcon || rightIcon ? 0 : conf.px,
     fontSize: conf.fontSize,
     borderRadius: radii.md,
@@ -250,13 +256,14 @@ export const TextField: React.FC<TextFieldProps> = ({
         )}
         
         <TextInput
+          accessibilityLabel={label}
+          {...rest}
           style={[baseStyle, style]}
           placeholderTextColor={colors.textPlaceholder}
           value={value}
           onFocus={handleFocus}
           onBlur={handleBlur}
           onChangeText={handleChangeText}
-          {...rest}
         />
         
         {rightIcon && (

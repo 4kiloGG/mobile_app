@@ -1,65 +1,100 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { View, FlatList, RefreshControl } from 'react-native';
-import { useThemeTokens } from '@/contexts/ThemeContext';
-import { ForumPost } from '@/schemas/forum/post';
-import { fetchForumPosts } from '@/services/forum';
-import { ForumPostCard } from '@/components/composite/forum/ForumPostCard';
-import { Typography } from '@/components/primitives/Typography';
-import { TouchableOpacity } from 'react-native';
-import { useAuth } from '@/contexts/AuthContext';
+import React from 'react';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { listen, AppEvents } from '@/utils/appEvents';
+
+import { ForumPostCard } from '@/components/composite/forum/ForumPostCard';
+import { LoadError } from '@/components/composite/LoadError';
+import { EmptyState } from '@/components/primitives/EmptyState';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
+import { Typography } from '@/components/primitives/Typography';
+import { useAuth } from '@/contexts/AuthContext';
+import { useThemeTokens } from '@/contexts/ThemeContext';
+import { useForumPosts } from '@/hooks/useContentLists';
 
 export default function ForumListScreen() {
-  const { colors } = useThemeTokens();
-  const { isAuthenticated } = useAuth();
+  const { colors, spacing } = useThemeTokens();
+  const { isAuthenticated, isGraduated } = useAuth();
   const router = useRouter();
-  const [items, setItems] = useState<ForumPost[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const load = useCallback(async (reset = false) => {
-    if (loading) return;
-    setLoading(true);
-    try {
-      const res = await fetchForumPosts({ limit: 20, cursor: reset ? null : cursor });
-      setCursor(res.next_cursor || null);
-      setItems(prev => reset ? res.items : [...prev, ...res.items]);
-    } catch (e) { console.warn(e); }
-    finally { setLoading(false); }
-  }, [cursor, loading]);
-
-  useEffect(() => { load(true); }, []);
-  useEffect(() => {
-    const off = listen(AppEvents.FORUM_CHANGED, () => load(true));
-    return () => { off(); };
-  }, [load]);
-
-  const onRefresh = useCallback(() => { setRefreshing(true); load(true).finally(()=>setRefreshing(false)); }, [load]);
+  const { items, loading, error, isEmpty, hasMore, refreshing, loadingMore, refresh, loadMore } = useForumPosts();
+  const horizontalPad = spacing?.[4] ?? 16;
 
   return (
-    <View style={{ flex:1, backgroundColor: colors.bg, paddingTop: 56 }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ProfessionalHeader
+        title="Forum"
+        subtitle="Community discussions"
+        icon="chatbubbles-outline"
+        onBack={() => router.back()}
+        rightActions={
+          isAuthenticated && !isGraduated ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Create forum post"
+              hitSlop={8}
+              onPress={() => router.push('/(main)/community/forum/create')}
+              style={({ pressed }) => ({
+                minHeight: 36,
+                paddingHorizontal: 14,
+                paddingVertical: 6,
+                borderRadius: 18,
+                backgroundColor: pressed ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.2)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              })}
+            >
+              <Typography variant="bodyXs" style={{ color: '#FFFFFF', fontFamily: 'Inter_600SemiBold' }}>
+                New
+              </Typography>
+            </Pressable>
+          ) : undefined
+        }
+      />
+
       <FlatList
         data={items}
         keyExtractor={item => item.id}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 72 }}
-  renderItem={({ item }) => <ForumPostCard post={item} onPress={()=> router.push({ pathname: '/(main)/community/forum/[id]', params: { id: item.id } })} />}
-        ItemSeparatorComponent={()=> <View style={{ height: 12 }} />}
+        contentContainerStyle={{ padding: horizontalPad, paddingBottom: 72 }}
+        renderItem={({ item }) => (
+          <ForumPostCard
+            post={item}
+            onPress={() =>
+              router.push({ pathname: '/(main)/community/forum/[id]', params: { id: item.id } })
+            }
+          />
+        )}
+        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         onEndReachedThreshold={0.6}
-        onEndReached={() => { if (cursor) load(); }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        ListHeaderComponent={
-          <View className="px-1 mb-4 flex-row items-center justify-between">
-            <Typography variant="headingLg">Forum</Typography>
-            {isAuthenticated && (
-              <TouchableOpacity onPress={()=> router.push('/(main)/community/forum/create')} className="px-3 py-1 rounded-md bg-primary">
-                <Typography className="text-white" variant="bodySm">New</Typography>
-              </TouchableOpacity>
-            )}
-          </View>
+        onEndReached={loadMore}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
         }
-        ListEmptyComponent={!loading ? <Typography className="px-1 mt-10 text-center text-muted-foreground">No discussions yet.</Typography> : null}
+        ListEmptyComponent={
+          loading && items.length === 0 ? (
+            <ListSkeleton count={3} />
+          ) : error ? (
+            <LoadError message={error.message} onRetry={refresh} />
+          ) : isEmpty ? (
+            <EmptyState
+              icon="chatbubbles-outline"
+              title="No discussions yet"
+              description="Start a conversation with the fellowship community."
+            />
+          ) : null
+        }
+        ListFooterComponent={
+          error && items.length > 0 ? (
+            <LoadError message={error.message} onRetry={hasMore ? loadMore : refresh} />
+          ) : loadingMore ? (
+            <ActivityIndicator style={{ marginTop: 16 }} color={colors.primary} />
+          ) : null
+        }
       />
     </View>
   );

@@ -1,6 +1,7 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
 import MyFamilyCard from '@/components/composite/family/MyFamilyCard';
+import { ThemeProvider } from '@/contexts/ThemeContext';
 
 const mockFamily = {
   id: 1,
@@ -15,11 +16,11 @@ const mockFamily = {
 
 describe('MyFamilyCard', () => {
   it('renders placeholder when no family', () => {
-    const { getByText } = render(<MyFamilyCard family={null} />);
+    const { getByText } = render(<ThemeProvider><MyFamilyCard family={null} /></ThemeProvider>);
     expect(getByText(/not assigned/i)).toBeTruthy();
   });
   it('renders family code and members', () => {
-    const { getByText } = render(<MyFamilyCard family={mockFamily as any} />);
+    const { getByText } = render(<ThemeProvider><MyFamilyCard family={mockFamily as any} /></ThemeProvider>);
     expect(getByText(/Code: A1/)).toBeTruthy();
     expect(getByText(/u1/)).toBeTruthy();
     expect(getByText(/u2/)).toBeTruthy();

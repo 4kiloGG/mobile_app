@@ -19,6 +19,7 @@ export const blogPostSchema = z.object({
   author_user_id: z.string(),
   status: z.enum(['draft','published']),
   published_at: z.string().datetime().nullable().optional(),
+  comment_count: z.number().int().nonnegative().default(0),
   created_at: z.string().datetime(),
   updated_at: z.string().datetime()
 });

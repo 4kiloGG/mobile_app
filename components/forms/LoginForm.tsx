@@ -97,7 +97,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({
             />
           }
           rightIcon={
-            <Pressable 
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={isPasswordVisible ? 'Hide password' : 'Show password'}
+              hitSlop={8}
               onPress={() => setIsPasswordVisible(!isPasswordVisible)}
               style={{ 
                 padding: 8,
@@ -116,7 +119,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({
       </View>
 
       {/* Forgot Password - 40px bottom margin before CTA for professional spacing */}
-      <Pressable 
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Forgot Password?"
+        hitSlop={8}
         style={({ pressed }) => ({
           alignItems: 'flex-end', 
           marginBottom: 40,

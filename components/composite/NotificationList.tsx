@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import{ Typography } from '@/components/primitives/Typography';
 import { Card } from '@/components/primitives/Card';
 import { EmptyState } from '@/components/primitives/EmptyState';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useNotifications } from '@/contexts/NotificationContext';
 import { spacing } from '@/theme/spacing';
@@ -24,6 +25,7 @@ import {
   NotificationPriority 
 } from '@/schemas/notifications/notification';
 import { formatDistanceToNow } from 'date-fns';
+import { notificationPath } from '@/utils/notification-path';
 
 interface NotificationListProps {
   /**
@@ -102,7 +104,7 @@ export function NotificationList({
     // Handle navigation if action_url exists
     if (notification.action_url) {
       try {
-        router.push(notification.action_url as any);
+        router.push(notificationPath(notification.action_url) as any);
       } catch (error) {
         console.warn('Failed to navigate to notification URL:', notification.action_url, error);
       }
@@ -158,6 +160,8 @@ export function NotificationList({
         
         {unreadCount > 0 && (
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Mark all notifications as read"
             onPress={handleMarkAllAsRead}
             style={[styles.markAllButton, { backgroundColor: colors.primary + '20' }]}
           >
@@ -170,15 +174,25 @@ export function NotificationList({
     );
   };
 
-  const renderEmpty = () => (
-    <View style={{ paddingVertical: spacing[8] }}>
-      <EmptyState
-        icon="notifications-outline"
-        title="No notifications"
-        description={emptyMessage}
-      />
-    </View>
-  );
+  const renderEmpty = () => {
+    if (isLoading && filteredNotifications.length === 0) {
+      return (
+        <View style={{ padding: spacing[4] }}>
+          <ListSkeleton count={4} />
+        </View>
+      );
+    }
+
+    return (
+      <View style={{ paddingVertical: spacing[8] }}>
+        <EmptyState
+          icon="notifications-outline"
+          title="No notifications"
+          description={emptyMessage}
+        />
+      </View>
+    );
+  };
 
   if (error) {
     return (

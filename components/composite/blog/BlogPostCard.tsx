@@ -234,6 +234,27 @@ export function BlogPostCard({ post, onPress }: Props) {
                   {formatRelativeTime(post.created_at)}
                 </Typography>
               </View>
+
+              <View style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}>
+                <Ionicons
+                  name="chatbubble-outline"
+                  size={14}
+                  color={colors.textMuted}
+                />
+                <Typography
+                  variant="bodyXs"
+                  style={{
+                    color: colors.textMuted,
+                    fontFamily: 'Inter_500Medium',
+                    marginLeft: 4,
+                  }}
+                >
+                  {post.comment_count ?? 0}
+                </Typography>
+              </View>
               
               {/* TODO: Show top reactions when reactions data is available from API
               {post.reactions && post.reactions.total_reactions > 0 && (

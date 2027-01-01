@@ -5,6 +5,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { Typography } from '../primitives/Typography';
 import Button from '../primitives/Button';
 import { useAuth } from '../../contexts/AuthContext';
+import { apiUpload } from '../../services/api/client';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 
 interface Props {
   value?: { path: string; url: string; alt?: string | null } | null;
@@ -13,6 +15,7 @@ interface Props {
 
 export const AnnouncementImagePicker: React.FC<Props> = ({ value, onChange }) => {
   const { token } = useAuth();
+  const { colors } = useThemeTokens();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,15 +25,13 @@ export const AnnouncementImagePicker: React.FC<Props> = ({ value, onChange }) =>
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) { setError('Permission denied'); return; }
       const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: [ImagePicker.MediaType.Images],
+        mediaTypes: ['images'],
         quality: 0.85,
         allowsMultipleSelection: false,
       });
       if (res.canceled) return;
       const asset = res.assets[0];
-      if (!asset?.uri) {
-        setError('No asset URI'); return;
-      }
+      if (!asset?.uri) { setError('No asset URI'); return; }
       setLoading(true);
       const form = new FormData();
       form.append('file', {
@@ -38,29 +39,10 @@ export const AnnouncementImagePicker: React.FC<Props> = ({ value, onChange }) =>
         name: asset.fileName || `upload.${(asset.mimeType || 'image/jpeg').split('/')[1] || 'jpg'}`,
         type: asset.mimeType || 'image/jpeg',
       } as any);
-
-      const base = (process.env.EXPO_PUBLIC_API_BASE_URL || '').replace(/\/$/, '') || 'https://backend-service-0duc.onrender.com';
-      const url = `${base}/media/upload`;
-      const headers: Record<string, string> = { Accept: 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`; // required (admin protected)
-
-      let uploadRes: Response;
-      try {
-        uploadRes = await fetch(url, { method: 'POST', body: form, headers });
-      } catch (networkErr: any) {
-        console.warn('upload network error', networkErr);
-        throw new Error('Network error during upload');
-      }
-      let data: any = null;
-      try { data = await uploadRes.json(); } catch { }
-      if (!uploadRes.ok) {
-        console.warn('upload failed status', uploadRes.status, data);
-        throw new Error(data?.error?.message || `Upload failed (${uploadRes.status})`);
-      }
-      if (!data?.path || !data?.url) {
-        console.warn('upload response missing path/url', data);
-        throw new Error('Upload response incomplete');
-      }
+      // M1: use the shared apiUpload helper so this request gets token-refresh
+      // and the same error normalisation as every other API call.
+      const data = await apiUpload<{ path: string; url: string }>('/media/upload', form, token || undefined);
+      if (!data?.path || !data?.url) throw new Error('Upload response incomplete');
       onChange({ path: data.path, url: data.url, alt: value?.alt });
     } catch (e: any) {
       setError(e.message || 'Upload failed');
@@ -74,7 +56,7 @@ export const AnnouncementImagePicker: React.FC<Props> = ({ value, onChange }) =>
       {value?.url ? (
         <Image source={{ uri: value.url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 8 }} />
       ) : (
-        <View className="w-full aspect-video bg-surface/60 rounded-md items-center justify-center">
+        <View className="w-full aspect-video rounded-md items-center justify-center" style={{ backgroundColor: colors.surfaceAlt }}>
           <Typography variant="bodySmMuted">No image selected</Typography>
         </View>
       )}

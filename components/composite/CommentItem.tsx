@@ -2,67 +2,32 @@ import React, { useState } from 'react';
 import { View, Pressable, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography } from '@/components/primitives/Typography';
-import { ReactionButton, TopReactions } from '@/components/primitives/ReactionButton';
+import { ReactionButton } from '@/components/primitives/ReactionButton';
+import { useToast } from '@/components/primitives/Toast';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCommentActions, useCommentList } from '@/hooks/useComments';
+import type { CommentType, PostComment } from '@/hooks/useComments';
+import { errorMessage } from '@/utils/error-message';
 import { formatRelativeTime } from '@/utils/relative-time';
 import MarkdownRenderer from '@/components/primitives/MarkdownRenderer';
 
-type CommentType = 'blog' | 'forum';
-
-interface BaseComment {
-  id: string;
-  post_id: string;
-  author_user_id: string;
-  author_name?: string;
-  body_markdown: string;
-  created_at: string;
-  updated_at: string;
-  reply_count: number;
-  parent_id?: string | null;
-}
-
-interface BlogCommentData extends BaseComment {
-  // Blog-specific fields if any
-}
-
-interface ForumCommentData extends BaseComment {
-  depth: number;
-}
-
 interface CommentItemProps {
-  comment: BlogCommentData | ForumCommentData;
+  comment: PostComment;
+  postId: string;
   type: CommentType;
   onReply?: (commentId: string) => void;
-  onEdit?: (commentId: string) => void;
-  onDelete?: (commentId: string) => void;
-  onLoadReplies?: (commentId: string) => void;
-  onCollapseReplies?: (commentId: string) => void;
   canModerate?: boolean;
-  level?: number; // For nested comments (blog only)
-  replies?: (BlogCommentData | ForumCommentData)[];
-  loadingReplies?: boolean;
-  hasMoreReplies?: boolean;
-  isExpanded?: boolean;
+  level?: number; // 0 for a comment, 1 and up for its replies
 }
 
-export function CommentItem({ 
-  comment, 
-  type, 
-  onReply, 
-  onEdit, 
-  onDelete,
-  onLoadReplies,
-  onCollapseReplies,
-  canModerate = false,
-  level = 0,
-  replies = [],
-  loadingReplies = false,
-  hasMoreReplies = false,
-  isExpanded = false
-}: CommentItemProps) {
+export function CommentItem({ comment, postId, type, onReply, canModerate = false, level = 0 }: CommentItemProps) {
   const { colors } = useThemeTokens();
   const { user, isAuthenticated } = useAuth();
+  const { show } = useToast();
+  const { edit, editing: savingEdit, remove, removing } = useCommentActions(type, postId);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const replies = useCommentList(type, postId, { parentId: comment.id, enabled: isExpanded });
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(comment.body_markdown);
 
@@ -70,14 +35,31 @@ export function CommentItem({
   const canEdit = isOwner || canModerate;
   const marginLeft = level * 20; // Indent nested comments
 
-  const handleSaveEdit = () => {
-    // TODO: Implement edit functionality
-    setIsEditing(false);
+  const loadingReplies = replies.loading || replies.loadingMore || replies.refreshing;
+
+  const handleToggleEdit = () => {
+    setEditContent(comment.body_markdown);
+    setIsEditing(!isEditing);
   };
 
-  const handleCancelEdit = () => {
-    setEditContent(comment.body_markdown);
-    setIsEditing(false);
+  const handleSaveEdit = async () => {
+    const body = editContent.trim();
+    if (!body || savingEdit) return;
+    try {
+      await edit({ id: comment.id, body });
+      setIsEditing(false);
+    } catch (e) {
+      show(errorMessage(e, 'Failed to save the comment'), 'error');
+    }
+  };
+
+  const handleDelete = async () => {
+    try {
+      await remove(comment.id);
+      show('Comment deleted successfully', 'success');
+    } catch (e) {
+      show(errorMessage(e, 'Failed to delete comment'), 'error');
+    }
   };
 
   return (
@@ -145,7 +127,8 @@ export function CommentItem({
         {canEdit && (
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Pressable
-              onPress={() => setIsEditing(!isEditing)}
+              onPress={handleToggleEdit}
+              accessibilityLabel="Edit comment"
               style={{
                 width: 32,
                 height: 32,
@@ -161,7 +144,9 @@ export function CommentItem({
             
             {(isOwner || canModerate) && (
               <Pressable
-                onPress={() => onDelete?.(comment.id)}
+                onPress={handleDelete}
+                disabled={removing}
+                accessibilityLabel="Delete comment"
                 style={{
                   width: 32,
                   height: 32,
@@ -210,7 +195,7 @@ export function CommentItem({
             gap: 8,
           }}>
             <Pressable
-              onPress={handleCancelEdit}
+              onPress={handleToggleEdit}
               style={{
                 paddingHorizontal: 16,
                 paddingVertical: 8,
@@ -231,6 +216,7 @@ export function CommentItem({
             
             <Pressable
               onPress={handleSaveEdit}
+              disabled={!editContent.trim() || savingEdit}
               style={{
                 paddingHorizontal: 16,
                 paddingVertical: 8,
@@ -264,12 +250,10 @@ export function CommentItem({
           justifyContent: 'space-between',
         }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-            <ReactionButton
-              itemId={comment.id}
-              itemType={type === 'blog' ? 'blog_comment' : 'forum_comment'}
-              size="sm"
-              showCounts={true}
-            />
+            {/* The API has no reactions for blog comments. */}
+            {type === 'forum' && (
+              <ReactionButton itemId={comment.id} itemType="forum_comment" size="sm" showCounts={true} />
+            )}
             
             {onReply && level < 2 && ( // Limit nesting depth
               <Pressable
@@ -296,15 +280,13 @@ export function CommentItem({
               </Pressable>
             )}
 
-            {/* Show replies button if there are replies and level allows */}
-            {comment.reply_count > 0 && level < 3 && (onLoadReplies || onCollapseReplies) && (
+            {comment.reply_count > 0 && level < 3 && (
               <Pressable
                 onPress={() => {
-                  if (isExpanded && !hasMoreReplies && onCollapseReplies) {
-                    onCollapseReplies(comment.id);
-                  } else if (onLoadReplies) {
-                    onLoadReplies(comment.id);
-                  }
+                  if (!isExpanded) setIsExpanded(true);
+                  else if (replies.error && replies.items.length === 0) void replies.refresh();
+                  else if (replies.hasMore) void replies.loadMore();
+                  else setIsExpanded(false);
                 }}
                 disabled={loadingReplies}
                 style={{
@@ -319,7 +301,7 @@ export function CommentItem({
                   name={
                     loadingReplies 
                       ? "time-outline" 
-                      : isExpanded && !hasMoreReplies 
+                      : isExpanded && !replies.hasMore 
                       ? "chevron-up-outline"
                       : "chevron-down-outline"
                   } 
@@ -336,9 +318,11 @@ export function CommentItem({
                 >
                   {loadingReplies 
                     ? 'Loading...' 
-                    : isExpanded && !hasMoreReplies 
+                    : replies.error
+                    ? `${replies.error.message} Tap to retry.`
+                    : isExpanded && !replies.hasMore 
                     ? 'Collapse replies'
-                    : hasMoreReplies && isExpanded
+                    : isExpanded
                     ? `Load more replies`
                     : `View ${comment.reply_count} ${comment.reply_count === 1 ? 'reply' : 'replies'}`
                   }
@@ -350,27 +334,21 @@ export function CommentItem({
       )}
 
       {/* Nested replies */}
-      {replies.length > 0 && isExpanded && (
+      {isExpanded && replies.items.length > 0 && (
         <View style={{ marginTop: 16 }}>
-          {replies.map((reply, index) => (
+          {replies.items.map(reply => (
             <CommentItem
-              key={`${reply.id}-${level}-${index}`} // Unique key based on id, level, and index
+              key={reply.id}
               comment={reply}
+              postId={postId}
               type={type}
               onReply={onReply}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              onLoadReplies={onLoadReplies}
-              onCollapseReplies={onCollapseReplies}
               canModerate={canModerate}
               level={level + 1}
-              loadingReplies={false} // Each reply manages its own loading
-              hasMoreReplies={false} // Individual replies don't have sub-replies in this context
-              isExpanded={false} // Individual replies start collapsed
             />
           ))}
         </View>
       )}
     </View>
   );
-}   
+}

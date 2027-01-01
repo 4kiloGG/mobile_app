@@ -117,12 +117,6 @@ export const AuthHero: React.FC<AuthHeroProps> = ({
             alignItems: 'center',
             transform: [
               { scale: logoScale },
-              {
-                rotate: logoRotate.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: ['0deg', '5deg'],
-                })
-              }
             ],
           }}
         >

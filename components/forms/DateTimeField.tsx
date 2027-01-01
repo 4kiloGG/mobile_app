@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, View, TextInput, Pressable, Modal } from 'react-native';
 // Requires dependency: @react-native-community/datetimepicker
 import DateTimePicker, { AndroidNativeProps, IOSNativeProps, WindowsNativeProps, DateTimePickerEvent } from '@react-native-community/datetimepicker';
@@ -19,11 +19,19 @@ interface Props {
   mode?: 'datetime' | 'date' | 'time';
 }
 
+/** Stored times come back in UTC with seconds; the field shows them as local time. */
+function toFieldText(value: string): string {
+  return /(Z|[+-]\d{2}:?\d{2})$/.test(value) && !isNaN(new Date(value).getTime()) ? toLocalISOString(new Date(value)) : value;
+}
+
 // Unified cross-platform date-time input: text field (editable) + native picker on press.
 export const DateTimeField: React.FC<Props> = ({ label, value, onChange, minimumDate, maximumDate, required, error, disabled, mode = 'datetime' }) => {
   const [showPicker, setShowPicker] = useState(false); // iOS unified / Android single picker visible flag
   const [androidPhase, setAndroidPhase] = useState<'none' | 'date' | 'time'>('none');
-  const [internal, setInternal] = useState(value);
+  const [internal, setInternal] = useState(() => toFieldText(value));
+  useEffect(() => {
+    setInternal(toFieldText(value));
+  }, [value]);
   const outline = useColor('outline').color;
   const surface = useColor('surface').color;
   const text = useColor('text').color;
@@ -69,10 +77,17 @@ export const DateTimeField: React.FC<Props> = ({ label, value, onChange, minimum
       <Pressable onPress={open} disabled={disabled} accessibilityRole="button" accessibilityLabel={label ? `${label} choose date time` : 'Choose date time'}>
         <TextInput
           value={internal}
-          onChangeText={(txt) => { setInternal(txt); if (isValidISODateTime(txt)) onChange(txt); }}
+          onChangeText={(txt) => {
+            setInternal(txt);
+            if (!txt.trim()) {
+              onChange('');
+            } else if (isValidISODateTime(txt)) {
+              onChange(txt);
+            }
+          }}
           placeholder="YYYY-MM-DDTHH:MM"
           editable={!disabled}
-          style={{ backgroundColor: surface, borderColor: error ? danger : outline, borderWidth:1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: text }}
+          style={{ backgroundColor: surface, borderColor: error ? danger : outline, borderWidth:1, borderRadius: 12, paddingLeft: 14, paddingRight: 56, paddingVertical: 12, fontSize: 14, color: text }}
           keyboardType="default"
         />
       </Pressable>

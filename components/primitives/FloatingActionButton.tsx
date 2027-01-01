@@ -7,6 +7,7 @@ import { useThemeTokens } from '@/contexts/ThemeContext';
 interface FloatingActionButtonProps {
   icon: keyof typeof Ionicons.glyphMap;
   onPress: () => void;
+  accessibilityLabel?: string;
   position?: {
     right?: number;
     bottom?: number;
@@ -18,14 +19,20 @@ interface FloatingActionButtonProps {
 export function FloatingActionButton({ 
   icon, 
   onPress, 
+  accessibilityLabel = 'Create',
   position = { right: 20, bottom: 20 } 
 }: FloatingActionButtonProps) {
   const { colors } = useThemeTokens();
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let anim: Animated.CompositeAnimation | null = null;
+
     const pulse = () => {
-      Animated.sequence([
+      if (cancelled) return;
+      anim = Animated.sequence([
         Animated.timing(scaleAnim, {
           toValue: 1.1,
           duration: 800,
@@ -36,13 +43,20 @@ export function FloatingActionButton({
           duration: 800,
           useNativeDriver: true,
         }),
-      ]).start(() => {
-        setTimeout(pulse, 2000);
+      ]);
+      anim.start(({ finished }) => {
+        if (!cancelled && finished) {
+          timer = setTimeout(pulse, 2000);
+        }
       });
     };
 
-    const timer = setTimeout(pulse, 1000);
-    return () => clearTimeout(timer);
+    timer = setTimeout(pulse, 1000);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      anim?.stop();
+    };
   }, [scaleAnim]);
 
   return (
@@ -54,6 +68,8 @@ export function FloatingActionButton({
       }}
     >
       <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
         onPress={onPress}
         style={({ pressed }) => ({
           transform: [{ scale: pressed ? 0.95 : 1 }],

@@ -7,12 +7,14 @@ import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { ForumPostEditor } from '@/components/forms/forum/ForumPostEditor';
-import { emit, AppEvents } from '@/utils/appEvents';
+import { useQueryClient } from '@tanstack/react-query';
+import { contentKeys } from '@/services/cache/keys-content';
 
 export default function ForumCreateScreen() {
   const { isAuthenticated, status } = useAuth();
   const { colors } = useThemeTokens();
   const router = useRouter();
+  const client = useQueryClient();
 
   useEffect(() => {
     if (status !== 'initializing' && !isAuthenticated) {
@@ -24,8 +26,8 @@ export default function ForumCreateScreen() {
     router.back();
   };
 
-  const handlePostCreated = (post: any) => {
-    emit(AppEvents.FORUM_CHANGED);
+  const handlePostCreated = () => {
+    void client.invalidateQueries({ queryKey: contentKeys.forum.lists() });
     router.back();
   };
 

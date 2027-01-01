@@ -1,807 +1,712 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, ScrollView, Pressable, ActivityIndicator, TextInput, Modal, Linking, Alert, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import * as DocumentPicker from 'expo-document-picker';
-import { useThemeTokens } from '@/contexts/ThemeContext';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import OfferingSummaryCard from '@/app/(main)/hub/courses/components/OfferingSummaryCard';
+import { WeekBrowser } from '@/app/(main)/hub/courses/components/WeekBrowser';
+import WeekQuizManager from '@/components/admin/WeekQuizManager';
+import { LoadError } from '@/components/composite/LoadError';
+import Button from '@/components/primitives/Button';
+import { EmptyState } from '@/components/primitives/EmptyState';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
+import { StatusBadge } from '@/components/primitives/StatusBadge';
+import { Typography } from '@/components/primitives/Typography';
 import { useAdminCourse } from '@/contexts/AdminCourseContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { setWeekPublish, uploadCourseMedia } from '@/services/courses';
-import Button from '@/components/primitives/Button';
-import BlockActions from '../components/BlockActions';
-import SessionActions from '../components/SessionActions';
-import WeekQuizSummaryCard from '../components/WeekQuizSummaryCard';
-import WeekQuizEditorSheet from '../components/WeekQuizEditorSheet';
-import { useToast } from '@/components/primitives/Toast';
+import { useThemeTokens } from '@/contexts/ThemeContext';
+import { getCourseOfferings, getOfferingSchedule, setWeekPublish } from '@/services/courses';
 import {
-  createWeek,
-  createSession,
   createBlock,
-  updateSession,
-  deleteSession,
-  updateBlock,
-  deleteBlock,
-  attachResource,
-  updateResource,
-  deleteResource,
+  createChapter,
+  createSession,
+  createWeek,
+  listChapters,
 } from '@/services/courses/curriculum-admin';
-import type { AttachResourcePayload } from '@/services/courses/curriculum-admin';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCurriculumData } from './hooks/useCurriculumData';
-
-const BLOCK_TYPE_OPTIONS = ['summary','notes','discussion','assignment','resource_group','announcement','other'] as const;
-const RESOURCE_TYPE_OPTIONS = ['link','pdf','audio','video','image','document','other'] as const;
-const RESOURCE_PICKER_TYPES: Record<string, DocumentPicker.DocumentPickerOptions['type']> = {
-  pdf: ['application/pdf'],
-  document: ['application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/pdf'],
-  audio: ['audio/*'],
-  video: ['video/*'],
-  image: ['image/*'],
-  other: ['*/*'],
-};
-
-type BlockResourceSummary = {
-  id: string;
-  title: string;
-  resource_type: string;
-  url?: string | null;
-  storage_path?: string | null;
-  description?: string | null;
-  metadata?: Record<string, any> | null;
-};
+import { errorMessage } from '@/utils/error-message';
+import { canManageCourses } from '@/utils/staff-access';
 
 export default function AdminCourseCurriculum() {
   const insets = useSafeAreaInsets();
-  const { colors } = useThemeTokens();
-  const { token, isAdmin } = useAuth();
-  const { show } = useToast();
+  const { colors, spacing } = useThemeTokens();
+  const { token, user } = useAuth();
+  const canManage = canManageCourses(user?.role);
   const { courseId } = useAdminCourse();
-  const {
-    offerings,
-    offeringsLoading,
-    offeringId,
-    setOfferingId,
-    weeks,
-    chapters,
-    weekSessions,
-    blocksBySession,
-    quizSummaries,
-    selectedWeekId,
-    setSelectedWeekId,
-    scheduleLoading,
-    refreshSchedule,
-  } = useCurriculumData(token, courseId);
+
+  const [offerings, setOfferings] = useState<any[]>([]);
+  const [offeringsLoading, setOfferingsLoading] = useState(false);
+  const [offeringsLoaded, setOfferingsLoaded] = useState(false);
+  const [offeringsError, setOfferingsError] = useState<string | null>(null);
+  const [offeringId, setOfferingId] = useState<string | null>(null);
+
+  const [weeks, setWeeks] = useState<Array<{ id: string; week_number: number; title?: string | null; is_published?: boolean }>>([]);
+  const [chapters, setChapters] = useState<Array<{ id: string; title: string; sequence?: number }>>([]);
+  const [weekSessions, setWeekSessions] = useState<Record<string, Array<{ id: string; title: string; sequence_in_week: number }>>>({});
+
+  const [showChapterSheet, setShowChapterSheet] = useState(false);
+  const [chapterTitle, setChapterTitle] = useState('');
+  const [chapterDescription, setChapterDescription] = useState('');
+  const [creatingChapter, setCreatingChapter] = useState(false);
+
   const [showSessionSheet, setShowSessionSheet] = useState(false);
-  const [showBlockSheet, setShowBlockSheet] = useState(false);
-  // For create/edit block
-  const [editingBlockId, setEditingBlockId] = useState<string | null>(null);
-  const [blockType, setBlockType] = useState<'summary'|'notes'|'discussion'|'assignment'|'resource_group'|'announcement'|'other'>('summary');
-  // Resource modal state
-  const [showResourceSheet, setShowResourceSheet] = useState(false);
-  const [resourceBlockId, setResourceBlockId] = useState<string | null>(null);
-  const [resourceTitle, setResourceTitle] = useState('');
-  const [resourceUrl, setResourceUrl] = useState('');
-  const [resourceStoragePath, setResourceStoragePath] = useState('');
-  const [resourceType, setResourceType] = useState<'link'|'pdf'|'audio'|'video'|'image'|'document'|'other'>('link');
-  const [resourceDescription, setResourceDescription] = useState('');
-  const [resourceUploadFile, setResourceUploadFile] = useState<{ uri: string; name: string; type: string } | null>(null);
-  const [resourceDurationMinutes, setResourceDurationMinutes] = useState('');
-  const [resourceSaving, setResourceSaving] = useState(false);
-  const [editingResourceId, setEditingResourceId] = useState<string | null>(null);
   const [sessionSheetWeekId, setSessionSheetWeekId] = useState<string | null>(null);
-  const [blockSheetSessionId, setBlockSheetSessionId] = useState<string | null>(null);
   const [selectedChapterId, setSelectedChapterId] = useState<string | null>(null);
   const [sessionTitle, setSessionTitle] = useState('');
+
+  const [showBlockSheet, setShowBlockSheet] = useState(false);
+  const [blockSheetSessionId, setBlockSheetSessionId] = useState<string | null>(null);
   const [blockHeading, setBlockHeading] = useState('');
+
+  const [selectedWeekId, setSelectedWeekId] = useState<string | null>(null);
+  const [scheduleLoading, setScheduleLoading] = useState(false);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [publishLoading, setPublishLoading] = useState<string | null>(null);
   const [creatingWeek, setCreatingWeek] = useState(false);
-  const [showQuizSheet, setShowQuizSheet] = useState(false);
-  const [quizSheetWeekId, setQuizSheetWeekId] = useState<string | null>(null);
 
-  const resetResourceForm = () => {
-    setResourceBlockId(null);
-    setResourceTitle('');
-    setResourceUrl('');
-    setResourceStoragePath('');
-    setResourceDescription('');
-    setResourceType('link');
-    setResourceUploadFile(null);
-    setResourceDurationMinutes('');
-    setEditingResourceId(null);
-  };
+  const horizontalPad = spacing?.[4] ?? 16;
 
-  const openResourceSheet = (blockId: string, resource?: BlockResourceSummary) => {
-    resetResourceForm();
-    setResourceBlockId(blockId);
-    if (resource) {
-      setEditingResourceId(resource.id);
-      setResourceTitle(resource.title);
-      setResourceDescription(resource.description ?? '');
-      setResourceType((resource.resource_type as typeof RESOURCE_TYPE_OPTIONS[number]) || 'link');
-      setResourceUrl(resource.url || '');
-      setResourceStoragePath(resource.storage_path || '');
-      const duration = extractResourceDurationMinutes(resource.metadata || undefined);
-      setResourceDurationMinutes(duration ? String(duration) : '');
-    }
-    setShowResourceSheet(true);
-  };
-
-  const closeResourceSheet = () => {
-    setShowResourceSheet(false);
-    resetResourceForm();
-  };
-
-  const handlePickResourceFile = async () => {
+  const loadChapters = useCallback(async () => {
+    if (!token || !courseId) return;
     try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: RESOURCE_PICKER_TYPES[resourceType] || '*/*',
-        multiple: false,
-        copyToCacheDirectory: true,
-      });
-      const legacyType = (result as any)?.type;
-      if ((result as any)?.canceled || legacyType === 'cancel') return;
-      const asset = Array.isArray((result as any)?.assets) && (result as any).assets.length
-        ? (result as any).assets[0]
-        : (result as any);
-      const uri = asset?.uri;
-      if (!uri) return;
-      setResourceUploadFile({
-        uri,
-        name: asset.name || uri.split('/').pop() || 'upload',
-        type: asset.mimeType || asset.type || 'application/octet-stream',
-      });
-      setResourceStoragePath('');
-      setResourceUrl('');
-    } catch (error) {
-      console.error('Failed to pick resource file', error);
-      show('Unable to select file. Please try again.', 'error');
+      const list = await listChapters(courseId, token);
+      setChapters(list.map(c => ({ id: c.id, title: c.title, sequence: c.sequence })));
+    } catch {
+      // Keep derived chapters if chapter endpoint fails
     }
-  };
+  }, [token, courseId]);
 
-  const handleSaveResource = async () => {
-    if (!token || !resourceBlockId) return;
-    const title = resourceTitle.trim();
-    if (!title) {
-      show('Title is required', 'error');
-      return;
-    }
-    const isLink = resourceType === 'link';
-    const urlValue = resourceUrl.trim();
-    if (isLink && !urlValue) {
-      show('URL is required for link resources', 'error');
-      return;
-    }
-    if (!isLink && !resourceUploadFile && !editingResourceId) {
-      show('Please pick a file to upload', 'error');
-      return;
-    }
-
-    setResourceSaving(true);
+  const loadOfferings = useCallback(async () => {
+    if (!token || !courseId) return;
+    setOfferingsLoading(true);
+    setOfferingsError(null);
     try {
-      const metadata: Record<string, any> = {};
-      const minutesValue = Number(resourceDurationMinutes.trim());
-      if (!Number.isNaN(minutesValue) && minutesValue > 0) {
-        metadata.estimated_minutes = minutesValue;
-      }
-
-      const currentStoragePath = resourceStoragePath.trim();
-      let storagePath: string | undefined = isLink ? undefined : (currentStoragePath || undefined);
-      let remoteUrl = isLink ? urlValue : (resourceUrl.trim() || undefined);
-
-      if (!isLink && resourceUploadFile) {
-        const uploaded = await uploadCourseMedia(token, resourceUploadFile, courseId || undefined);
-        const uploadData = uploaded?.data ?? uploaded;
-        storagePath = uploadData?.path || uploadData?.storage_path || uploadData?.storagePath || uploadData?.filePath || storagePath;
-        remoteUrl = uploadData?.publicUrl || uploadData?.public_url || uploadData?.url || remoteUrl;
-        if (uploadData?.metadata && typeof uploadData.metadata === 'object') {
-          Object.assign(metadata, uploadData.metadata);
-        }
-      }
-
-      const payload: AttachResourcePayload = {
-        resource_type: resourceType,
-        title,
-        description: resourceDescription.trim() || undefined,
-        url: remoteUrl || undefined,
-        storage_path: storagePath,
-        metadata: Object.keys(metadata).length ? metadata : undefined,
-      };
-
-      if (editingResourceId) {
-        await updateResource(editingResourceId, payload, token);
-        show('Resource updated', 'success');
+      const list = await getCourseOfferings(courseId, token);
+      setOfferings(list || []);
+      setOfferingsLoaded(true);
+      if (list?.length) {
+        setOfferingId(prev => (prev && list.some((o: any) => o.id === prev) ? prev : list[0].id));
       } else {
-        await attachResource(resourceBlockId, payload, token);
-        show('Resource added', 'success');
+        setOfferingId(null);
       }
-
-      await refreshSchedule();
-      closeResourceSheet();
-    } catch (error: any) {
-      console.error('Failed to save resource', error);
-      show(error?.message || 'Unable to save resource', 'error');
+    } catch (err) {
+      setOfferingsError(errorMessage(err, 'Failed to load offerings.'));
     } finally {
-      setResourceSaving(false);
+      setOfferingsLoading(false);
     }
+  }, [token, courseId]);
+
+  const loadSchedule = useCallback(async (targetOfferingId: string) => {
+    if (!token) return;
+    setScheduleLoading(true);
+    setScheduleError(null);
+    try {
+      const resp = await getOfferingSchedule(targetOfferingId, token);
+      const wk = (resp.weeks || []).map(w => ({
+        id: w.week.id,
+        week_number: w.week.week_number,
+        title: w.week.title || null,
+        is_published: !!w.week.is_published,
+      }));
+      setWeeks(wk);
+      setSelectedWeekId(prev => (prev && wk.some(w => w.id === prev) ? prev : wk[0]?.id ?? null));
+
+      const uniqueChapters = new Map<string, string>();
+      const ws: Record<string, Array<{ id: string; title: string; sequence_in_week: number }>> = {};
+      (resp.weeks || []).forEach(entry => {
+        const list: Array<{ id: string; title: string; sequence_in_week: number }> = [];
+        (entry.sessions || []).forEach(s => {
+          uniqueChapters.set(s.chapter.id, s.chapter.title);
+          const title = s.session.session_title || s.chapter.title || `Session ${s.session.sequence_in_week}`;
+          list.push({ id: s.session.id, title, sequence_in_week: s.session.sequence_in_week });
+        });
+        ws[entry.week.id] = list.sort((a, b) => a.sequence_in_week - b.sequence_in_week);
+      });
+      setChapters(prev => {
+        const merged = new Map(prev.map(ch => [ch.id, ch]));
+        uniqueChapters.forEach((title, id) => {
+          if (!merged.has(id)) merged.set(id, { id, title });
+        });
+        return Array.from(merged.values());
+      });
+      setWeekSessions(ws);
+    } catch (err) {
+      setScheduleError(errorMessage(err, 'Failed to load curriculum schedule.'));
+    } finally {
+      setScheduleLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    void loadChapters();
+    void loadOfferings();
+  }, [loadChapters, loadOfferings]);
+
+  useEffect(() => {
+    if (!offeringId) return;
+    void loadSchedule(offeringId);
+  }, [offeringId, loadSchedule]);
+
+  if (!canManage) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', padding: horizontalPad, backgroundColor: colors.bg }}>
+        <EmptyState
+          icon="lock-closed-outline"
+          title="Restricted"
+          description="Admin or course manager only."
+        />
+      </View>
+    );
+  }
+
+  const inputStyle = {
+    backgroundColor: colors.surfaceAlt,
+    borderColor: colors.borderSubtle,
+    borderWidth: 1,
+    padding: 10,
+    borderRadius: 8,
+    color: colors.charcoal,
   };
 
-  const resourceFileLabel = useMemo(() => {
-    if (resourceUploadFile?.name) return resourceUploadFile.name;
-    if (resourceStoragePath) {
-      const parts = resourceStoragePath.split('/').filter(Boolean);
-      return parts.pop() || 'Existing file';
-    }
-    if (resourceUrl) {
-      try {
-        const parsed = new URL(resourceUrl);
-        const segments = parsed.pathname.split('/').filter(Boolean);
-        return segments.pop() || resourceUrl;
-      } catch {
-        return resourceUrl;
-      }
-    }
-    return 'Choose a file';
-  }, [resourceUploadFile, resourceStoragePath, resourceUrl]);
+  const selectedWeek = weeks.find(w => w.id === selectedWeekId);
+  const selectedOffering = offerings.find(o => o.id === offeringId);
 
-  const quizSheetWeekMeta = useMemo(() => (quizSheetWeekId ? weeks.find((w) => w.id === quizSheetWeekId) ?? null : null), [quizSheetWeekId, weeks]);
-  const quizSheetSummary = useMemo(() => (quizSheetWeekId ? quizSummaries[quizSheetWeekId] ?? null : null), [quizSheetWeekId, quizSummaries]);
-
-  const selectedQuizSummary = selectedWeekId ? quizSummaries[selectedWeekId] ?? null : null;
-
-  const closeQuizSheet = useCallback(() => {
-    setShowQuizSheet(false);
-    setQuizSheetWeekId(null);
-  }, []);
-
-  const openQuizSheet = useCallback(
-    (weekId: string | null) => {
-      if (!weekId) {
-        show('Select a week first to manage quizzes.', 'info');
-        return;
-      }
-      setQuizSheetWeekId(weekId);
-      setShowQuizSheet(true);
-    },
-    [show],
-  );
-
-  const handleQuizCreate = useCallback(() => {
-    openQuizSheet(selectedWeekId);
-  }, [openQuizSheet, selectedWeekId]);
-
-  const handleQuizManage = useCallback(() => {
-    if (!selectedQuizSummary?.quiz) {
-      openQuizSheet(selectedWeekId);
-      return;
-    }
-    openQuizSheet(selectedWeekId);
-  }, [openQuizSheet, selectedWeekId, selectedQuizSummary?.quiz]);
-
-  const handleQuizRefresh = useCallback(async () => {
-    await refreshSchedule();
-  }, [refreshSchedule]);
-  // data fetching handled by useCurriculumData hook
-
-  if (!isAdmin) return <View style={{ flex:1, alignItems:'center', justifyContent:'center', backgroundColor: colors.bg }}><Text style={{ color: colors.textMuted }}>Admin only</Text></View>;
+  const sheetContainerStyle = {
+    width: '100%' as const,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    padding: 16,
+    paddingBottom: 16 + insets.bottom,
+    gap: 10,
+  };
 
   return (
-    <ScrollView
-      style={{ flex:1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 16 + insets.bottom, gap: 12 }}
-      nestedScrollEnabled
-      keyboardShouldPersistTaps="handled"
-    >
-      <Text style={{ color: colors.charcoal, fontWeight:'700', fontSize: 18 }}>Curriculum</Text>
-      <Text style={{ color: colors.charcoal, fontWeight:'600' }}>Offering</Text>
-      {offeringsLoading ? (
-        <ActivityIndicator />
-      ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {offerings.map(o => (
-            <Pressable key={o.id} onPress={() => setOfferingId(o.id)} style={{ paddingVertical:6, paddingHorizontal:12, borderRadius:16, borderWidth:1, borderColor: o.id===offeringId? colors.primary: colors.borderSubtle, backgroundColor: o.id===offeringId? colors.primary: colors.surface }}>
-              <Text style={{ color: o.id===offeringId? colors.bg: colors.textSubtle, fontWeight:'700' }}>{o.label || o.cohort || o.id.slice(0,6)}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      )}
-  
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: horizontalPad, gap: 12, paddingBottom: 48 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={offeringsLoading && offeringsLoaded}
+            onRefresh={() => {
+              void loadChapters();
+              void loadOfferings();
+              if (offeringId) void loadSchedule(offeringId);
+            }}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+      >
+        <Typography variant="headingSm" style={{ color: colors.charcoal }}>
+          Curriculum
+        </Typography>
+        <Typography variant="body" style={{ color: colors.charcoal, fontFamily: 'Inter_600SemiBold' }}>
+          Offering
+        </Typography>
 
-      {offeringId ? (
-        <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
-          <Button title={creatingWeek ? 'Adding…' : '+ Week'} onPress={async () => {
-            if (!token || !offeringId) return;
-            setCreatingWeek(true);
-            try {
-              const nextNumber = (weeks[weeks.length - 1]?.week_number ?? 0) + 1;
-              const created = await createWeek(offeringId, { week_number: nextNumber }, token);
-              await refreshSchedule();
-              setSelectedWeekId(created.id);
-              show('Week added', 'success');
-            } catch (error) {
-              console.error('Failed to add week', error);
-              show('Unable to add week. Please try again.', 'error');
-            } finally {
-              setCreatingWeek(false);
-            }
-          }} variant='outline' />
-          <Button title={'+ Session'} onPress={() => { setSessionSheetWeekId(selectedWeekId); setSelectedChapterId(chapters[0]?.id ?? null); setShowSessionSheet(true); }} variant='outline' />
-        </View>
-      ) : null}
-
-      {weeks.length ? (
-        <View style={{ gap: 8 }}>
-          <Text style={{ color: colors.charcoal, fontWeight:'600' }}>Weeks</Text>
+        {offeringsLoading && !offeringsLoaded ? (
+          <ListSkeleton count={2} />
+        ) : offeringsError && !offeringsLoaded ? (
+          <LoadError message={offeringsError} onRetry={() => void loadOfferings()} />
+        ) : offerings.length === 0 ? (
+          <EmptyState
+            icon="calendar-outline"
+            title="No offerings yet"
+            description="Create an offering in the Overview tab to manage curriculum."
+          />
+        ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {weeks.map((w) => {
-              const active = w.id === selectedWeekId;
-              const published = !!w.is_published;
+            {offerings.map(o => {
+              const active = o.id === offeringId;
               return (
-                <Pressable key={w.id} onPress={() => setSelectedWeekId(w.id)} style={{ paddingVertical:6, paddingHorizontal:12, borderRadius:16, borderWidth:1, borderColor: active ? colors.primary : colors.borderSubtle, backgroundColor: active ? colors.primary : colors.surface, flexDirection:'row', alignItems:'center', gap:6 }}>
-                  <Text style={{ color: active ? colors.bg : colors.textSubtle, fontWeight:'700' }}>Week {w.week_number}</Text>
-                  <View style={{ width:8, height:8, borderRadius:4, backgroundColor: published ? colors.primary : colors.textMuted }} />
+                <Pressable
+                  key={o.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setOfferingId(o.id)}
+                  style={{
+                    minHeight: 36,
+                    justifyContent: 'center',
+                    paddingVertical: 6,
+                    paddingHorizontal: 14,
+                    borderRadius: 18,
+                    borderWidth: 1,
+                    borderColor: active ? colors.primary : colors.borderSubtle,
+                    backgroundColor: active ? colors.primary : colors.surface,
+                  }}
+                >
+                  <Typography
+                    variant="bodySm"
+                    style={{
+                      color: active ? colors.primaryContrast : colors.charcoal,
+                      fontFamily: 'Inter_600SemiBold',
+                    }}
+                  >
+                    {o.code || o.label || o.id.slice(0, 6)}
+                  </Typography>
                 </Pressable>
               );
             })}
           </ScrollView>
-          {selectedWeekId ? (
-            <View style={{ flexDirection:'row', alignItems:'center', gap:12 }}>
-              <Text style={{ color: colors.textMuted }}>
-                {(() => { const wk = weeks.find(x=>x.id===selectedWeekId); return wk?.is_published ? 'Published' : 'Unpublished'; })()}
-              </Text>
+        )}
+
+        {selectedOffering ? <OfferingSummaryCard offering={selectedOffering} /> : null}
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Button title="+ Chapter" onPress={() => setShowChapterSheet(true)} variant="outline" />
+          {offeringId ? (
+            <>
               <Button
-                title={(publishLoading===selectedWeekId) ? 'Saving…' : ((weeks.find(w=>w.id===selectedWeekId)?.is_published ? 'Unpublish' : 'Publish'))}
+                title={creatingWeek ? 'Adding…' : '+ Week'}
+                disabled={creatingWeek}
                 onPress={async () => {
-                  if (!token || !selectedWeekId) return;
-                  const cur = weeks.find(w=>w.id===selectedWeekId)?.is_published ?? false;
-                  setPublishLoading(selectedWeekId);
+                  if (!token || !offeringId) return;
+                  setCreatingWeek(true);
                   try {
-                    await setWeekPublish(token, selectedWeekId, !cur);
-                    await refreshSchedule();
-                    show(!cur ? 'Week published' : 'Week reverted to draft', 'success');
-                  } catch (error) {
-                    console.error('Failed to toggle publish', error);
-                    show('Unable to update publish status.', 'error');
+                    const nextNumber = (weeks[weeks.length - 1]?.week_number ?? 0) + 1;
+                    await createWeek(offeringId, { week_number: nextNumber }, token);
+                    await loadSchedule(offeringId);
+                  } catch (err) {
+                    Alert.alert('Error', errorMessage(err, 'Failed to create week.'));
                   } finally {
-                    setPublishLoading(null);
+                    setCreatingWeek(false);
                   }
                 }}
-                variant='outline'
+                variant="outline"
               />
-            </View>
+              <Button
+                title="+ Session"
+                onPress={() => {
+                  setSessionSheetWeekId(selectedWeekId);
+                  setSelectedChapterId(chapters[0]?.id ?? null);
+                  setShowSessionSheet(true);
+                }}
+                variant="outline"
+              />
+            </>
           ) : null}
-          {selectedWeekId ? (
-            <WeekQuizSummaryCard
-              quizSummary={selectedQuizSummary}
-              loading={scheduleLoading}
-              onCreate={handleQuizCreate}
-              onManage={handleQuizManage}
-            />
-          ) : null}
-          <Button title={'+ Block'} onPress={() => {
-            const firstId = selectedWeekId ? (weekSessions[selectedWeekId]?.[0]?.id ?? null) : null;
-            setBlockSheetSessionId(firstId);
-            setBlockType('summary');
-            setEditingBlockId(null);
-            setBlockHeading('');
-            setShowBlockSheet(true);
-          }} variant='outline' />
         </View>
-      ) : null}
 
-      {/* Sessions (with nested blocks) for the selected week */}
-      {scheduleLoading ? (
-        <ActivityIndicator />
-      ) : (
-        <View style={{ marginTop: 8 }}>
-          <Text style={{ color: colors.charcoal, fontWeight:'600', marginBottom: 6 }}>Sessions</Text>
-          {selectedWeekId && (weekSessions[selectedWeekId]?.length ?? 0) > 0 ? (
-            <View style={{ gap: 8 }}>
-              {weekSessions[selectedWeekId]!.map((s, idx) => (
-                <View key={s.id} style={{ paddingVertical:16, gap:10, borderTopWidth: idx === 0 ? 0 : StyleSheet.hairlineWidth, borderTopColor: colors.borderSubtle }}>
-                  <View style={{ flexDirection:'row', alignItems:'center', gap:8 }}>
-                    <View style={{ flex:1, height:1, borderStyle:'dashed', borderColor: colors.borderSubtle, borderWidth: StyleSheet.hairlineWidth }} />
-                    <Text style={{ color: colors.charcoal, fontWeight:'700', fontSize:16, textAlign:'center' }}>{s.title}</Text>
-                    <View style={{ flex:1, height:1, borderStyle:'dashed', borderColor: colors.borderSubtle, borderWidth: StyleSheet.hairlineWidth }} />
-                    <SessionActions
-                      sessionId={s.id}
-                      title={s.title}
-                      sequence={s.sequence_in_week}
-                      onEdit={() => {
-                        setSessionSheetWeekId(selectedWeekId);
-                        setSelectedChapterId(chapters[0]?.id ?? null);
-                        setSessionTitle(s.title);
-                        setShowSessionSheet(true);
-                      }}
-                      onDelete={() => {
-                        if (!token) return;
-                        Alert.alert('Delete session', 'Are you sure you want to delete this session?', [
-                          { text: 'Cancel', style: 'cancel' },
-                          {
-                            text: 'Delete',
-                            style: 'destructive',
-                            onPress: async () => {
-                              await deleteSession(s.id, token);
-                              show('Session deleted', 'success');
-                              await refreshSchedule();
-                            },
-                          },
-                        ]);
-                      }}
-                    />
-                  </View>
-                  <Text style={{ textAlign:'center', color: colors.textMuted }}>
-                    {s.summary || `Sequence ${s.sequence_in_week}`}
-                  </Text>
-                  {/* Nested blocks for this session */}
-                  <View style={{ gap: 6, paddingLeft: 8 }}>
-                    <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between' }}>
-                      <Text style={{ color: colors.textMuted, fontWeight:'600' }}>Blocks</Text>
-                      <Button
-                        title="+ Block"
-                        size="sm"
-                        variant="outline"
-                        onPress={() => {
-                          setBlockSheetSessionId(s.id);
-                          setEditingBlockId(null);
-                          setBlockHeading('');
-                          setBlockType('summary');
-                          setShowBlockSheet(true);
-                        }}
-                      />
-                    </View>
-                    {(blocksBySession[s.id]?.length ?? 0) > 0 ? (
-                      blocksBySession[s.id]!.map((b) => (
-                        <View key={b.id} style={{ borderWidth:1, borderColor: colors.borderSubtle, backgroundColor: colors.surfaceAlt, borderRadius:10, padding:10, gap:8 }}>
-                          <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between' }}>
-                            <View>
-                              <Text style={{ color: colors.charcoal, fontWeight:'600' }}>{b.heading || b.block_type}</Text>
-                              <Text style={{ color: colors.textMuted, fontSize:12 }}>{b.block_type} • Seq {b.sequence}</Text>
-                            </View>
-                            <BlockActions
-                              blockId={b.id}
-                              title={b.heading || b.block_type}
-                              sequence={b.sequence}
-                              onEdit={() => {
-                                setBlockSheetSessionId(s.id);
-                                setEditingBlockId(b.id);
-                                setBlockHeading(b.heading || '');
-                                setBlockType(b.block_type as typeof BLOCK_TYPE_OPTIONS[number]);
-                                setShowBlockSheet(true);
-                              }}
-                              onDelete={async () => {
-                                if (!token) return;
-                                Alert.alert('Delete block', 'Are you sure you want to delete this block?', [
-                                  { text: 'Cancel', style: 'cancel' },
-                                  {
-                                    text: 'Delete',
-                                    style: 'destructive',
-                                    onPress: async () => {
-                                      await deleteBlock(b.id, token);
-                                      show('Block deleted', 'success');
-                                      await refreshSchedule();
-                                    },
-                                  },
-                                ]);
-                              }}
-                            />
-                          </View>
-                          <View style={{ gap: 6 }}>
-                            <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between' }}>
-                              <Text style={{ color: colors.textMuted, fontWeight:'600' }}>Resources</Text>
-                              <Pressable
-                                onPress={() => {
-                                  openResourceSheet(b.id);
-                                }}
-                                style={{ paddingVertical:4, paddingHorizontal:8, borderRadius:8, borderWidth:1, borderColor: colors.borderSubtle, backgroundColor: colors.surface }}
-                              >
-                                <Text style={{ color: colors.textSubtle, fontWeight:'600' }}>+ Resource</Text>
-                              </Pressable>
-                            </View>
-                            {(b.resources?.length ?? 0) > 0 ? (
-                              <View style={{ gap: 6 }}>
-                                {b.resources!.map((r) => (
-                                  <View key={r.id} style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', gap:12, paddingVertical:6 }}>
-                                    <View style={{ flex:1, gap:4 }}>
-                                      <Text style={{ color: colors.charcoal, fontWeight:'600' }}>{r.title}</Text>
-                                      <View style={{ flexDirection:'row', flexWrap:'wrap', gap:6 }}>
-                                        <View style={{ paddingHorizontal:8, paddingVertical:2, borderRadius:999, borderWidth:1, borderColor: colors.borderSubtle }}>
-                                          <Text style={{ color: colors.textMuted, fontSize:12 }}>{labelForResourceType(r.resource_type)}</Text>
-                                        </View>
-                                        {formatResourceDurationFromMeta(r.metadata)?.length ? (
-                                          <View style={{ paddingHorizontal:8, paddingVertical:2, borderRadius:999, borderWidth:1, borderColor: colors.borderSubtle }}>
-                                            <Text style={{ color: colors.textMuted, fontSize:12 }}>{formatResourceDurationFromMeta(r.metadata)}</Text>
-                                          </View>
-                                        ) : null}
-                                      </View>
-                                      {r.description ? (
-                                        <Text style={{ color: colors.textMuted }}>{r.description}</Text>
-                                      ) : null}
-                                    </View>
-                                    <View style={{ flexDirection:'row', gap:6 }}>
-                                      {r.url ? (
-                                        <Pressable
-                                          onPress={() => Linking.openURL(r.url!).catch(()=>{})}
-                                          style={{ padding:6, borderRadius:999, borderWidth:1, borderColor: colors.borderSubtle, backgroundColor: colors.surfaceAlt }}
-                                        >
-                                          <Ionicons name="open-outline" size={18} color={colors.textSubtle} />
-                                        </Pressable>
-                                      ) : null}
-                                      <Pressable
-                                        onPress={() => {
-                                          openResourceSheet(b.id, r);
-                                        }}
-                                        style={{ padding:6, borderRadius:999, borderWidth:1, borderColor: colors.borderSubtle, backgroundColor: colors.surfaceAlt }}
-                                      >
-                                        <Ionicons name="create-outline" size={18} color={colors.textSubtle} />
-                                      </Pressable>
-                                      <Pressable
-                                        onPress={() => {
-                                          if (!token) return;
-                                          Alert.alert('Remove resource', 'Delete this resource from the session?', [
-                                            { text: 'Cancel', style: 'cancel' },
-                                            {
-                                              text: 'Delete',
-                                              style: 'destructive',
-                                              onPress: async () => {
-                                                await deleteResource(r.id, token);
-                                                show('Resource removed', 'success');
-                                                await refreshSchedule();
-                                              },
-                                            },
-                                          ]);
-                                        }}
-                                        style={{ padding:6, borderRadius:999, borderWidth:1, borderColor: colors.borderSubtle, backgroundColor: colors.surfaceAlt }}
-                                      >
-                                        <Ionicons name="trash-outline" size={18} color={colors.danger || '#d11'} />
-                                      </Pressable>
-                                    </View>
-                                  </View>
-                                ))}
-                              </View>
-                            ) : (
-                              <Text style={{ color: colors.textMuted }}>No resources linked to this block.</Text>
-                            )}
-                          </View>
-                        </View>
-                      ))
-                    ) : (
-                      <Text style={{ color: colors.textMuted }}>No blocks yet.</Text>
-                    )}
-                  </View>
-                </View>
-              ))}
-            </View>
-          ) : (
-            <Text style={{ color: colors.textMuted }}>No sessions scheduled for this week yet.</Text>
-          )}
-        </View>
-      )}
-
-      {/* Session/Block "sheets" using Modal to avoid clipping under tab bars and allow full-screen overlay */}
-      <Modal visible={showSessionSheet} transparent animationType="slide" onRequestClose={() => setShowSessionSheet(false)}>
-        <Pressable style={{ flex:1 }} onPress={() => setShowSessionSheet(false)}>
-          <View style={{ flex:1, justifyContent:'flex-end' }}>
-            <View style={{ backgroundColor: colors.surface, borderTopLeftRadius:16, borderTopRightRadius:16, padding:16, paddingBottom:16+insets.bottom, elevation:12 }}>
-              <Text style={{ color: colors.charcoal, fontWeight:'700', fontSize:16 }}>Add Session</Text>
-              <Text style={{ color: colors.textMuted, marginTop:8 }}>Choose Chapter</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap:8, paddingVertical:8 }}>
-                {chapters.map(ch => (
-                  <Pressable key={ch.id} onPress={() => setSelectedChapterId(ch.id)} style={{ paddingVertical:6, paddingHorizontal:12, borderRadius:16, borderWidth:1, borderColor: selectedChapterId===ch.id ? colors.primary : colors.borderSubtle, backgroundColor: selectedChapterId===ch.id ? colors.primary : colors.surface }}>
-                    <Text style={{ color: selectedChapterId===ch.id ? colors.bg : colors.textSubtle, fontWeight:'700' }}>{ch.title}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-              <Text style={{ color: colors.textMuted }}>Session Title</Text>
-              <TextInput placeholder="Optional title" value={sessionTitle} onChangeText={setSessionTitle} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle, borderWidth:1, padding:10, borderRadius:8, color: colors.charcoal, marginTop:6, marginBottom:12 }} />
-              <View style={{ flexDirection:'row', gap:8 }}>
-                <Button title="Save" onPress={async () => {
-                  if (!token || !sessionSheetWeekId) return;
-                  const chapterId = selectedChapterId || chapters[0]?.id;
-                  if (!chapterId) return;
-                  const nextSeq = (weekSessions[sessionSheetWeekId]?.[weekSessions[sessionSheetWeekId].length-1]?.sequence_in_week || 0) + 1;
-                  try {
-                    await createSession(sessionSheetWeekId, { chapter_id: chapterId, sequence_in_week: nextSeq, session_title: sessionTitle || undefined }, token);
-                    await refreshSchedule();
-                    show('Session added', 'success');
-                    setShowSessionSheet(false);
-                    setSessionTitle('');
-                  } catch (error) {
-                    console.error('Failed to create session', error);
-                    show('Unable to add session. Please try again.', 'error');
-                  }
-                }} /> 
-                <Button title="Cancel" onPress={() => { setShowSessionSheet(false); setSessionTitle(''); }} variant='outline' />
-              </View>
-            </View>
-          </View>
-        </Pressable>
-      </Modal>
-
-      <Modal visible={showBlockSheet} transparent animationType="slide" onRequestClose={() => setShowBlockSheet(false)}>
-        <Pressable style={{ flex:1 }} onPress={() => setShowBlockSheet(false)}>
-          <View style={{ flex:1, justifyContent:'flex-end' }}>
-            <View style={{ backgroundColor: colors.surface, borderTopLeftRadius:16, borderTopRightRadius:16, padding:16, paddingBottom:16+insets.bottom, elevation:12 }}>
-              <Text style={{ color: colors.charcoal, fontWeight:'700', fontSize:16 }}>{editingBlockId ? 'Edit Block' : 'Add Block'}</Text>
-              <Text style={{ color: colors.textMuted, marginTop:8 }}>Choose Session</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap:8, paddingVertical:8 }}>
-                {(selectedWeekId ? (weekSessions[selectedWeekId] || []) : []).map(s => (
-                  <Pressable key={s.id} onPress={() => setBlockSheetSessionId(s.id)} style={{ paddingVertical:6, paddingHorizontal:12, borderRadius:16, borderWidth:1, borderColor: blockSheetSessionId===s.id ? colors.primary : colors.borderSubtle, backgroundColor: blockSheetSessionId===s.id ? colors.primary : colors.surface }}>
-                    <Text style={{ color: blockSheetSessionId===s.id ? colors.bg : colors.textSubtle, fontWeight:'700' }}>{s.title}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-              <Text style={{ color: colors.textMuted }}>Heading</Text>
-              <TextInput placeholder="Optional heading" value={blockHeading} onChangeText={setBlockHeading} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle, borderWidth:1, padding:10, borderRadius:8, color: colors.charcoal, marginTop:6, marginBottom:12 }} />
-              <Text style={{ color: colors.textMuted }}>Block Type</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap:8, paddingVertical:8 }}>
-                {BLOCK_TYPE_OPTIONS.map((type) => (
+        {weeks.length > 0 ? (
+          <View style={{ gap: 10 }}>
+            <Typography variant="body" style={{ color: colors.charcoal, fontFamily: 'Inter_600SemiBold' }}>
+              Weeks
+            </Typography>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {weeks.map(w => {
+                const active = w.id === selectedWeekId;
+                const published = !!w.is_published;
+                return (
                   <Pressable
-                    key={type}
-                    onPress={() => setBlockType(type)}
+                    key={w.id}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setSelectedWeekId(w.id)}
                     style={{
-                      paddingVertical:6,
-                      paddingHorizontal:12,
-                      borderRadius:16,
-                      borderWidth:1,
-                      borderColor: blockType===type ? colors.primary : colors.borderSubtle,
-                      backgroundColor: blockType===type ? colors.primary : colors.surface,
+                      minHeight: 36,
+                      paddingVertical: 6,
+                      paddingHorizontal: 14,
+                      borderRadius: 18,
+                      borderWidth: 1,
+                      borderColor: active ? colors.primary : colors.borderSubtle,
+                      backgroundColor: active ? colors.primary : colors.surface,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
                     }}
                   >
-                    <Text style={{ color: blockType===type ? colors.bg : colors.textSubtle, fontWeight:'700', textTransform:'capitalize' }}>{type.replace('_',' ')}</Text>
+                    <Typography
+                      variant="bodySm"
+                      style={{
+                        color: active ? colors.primaryContrast : colors.charcoal,
+                        fontFamily: 'Inter_600SemiBold',
+                      }}
+                    >
+                      Week {w.week_number}
+                    </Typography>
+                    <View
+                      style={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: 4,
+                        backgroundColor: published
+                          ? active
+                            ? colors.primaryContrast
+                            : colors.statusSuccess
+                          : colors.textMuted,
+                      }}
+                    />
                   </Pressable>
-                ))}
-              </ScrollView>
-              <View style={{ flexDirection:'row', gap:8 }}>
-                <Button title="Save" onPress={async () => {
+                );
+              })}
+            </ScrollView>
+
+            {selectedWeek ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <StatusBadge
+                  label={selectedWeek.is_published ? 'Published' : 'Unpublished'}
+                  tone={selectedWeek.is_published ? 'success' : 'warning'}
+                />
+                <Button
+                  title={
+                    publishLoading === selectedWeek.id
+                      ? 'Saving…'
+                      : selectedWeek.is_published
+                        ? 'Unpublish'
+                        : 'Publish'
+                  }
+                  onPress={async () => {
+                    if (!token) return;
+                    const cur = !!selectedWeek.is_published;
+                    setPublishLoading(selectedWeek.id);
+                    try {
+                      await setWeekPublish(token, selectedWeek.id, !cur);
+                      setWeeks(prev =>
+                        prev.map(w => (w.id === selectedWeek.id ? { ...w, is_published: !cur } : w)),
+                      );
+                    } catch (err) {
+                      Alert.alert('Error', errorMessage(err, 'Failed to update publish status.'));
+                    } finally {
+                      setPublishLoading(null);
+                    }
+                  }}
+                  variant="outline"
+                />
+                <Button
+                  title="+ Block"
+                  onPress={() => {
+                    setBlockSheetSessionId(null);
+                    setShowBlockSheet(true);
+                  }}
+                  variant="outline"
+                />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        {scheduleLoading ? (
+          <ListSkeleton count={2} />
+        ) : scheduleError && offeringId ? (
+          <LoadError message={scheduleError} onRetry={() => void loadSchedule(offeringId)} />
+        ) : (
+          <WeekBrowser
+            modules={
+              (weeks.length
+                ? weeks.map(w => ({
+                    week: {
+                      id: w.id,
+                      offering_id: offeringId!,
+                      week_number: w.week_number,
+                      title: w.title,
+                      is_published: !!w.is_published,
+                      released_at: null,
+                      notes: null,
+                      created_at: new Date(),
+                    },
+                    sessions: [],
+                  }))
+                : []) as any
+            }
+            emptyMessage="No weeks yet. Tap + Week above to add one."
+            isolateActiveWeek
+          />
+        )}
+
+        {selectedWeekId ? (
+          <WeekQuizManager
+            weekId={selectedWeekId}
+            weekNumber={selectedWeek?.week_number}
+          />
+        ) : null}
+      </ScrollView>
+
+      {/* Add Session Modal */}
+      <Modal
+        visible={showSessionSheet}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setShowSessionSheet(false);
+          setSessionTitle('');
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }}
+        >
+          <View style={sheetContainerStyle}>
+            <Typography variant="headingSm" style={{ color: colors.charcoal }}>
+              Add Session
+            </Typography>
+            <Typography variant="bodySmMuted">Choose Chapter</Typography>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+              {chapters.map(ch => {
+                const active = selectedChapterId === ch.id;
+                return (
+                  <Pressable
+                    key={ch.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setSelectedChapterId(ch.id)}
+                    style={{
+                      minHeight: 36,
+                      justifyContent: 'center',
+                      paddingVertical: 6,
+                      paddingHorizontal: 12,
+                      borderRadius: 18,
+                      borderWidth: 1,
+                      borderColor: active ? colors.primary : colors.borderSubtle,
+                      backgroundColor: active ? colors.primary : colors.surfaceAlt,
+                    }}
+                  >
+                    <Typography
+                      variant="bodySm"
+                      style={{ color: active ? colors.primaryContrast : colors.charcoal }}
+                    >
+                      {ch.title}
+                    </Typography>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <Typography variant="bodySmMuted">Session Title</Typography>
+            <TextInput
+              accessibilityLabel="Session title"
+              placeholder="Optional title"
+              value={sessionTitle}
+              onChangeText={setSessionTitle}
+              placeholderTextColor={colors.textMuted}
+              style={inputStyle}
+            />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button
+                title="Save"
+                onPress={async () => {
+                  if (!token || !sessionSheetWeekId) return;
+                  const chapterId = selectedChapterId || chapters[0]?.id;
+                  if (!chapterId) {
+                    Alert.alert('Validation', 'Add or choose a chapter first.');
+                    return;
+                  }
+                  const list = weekSessions[sessionSheetWeekId] || [];
+                  const nextSeq = (list[list.length - 1]?.sequence_in_week || 0) + 1;
+                  try {
+                    await createSession(
+                      sessionSheetWeekId,
+                      {
+                        chapter_id: chapterId,
+                        sequence_in_week: nextSeq,
+                        session_title: sessionTitle || undefined,
+                      },
+                      token,
+                    );
+                    if (offeringId) await loadSchedule(offeringId);
+                    setShowSessionSheet(false);
+                    setSessionTitle('');
+                  } catch (err) {
+                    Alert.alert('Error', errorMessage(err, 'Failed to create session.'));
+                  }
+                }}
+              />
+              <Button
+                title="Cancel"
+                onPress={() => {
+                  setShowSessionSheet(false);
+                  setSessionTitle('');
+                }}
+                variant="outline"
+              />
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Add Chapter Modal */}
+      <Modal
+        visible={showChapterSheet}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setShowChapterSheet(false);
+          setChapterTitle('');
+          setChapterDescription('');
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }}
+        >
+          <View style={sheetContainerStyle}>
+            <Typography variant="headingSm" style={{ color: colors.charcoal }}>
+              Add Chapter
+            </Typography>
+            <Typography variant="bodySmMuted">Title</Typography>
+            <TextInput
+              accessibilityLabel="Chapter title"
+              placeholder="Chapter title"
+              value={chapterTitle}
+              onChangeText={setChapterTitle}
+              placeholderTextColor={colors.textMuted}
+              style={inputStyle}
+            />
+            <Typography variant="bodySmMuted">Description</Typography>
+            <TextInput
+              accessibilityLabel="Chapter description"
+              placeholder="Optional description"
+              value={chapterDescription}
+              onChangeText={setChapterDescription}
+              placeholderTextColor={colors.textMuted}
+              style={inputStyle}
+            />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button
+                title={creatingChapter ? 'Saving…' : 'Save Chapter'}
+                disabled={creatingChapter}
+                onPress={async () => {
+                  if (!token || !courseId || creatingChapter) return;
+                  const trimmedTitle = chapterTitle.trim();
+                  if (!trimmedTitle) {
+                    Alert.alert('Validation', 'Chapter title is required.');
+                    return;
+                  }
+                  const nextSequence = Math.max(0, ...chapters.map(c => c.sequence ?? 0)) + 1;
+                  setCreatingChapter(true);
+                  try {
+                    const created = await createChapter(
+                      courseId,
+                      {
+                        sequence: nextSequence,
+                        title: trimmedTitle,
+                        description: chapterDescription.trim() || null,
+                      },
+                      token,
+                    );
+                    setChapters(prev => [...prev, { id: created.id, title: created.title, sequence: created.sequence }]);
+                    setSelectedChapterId(created.id);
+                    setChapterTitle('');
+                    setChapterDescription('');
+                    setShowChapterSheet(false);
+                  } catch (err) {
+                    Alert.alert('Error', errorMessage(err, 'Failed to create chapter.'));
+                  } finally {
+                    setCreatingChapter(false);
+                  }
+                }}
+              />
+              <Button
+                title="Cancel"
+                onPress={() => {
+                  setShowChapterSheet(false);
+                  setChapterTitle('');
+                  setChapterDescription('');
+                }}
+                variant="outline"
+              />
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Add Block Modal */}
+      <Modal
+        visible={showBlockSheet}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setShowBlockSheet(false);
+          setBlockHeading('');
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }}
+        >
+          <View style={sheetContainerStyle}>
+            <Typography variant="headingSm" style={{ color: colors.charcoal }}>
+              Add Block
+            </Typography>
+            <Typography variant="bodySmMuted">Choose Session</Typography>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+              {(selectedWeekId ? weekSessions[selectedWeekId] || [] : []).map(s => {
+                const active = blockSheetSessionId === s.id;
+                return (
+                  <Pressable
+                    key={s.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setBlockSheetSessionId(s.id)}
+                    style={{
+                      minHeight: 36,
+                      justifyContent: 'center',
+                      paddingVertical: 6,
+                      paddingHorizontal: 12,
+                      borderRadius: 18,
+                      borderWidth: 1,
+                      borderColor: active ? colors.primary : colors.borderSubtle,
+                      backgroundColor: active ? colors.primary : colors.surfaceAlt,
+                    }}
+                  >
+                    <Typography
+                      variant="bodySm"
+                      style={{ color: active ? colors.primaryContrast : colors.charcoal }}
+                    >
+                      {s.title}
+                    </Typography>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <Typography variant="bodySmMuted">Heading</Typography>
+            <TextInput
+              accessibilityLabel="Block heading"
+              placeholder="Optional heading"
+              value={blockHeading}
+              onChangeText={setBlockHeading}
+              placeholderTextColor={colors.textMuted}
+              style={inputStyle}
+            />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button
+                title="Save"
+                onPress={async () => {
                   if (!token || !blockSheetSessionId) return;
                   try {
-                    if (editingBlockId) {
-                      await updateBlock(editingBlockId, { heading: blockHeading || undefined, block_type: blockType }, token);
-                      show('Block updated', 'success');
-                    } else {
-                      await createBlock(blockSheetSessionId, { block_type: blockType, heading: blockHeading || undefined }, token);
-                      show('Block added', 'success');
-                    }
-                    await refreshSchedule();
+                    await createBlock(
+                      blockSheetSessionId,
+                      { block_type: 'summary', heading: blockHeading || undefined },
+                      token,
+                    );
                     setShowBlockSheet(false);
-                    setEditingBlockId(null);
                     setBlockHeading('');
-                    setBlockType('summary');
-                  } catch (error) {
-                    console.error('Failed to save block', error);
-                    show('Unable to save block. Please try again.', 'error');
+                  } catch (err) {
+                    Alert.alert('Error', errorMessage(err, 'Failed to create block.'));
                   }
-                }} />
-                <Button title="Cancel" onPress={() => { setShowBlockSheet(false); setEditingBlockId(null); setBlockHeading(''); setBlockType('summary'); }} variant='outline' />
-              </View>
+                }}
+              />
+              <Button
+                title="Cancel"
+                onPress={() => {
+                  setShowBlockSheet(false);
+                  setBlockHeading('');
+                }}
+                variant="outline"
+              />
             </View>
           </View>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
-
-      {/* Resource attach modal */}
-      <Modal visible={showResourceSheet} transparent animationType="slide" onRequestClose={closeResourceSheet}>
-        <Pressable style={{ flex:1 }} onPress={closeResourceSheet}>
-          <View style={{ flex:1, justifyContent:'flex-end' }}>
-            <View style={{ backgroundColor: colors.surface, borderTopLeftRadius:16, borderTopRightRadius:16, padding:16, paddingBottom:16+insets.bottom, elevation:12 }}>
-              <Text style={{ color: colors.charcoal, fontWeight:'700', fontSize:16 }}>{editingResourceId ? 'Edit Resource' : 'Attach Resource'}</Text>
-              <Text style={{ color: colors.textMuted, marginTop:8 }}>Type</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap:8, paddingVertical:8 }}>
-                {RESOURCE_TYPE_OPTIONS.map(t => (
-                  <Pressable key={t} onPress={() => setResourceType(t)} style={{ paddingVertical:6, paddingHorizontal:12, borderRadius:16, borderWidth:1, borderColor: resourceType===t ? colors.primary : colors.borderSubtle, backgroundColor: resourceType===t ? colors.primary : colors.surface }}>
-                    <Text style={{ color: resourceType===t ? colors.bg : colors.textSubtle, fontWeight:'700', textTransform:'capitalize' }}>{t}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-              <Text style={{ color: colors.textMuted }}>Title</Text>
-              <TextInput placeholder="Resource title" value={resourceTitle} onChangeText={setResourceTitle} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle, borderWidth:1, padding:10, borderRadius:8, color: colors.charcoal, marginTop:6, marginBottom:12 }} />
-              <Text style={{ color: colors.textMuted }}>Description</Text>
-              <TextInput
-                placeholder="Optional description"
-                value={resourceDescription}
-                onChangeText={setResourceDescription}
-                placeholderTextColor={colors.textMuted}
-                multiline
-                style={{ backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle, borderWidth:1, padding:10, borderRadius:8, color: colors.charcoal, marginTop:6, marginBottom:12, minHeight:68, textAlignVertical:'top' }}
-              />
-              {resourceType === 'link' ? (
-                <>
-                  <Text style={{ color: colors.textMuted }}>URL</Text>
-                  <TextInput placeholder="https://…" autoCapitalize="none" autoCorrect={false} keyboardType="url" value={resourceUrl} onChangeText={setResourceUrl} placeholderTextColor={colors.textMuted} style={{ backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle, borderWidth:1, padding:10, borderRadius:8, color: colors.charcoal, marginTop:6, marginBottom:12 }} />
-                </>
-              ) : (
-                <View style={{ marginBottom:12 }}>
-                  <Text style={{ color: colors.textMuted }}>Upload</Text>
-                  <Pressable
-                    onPress={handlePickResourceFile}
-                    style={{ marginTop:6, padding:10, borderRadius:10, borderWidth:1, borderColor: colors.borderSubtle, backgroundColor: colors.surfaceAlt, flexDirection:'row', alignItems:'center', gap:8 }}
-                  >
-                    <Ionicons name="document-attach-outline" size={18} color={colors.textSubtle} />
-                    <Text style={{ color: colors.charcoal, flex:1 }} numberOfLines={1}>
-                      {resourceFileLabel || 'Select file'}
-                    </Text>
-                  </Pressable>
-                  <Text style={{ color: colors.textMuted, fontSize:12, marginTop:4 }}>
-                    {resourceUploadFile
-                      ? 'Ready to upload.'
-                      : (resourceUrl || resourceStoragePath)
-                        ? 'Current file will stay unless you pick a replacement.'
-                        : 'Pick a file to upload.'}
-                  </Text>
-                </View>
-              )}
-              <Text style={{ color: colors.textMuted }}>Estimated minutes</Text>
-              <TextInput
-                placeholder="e.g. 5"
-                value={resourceDurationMinutes}
-                onChangeText={setResourceDurationMinutes}
-                placeholderTextColor={colors.textMuted}
-                keyboardType="number-pad"
-                style={{ backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle, borderWidth:1, padding:10, borderRadius:8, color: colors.charcoal, marginTop:6, marginBottom:12 }}
-              />
-              <View style={{ flexDirection:'row', gap:8 }}>
-                <Button title={resourceSaving ? 'Saving…' : (editingResourceId ? 'Save changes' : 'Attach')} onPress={handleSaveResource} disabled={resourceSaving} />
-                <Button title="Cancel" onPress={closeResourceSheet} variant='outline' />
-              </View>
-            </View>
-          </View>
-        </Pressable>
-      </Modal>
-
-      <WeekQuizEditorSheet
-        visible={showQuizSheet}
-        onClose={closeQuizSheet}
-        token={token}
-        weekId={quizSheetWeekId}
-        weekLabel={quizSheetWeekMeta ? `Week ${quizSheetWeekMeta.week_number}` : undefined}
-        weekPublished={!!quizSheetWeekMeta?.is_published}
-        quizSummary={quizSheetSummary}
-        onQuizChanged={handleQuizRefresh}
-      />
-    </ScrollView>
+    </View>
   );
-}
-
-function labelForResourceType(type: string): string {
-  switch (type) {
-    case 'video':
-      return 'Video';
-    case 'audio':
-      return 'Audio';
-    case 'pdf':
-    case 'document':
-      return 'Reading';
-    case 'image':
-      return 'Image';
-    case 'link':
-      return 'Link';
-    case 'assignment':
-      return 'Assignment';
-    default:
-      return 'Resource';
-  }
-}
-
-function extractResourceDurationMinutes(meta?: Record<string, any> | null): number | null {
-  if (!meta) return null;
-  const minuteKeys = ['estimated_minutes', 'duration_min', 'duration_minutes'];
-  for (const key of minuteKeys) {
-    const value = meta[key];
-    if (typeof value === 'number' && !Number.isNaN(value)) return value;
-    if (typeof value === 'string' && value.trim()) {
-      const parsed = Number(value);
-      if (!Number.isNaN(parsed)) return parsed;
-    }
-  }
-  if (typeof meta.duration_sec === 'number' && !Number.isNaN(meta.duration_sec)) {
-    return Math.max(1, Math.round(meta.duration_sec / 60));
-  }
-  if (typeof meta.seconds === 'number' && !Number.isNaN(meta.seconds)) {
-    return Math.max(1, Math.round(meta.seconds / 60));
-  }
-  return null;
-}
-
-function formatResourceDurationFromMeta(meta?: Record<string, any>): string | null {
-  const minutes = extractResourceDurationMinutes(meta);
-  return typeof minutes === 'number' ? `${minutes} min` : null;
 }

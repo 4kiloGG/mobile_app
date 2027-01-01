@@ -3,22 +3,28 @@ import { z } from 'zod';
 // Notification priority levels (mirrors backend enum)
 export const NotificationPriority = z.enum(['low', 'medium', 'high']);
 
-// Notification types (mirrors backend enum)
+// Notification types (mirrors backend enum). Read them with `ReceivedType`, so a type added
+// to the backend later can't make the whole list fail to load.
 export const NotificationType = z.enum([
   'account',
   'announcement',
+  'blog',
+  'blog_comment',
+  'forum_comment',
   'course',
   'security',
   'system',
   'social',
 ]);
 
+const ReceivedType = NotificationType.optional().default('system').catch('system');
+
 // Core notification schema based on backend API - flexible for development
 export const NotificationSchema = z.object({
   id: z.string(),
   title: z.string(),
   message: z.string(),
-  type: NotificationType.optional().default('system'), // Default to system if not specified
+  type: ReceivedType,
   priority: NotificationPriority.optional().default('medium'), // Default to medium if not specified
   is_read: z.boolean().default(false),
   action_url: z.string().nullable().optional(), // Deep link URL
@@ -70,6 +76,9 @@ export const getNotificationIcon = (type: NotificationType): string => {
     case 'account': return '🎉';
     case 'announcement': return '📢';
     case 'course': return '📚';
+    case 'blog': return '📝';
+    case 'blog_comment':
+    case 'forum_comment':
     case 'social': return '💬';
     case 'system': return '⚙️';
     case 'security': return '🔒';
@@ -123,7 +132,7 @@ export const TestPushRequestSchema = z.object({
 
 // Push notification data schema (received from Expo)
 export const ExpoPushNotificationDataSchema = z.object({
-  type: NotificationType.optional().default('system'),
+  type: ReceivedType,
   priority: NotificationPriority.optional().default('medium'),
   action_url: z.string().optional(),
   notification_id: z.string().optional(), // For marking as read

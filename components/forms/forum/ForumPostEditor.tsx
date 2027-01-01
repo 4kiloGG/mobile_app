@@ -1,10 +1,12 @@
 import React, { useState, useCallback } from 'react';
-import { View, ActivityIndicator, TouchableOpacity, TextInput } from 'react-native';
+import { View, TextInput } from 'react-native';
 import { Typography } from '@/components/primitives/Typography';
 import MarkdownEditor from '@/components/primitives/MarkdownEditor';
 import { createForumPost, updateForumPost } from '@/services/forum/mutations';
 import type { ForumPost } from '@/schemas/forum/post';
+import Button from '@/components/primitives/Button';
 import { useAuth } from '@/contexts/AuthContext';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 
 interface Props {
   initial?: Partial<ForumPost>;
@@ -13,6 +15,17 @@ interface Props {
 
 export const ForumPostEditor: React.FC<Props> = ({ initial, onSaved }) => {
   const { token } = useAuth();
+  const { colors } = useThemeTokens();
+  const inputStyle = {
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
+    color: colors.charcoal,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
+  };
   const isNew = !initial?.id;
   const [title, setTitle] = useState(initial?.title ?? '');
   const [category, setCategory] = useState(initial?.category ?? 'general');
@@ -51,13 +64,13 @@ export const ForumPostEditor: React.FC<Props> = ({ initial, onSaved }) => {
         value={title}
         onChangeText={setTitle}
         placeholder="Title"
-        className="mb-3 border border-gray-300 rounded-md px-3 py-2"
+        style={inputStyle} placeholderTextColor={colors.textPlaceholder}
       />
       <TextInput
         value={category}
         onChangeText={setCategory}
         placeholder="Category"
-        className="mb-3 border border-gray-300 rounded-md px-3 py-2"
+        style={inputStyle} placeholderTextColor={colors.textPlaceholder}
       />
       <MarkdownEditor value={body} onChange={setBody} />
       {error && (
@@ -65,16 +78,12 @@ export const ForumPostEditor: React.FC<Props> = ({ initial, onSaved }) => {
           {error}
         </Typography>
       )}
-      <TouchableOpacity
-        disabled={!canSave || saving}
+      <Button
+        title={isNew ? 'Create Post' : 'Save Changes'}
         onPress={submit}
-        className={`px-4 py-2 rounded-md ${canSave ? 'bg-primary' : 'bg-gray-400'}`}
-      >
-        <Typography className="text-white" variant="bodySm">
-          {saving ? 'Saving...' : isNew ? 'Create Post' : 'Save Changes'}
-        </Typography>
-      </TouchableOpacity>
-      {saving && <ActivityIndicator className="mt-2" />}
+        loading={saving}
+        disabled={!canSave || saving}
+      />
     </View>
   );
 };

@@ -4,10 +4,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { registerStudent } from '@/services/registration';
 import { registrationSchema } from '@/schemas/registration';
+import { getBatchYearOptions } from '@/utils/ethiopian-calendar';
 import TextField from '../primitives/TextField';
 import Button from '../primitives/Button';
+import Select from '../primitives/Select';
 import ModalNotice from '../primitives/ModalNotice';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+
+const batchOptions = getBatchYearOptions();
 
 interface RegistrationFormProps {
   onSuccess?: () => void;
@@ -25,9 +29,10 @@ export default function RegistrationForm({
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [batchYear, setBatchYear] = useState<string | null>(null);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [internalLoading, setInternalLoading] = useState(false);
-  const [errors, setErrors] = useState<{ first_name?: string; last_name?: string; email?: string; password?: string }>({});
+  const [errors, setErrors] = useState<{ first_name?: string; last_name?: string; email?: string; password?: string; batch_year?: string }>({});
   const [showSuccess, setShowSuccess] = useState(false);
   const { colors } = useThemeTokens();
   const router = useRouter();
@@ -40,11 +45,17 @@ export default function RegistrationForm({
     const firstName = nameParts[0] || '';
     const lastName = nameParts.slice(1).join(' ') || '';
 
-    const parse = registrationSchema.safeParse({ first_name: firstName, last_name: lastName, email, password });
+    const parse = registrationSchema.safeParse({
+      first_name: firstName,
+      last_name: lastName,
+      email: email.trim().toLowerCase(),
+      password,
+      ...(batchYear ? { batch_year: Number(batchYear) } : {}),
+    });
     if (!parse.success) {
       const fieldErrors: any = {};
       parse.error.issues.forEach(issue => {
-        const key = issue.path[0] as 'first_name' | 'last_name' | 'email' | 'password';
+        const key = issue.path[0] as 'first_name' | 'last_name' | 'email' | 'password' | 'batch_year';
         if (!fieldErrors[key]) fieldErrors[key] = issue.message;
       });
       setErrors(fieldErrors);
@@ -59,11 +70,21 @@ export default function RegistrationForm({
       setFullName('');
       setEmail('');
       setPassword('');
+      setBatchYear(null);
       
       // Always show email verification success message
       setShowSuccess(true);
     } catch (e: any) {
-      setErrors(prev => ({ ...prev, email: e.message || 'Registration failed' }));
+      const code = String(e?.code || '').toLowerCase();
+      const msg = String(e?.message || 'Registration failed');
+      if (code === 'batch_year_too_old' || msg.toLowerCase().includes('batch_year_too_old')) {
+        setErrors(prev => ({
+          ...prev,
+          batch_year: 'That batch year is too far in the past. Please select one of the last 5 years.',
+        }));
+      } else {
+        setErrors(prev => ({ ...prev, email: msg }));
+      }
     } finally {
       setInternalLoading(false);
     }
@@ -105,8 +126,8 @@ export default function RegistrationForm({
       {/* Email Input */}
       <View style={{ marginBottom: 24 }}>
         <TextField 
-          label="Email Address"
-          placeholder="Enter your email"
+          label="AAU Email Address"
+          placeholder="name@aau.edu.et"
           value={email} 
           onChangeText={setEmail} 
           autoCapitalize="none" 
@@ -125,7 +146,7 @@ export default function RegistrationForm({
       </View>
       
       {/* Password Input */}
-      <View style={{ marginBottom: 40 }}>
+      <View style={{ marginBottom: 24 }}>
         <TextField 
           label="Password"
           placeholder="Create a strong password"
@@ -159,6 +180,20 @@ export default function RegistrationForm({
               />
             </Pressable>
           }
+        />
+      </View>
+
+      {/* Optional Batch Picker */}
+      <View style={{ marginBottom: 32 }}>
+        <Select
+          value={batchYear}
+          options={batchOptions}
+          onChange={(val) => {
+            setBatchYear(val);
+            setErrors(prev => ({ ...prev, batch_year: undefined }));
+          }}
+          error={errors.batch_year}
+          placeholder="Batch (E.C. year joined, optional)"
         />
       </View>
 

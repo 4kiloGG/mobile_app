@@ -9,7 +9,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/primitives/Toast';
 import { fetchBlogPostById } from '@/services/blog';
 import { BlogPostEditor } from '@/components/forms/blog/BlogPostEditor';
-import { emit, AppEvents } from '@/utils/appEvents';
+import { useQueryClient } from '@tanstack/react-query';
+import { useConfirmDelete } from '@/hooks/useConfirmDelete';
+import { deleteBlogPost } from '@/services/blog/admin';
+import { contentKeys } from '@/services/cache/keys-content';
 import type { BlogPost } from '@/schemas/blog/post';
 
 export default function BlogEditScreen() {
@@ -18,6 +21,7 @@ export default function BlogEditScreen() {
   const router = useRouter();
   const { colors } = useThemeTokens();
   const { show } = useToast();
+  const client = useQueryClient();
   
   const [post, setPost] = useState<BlogPost | null>(null);
   const [loading, setLoading] = useState(true);
@@ -46,8 +50,8 @@ export default function BlogEditScreen() {
     loadPost();
   }, [id, token, isAdmin, router]);
 
-  const handlePostSaved = (savedPost: BlogPost) => {
-    emit(AppEvents.BLOG_CHANGED);
+  const handlePostSaved = () => {
+    void client.invalidateQueries({ queryKey: contentKeys.blog.all });
     show('Blog post updated successfully!', 'success');
     router.back();
   };
@@ -56,10 +60,13 @@ export default function BlogEditScreen() {
     router.back();
   };
 
-  const handleDelete = () => {
-    // TODO: Implement delete functionality
-    show('Delete functionality coming soon', 'info');
-  };
+  const { confirmDelete, deleting } = useConfirmDelete({
+    title: 'Delete Blog Post',
+    message: 'Are you sure you want to delete this blog post? This action cannot be undone.',
+    remove: () => deleteBlogPost(id!, token!),
+    listKey: contentKeys.blog.lists(),
+    onDeleted: () => router.replace('/community'),
+  });
 
   if (loading) {
     return (
@@ -96,7 +103,9 @@ export default function BlogEditScreen() {
         onBack={handleBack}
         rightActions={
           <Pressable
-            onPress={handleDelete}
+            onPress={confirmDelete}
+            disabled={deleting}
+            accessibilityLabel="Delete"
             style={{
               width: 40,
               height: 40,

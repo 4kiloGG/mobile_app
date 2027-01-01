@@ -6,12 +6,14 @@ import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { BlogPostEditor } from '@/components/forms/blog/BlogPostEditor';
-import { emit, AppEvents } from '@/utils/appEvents';
+import { useQueryClient } from '@tanstack/react-query';
+import { contentKeys } from '@/services/cache/keys-content';
 
 export default function BlogCreateScreen() {
   const { isAdmin, status } = useAuth();
   const { colors } = useThemeTokens();
   const router = useRouter();
+  const client = useQueryClient();
 
   useEffect(() => {
     if (status !== 'initializing' && !isAdmin) {
@@ -23,8 +25,8 @@ export default function BlogCreateScreen() {
     router.back();
   };
 
-  const handlePostCreated = (post: any) => {
-    emit(AppEvents.BLOG_CHANGED);
+  const handlePostCreated = () => {
+    void client.invalidateQueries({ queryKey: contentKeys.blog.lists() });
     router.back();
   };
 

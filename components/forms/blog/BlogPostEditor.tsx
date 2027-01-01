@@ -1,7 +1,9 @@
 import React, { useState, useCallback } from 'react';
-import { View, TextInput, ScrollView, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, TextInput, ScrollView } from 'react-native';
 import { Typography } from '@/components/primitives/Typography';
+import Button from '@/components/primitives/Button';
 import { useAuth } from '@/contexts/AuthContext';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 import { createBlogPost, updateBlogPost } from '@/services/blog/admin';
 import type { BlogPost } from '@/schemas/blog/post';
 import MarkdownEditor from '@/components/primitives/MarkdownEditor';
@@ -14,6 +16,17 @@ interface Props {
 
 export const BlogPostEditor: React.FC<Props> = ({ initial, onSaved, mode = 'create' }) => {
   const { token } = useAuth();
+  const { colors } = useThemeTokens();
+  const inputStyle = {
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
+    color: colors.charcoal,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
+  };
   const [title, setTitle] = useState(initial?.title || '');
   const [summary, setSummary] = useState(initial?.summary || '');
   const [body, setBody] = useState(initial?.body_markdown || '');
@@ -41,16 +54,11 @@ export const BlogPostEditor: React.FC<Props> = ({ initial, onSaved, mode = 'crea
   return (
     <ScrollView contentContainerStyle={{ padding:16 }} keyboardShouldPersistTaps="handled">
       <Typography variant="headingSm" className="mb-4">{mode === 'create' ? 'New Blog Post' : 'Edit Blog Post'}</Typography>
-      <TextInput value={title} onChangeText={setTitle} placeholder="Title" className="mb-3 border border-gray-300 rounded-md px-3 py-2" />
-      <TextInput value={summary} onChangeText={setSummary} placeholder="Summary (optional)" className="mb-3 border border-gray-300 rounded-md px-3 py-2" />
+      <TextInput value={title} onChangeText={setTitle} placeholder="Title" style={inputStyle} placeholderTextColor={colors.textPlaceholder} />
+      <TextInput value={summary} onChangeText={setSummary} placeholder="Summary (optional)" style={inputStyle} placeholderTextColor={colors.textPlaceholder} />
   <MarkdownEditor value={body} onChange={setBody} minHeight={200} />
       {error && <Typography variant="bodySmMuted" className="text-red-500 mb-2">{error}</Typography>}
-      <View className="flex-row items-center">
-        <TouchableOpacity disabled={!canSave || saving} onPress={onSubmit} className={`px-4 py-2 rounded-md ${canSave ? 'bg-primary' : 'bg-gray-400'}`}> 
-          <Typography className="text-white">{mode === 'create' ? 'Create' : 'Save'}</Typography>
-        </TouchableOpacity>
-        {saving && <ActivityIndicator className="ml-3" />}
-      </View>
+      <Button title={mode === 'create' ? 'Create' : 'Save'} onPress={onSubmit} loading={saving} disabled={!canSave || saving} />
     </ScrollView>
   );
 };

@@ -6,17 +6,14 @@ import { useResourceProgress } from '@/hooks/useResourceProgress';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import type { CourseWeekWithSessions, SessionResource } from '@/services/courses';
 import type { SessionBlock } from '@/schemas/courses';
-import WeekQuizLearnerCard from '../WeekQuizLearnerCard';
 
 interface WeekBrowserProps {
   modules: CourseWeekWithSessions[];
   emptyMessage?: string;
   onSessionPress?: (sessionId: string) => void;
   onResourcePress?: (payload: WeekBrowserResourceSelection) => void;
-  onQuizPress?: (payload: { weekId: string; quizId: string; weekNumber: number }) => void;
+  onQuizPress?: (weekId: string) => void;
   showWeekSwitcher?: boolean;
-  showDeadlineBanner?: boolean;
-  onResetDeadlinesPress?: () => void;
   /** When true, only the active week is rendered (Coursera-style single week view). */
   isolateActiveWeek?: boolean;
 }
@@ -37,14 +34,11 @@ export default function WeekBrowser({
   onResourcePress,
   onQuizPress,
   showWeekSwitcher = true,
-  showDeadlineBanner = true,
-  onResetDeadlinesPress,
   isolateActiveWeek = false,
 }: WeekBrowserProps) {
   const { colors } = useThemeTokens();
   const [expandedWeekId, setExpandedWeekId] = useState<string | null>(() => modules[0]?.week.id ?? null);
   const [expandedSessions, setExpandedSessions] = useState<SessionExpansionState>({});
-  const [hideDeadlineBanner, setHideDeadlineBanner] = useState(false);
 
   useEffect(() => {
     if (!modules.length) {
@@ -108,26 +102,10 @@ export default function WeekBrowser({
         />
       ) : null}
 
-      {/* {showDeadlineBanner && !hideDeadlineBanner ? (
-        <View style={{ borderWidth: 1, borderColor: colors.borderSubtle, borderRadius: 12, overflow: 'hidden' }}>
-          <View style={{ padding: 12, backgroundColor: colors.surfaceAlt, borderBottomWidth: 1, borderBottomColor: colors.borderSubtle }}>
-            <Text style={{ color: colors.textMuted }}>
-              Don’t let the great things you learned fade away! Reset your deadlines and complete your assignments every week.
-            </Text>
-          </View>
-          <TouchableOpacity
-            onPress={onResetDeadlinesPress ?? (() => setHideDeadlineBanner(true))}
-            style={{ padding: 12, alignItems: 'center', backgroundColor: colors.accent }}
-          >
-            <Text style={{ color: colors.bg, fontWeight: '700' }}>Reset My Deadlines</Text>
-          </TouchableOpacity>
-        </View>
-      ) : null} */}
-
       {(isolateActiveWeek && expandedWeekId ? modules.filter((m) => m.week.id === expandedWeekId) : modules).map((module) => {
-  const { week, sessions = [], quiz_summary } = module;
+        const { week, sessions = [] } = module;
+        const quiz = module.quiz_summary?.quiz;
         const isExpandedWeek = isolateActiveWeek ? true : expandedWeekId === week.id;
-  const publishedQuizSummary = quiz_summary?.quiz && quiz_summary.quiz.published ? quiz_summary : null;
 
         return (
           <View key={week.id} style={{ borderWidth: 1, borderColor: colors.borderSubtle, borderRadius: 12, overflow: 'hidden' }}>
@@ -151,7 +129,7 @@ export default function WeekBrowser({
             {isExpandedWeek ? (
               <View style={{ padding: 12, gap: 12 }}>
                 {sessions.length ? (
-                  sessions.map((sessionEntry, idx) => {
+                  sessions.map((sessionEntry) => {
                     const session = sessionEntry.session;
                     const chapter = sessionEntry.chapter;
                     const blocks = sessionEntry.blocks ?? [];
@@ -159,23 +137,25 @@ export default function WeekBrowser({
                     const sessionTitle = session.session_title ?? chapter.title ?? `Session ${session.sequence_in_week}`;
 
                     return (
-                      <View key={session.id} style={{ paddingVertical: 12, borderTopWidth: idx === 0 ? 0 : 1, borderTopColor: colors.borderSubtle, gap: 8 }}>
+                      <View key={session.id} style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.borderSubtle, overflow: 'hidden' }}>
                         <TouchableOpacity
                           onPress={() => toggleSession(session.id)}
-                          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                          style={{ padding: 12, backgroundColor: colors.surface }}
                         >
-                          <View style={{ gap: 2, flex: 1 }}>
-                            <Text style={{ color: colors.charcoal, fontWeight: '600', fontSize: 16 }}>{sessionTitle}</Text>
+                          <View style={{ gap: 4 }}>
+                            <Text style={{ color: colors.charcoal, fontWeight: '600' }}>{sessionTitle}</Text>
+                            {session.session_overview ? (
+                              <Text style={{ color: colors.textMuted }}>{session.session_overview}</Text>
+                            ) : null}
                             <Text style={{ color: colors.textSubtle, fontSize: 12 }}>
                               {chapter.title}
-                              {session.session_overview ? ` • ${session.session_overview}` : ''}
+                              {chapter.description ? ` • ${chapter.description}` : ''}
                             </Text>
                           </View>
-                          <Ionicons name={(sessionExpanded ? 'chevron-up' : 'chevron-down') as any} size={18} color={colors.textMuted} />
                         </TouchableOpacity>
 
                         {sessionExpanded ? (
-                          <View style={{ gap: 8, paddingLeft: 8 }}>
+                          <View style={{ padding: 12, gap: 8 }}>
                             {renderBlocks({
                               blocks,
                               colors,
@@ -187,8 +167,11 @@ export default function WeekBrowser({
                         ) : null}
 
                         {sessionExpanded && onSessionPress ? (
-                          <TouchableOpacity onPress={() => onSessionPress(session.id)}>
-                            <Text style={{ color: colors.primary, fontWeight: '600' }}>Open full session</Text>
+                          <TouchableOpacity
+                            onPress={() => onSessionPress(session.id)}
+                            style={{ padding: 12, borderTopWidth: 1, borderTopColor: colors.borderSubtle, backgroundColor: colors.surfaceAlt }}
+                          >
+                            <Text style={{ color: colors.primary, fontWeight: '600', textAlign: 'center' }}>Open full session</Text>
                           </TouchableOpacity>
                         ) : null}
                       </View>
@@ -197,13 +180,14 @@ export default function WeekBrowser({
                 ) : (
                   <Text style={{ color: colors.textMuted }}>No sessions scheduled for this week yet.</Text>
                 )}
-
-                {publishedQuizSummary ? (
-                  <WeekQuizLearnerCard
-                    summary={publishedQuizSummary}
-                    weekNumber={week.week_number}
-                    onPress={onQuizPress ? () => onQuizPress({ weekId: week.id, quizId: publishedQuizSummary.quiz!.id, weekNumber: week.week_number }) : undefined}
-                  />
+                {quiz?.published && onQuizPress ? (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    onPress={() => onQuizPress(week.id)}
+                    style={{ padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.borderSubtle }}
+                  >
+                    <Text style={{ color: colors.primary, fontWeight: '600' }}>Quiz: {quiz.title}</Text>
+                  </TouchableOpacity>
                 ) : null}
               </View>
             ) : null}

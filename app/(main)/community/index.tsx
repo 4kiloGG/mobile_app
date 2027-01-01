@@ -1,93 +1,56 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { View, ScrollView, FlatList } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
-import { TabNavigation } from '@/components/primitives/TabNavigation';
-import { EmptyState } from '@/components/primitives/EmptyState';
-import { FloatingActionButton } from '@/components/primitives/FloatingActionButton';
+import React, { useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, View } from 'react-native';
+import { useRouter } from 'expo-router';
+
 import { BlogPostCard } from '@/components/composite/blog/BlogPostCard';
 import { ForumPostCard } from '@/components/composite/forum/ForumPostCard';
+import { LoadError } from '@/components/composite/LoadError';
 import { Button } from '@/components/primitives/Button';
-import { useThemeTokens } from '@/contexts/ThemeContext';
+import { EmptyState } from '@/components/primitives/EmptyState';
+import { FloatingActionButton } from '@/components/primitives/FloatingActionButton';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import { SearchBar } from '@/components/primitives/SearchBar';
+import { ListSkeleton } from '@/components/primitives/Skeleton';
+import { TabNavigation } from '@/components/primitives/TabNavigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { useRouter } from 'expo-router';
-import { BlogPost } from '@/schemas/blog/post';
-import { ForumPost } from '@/schemas/forum/post';
-import { fetchBlogPosts } from '@/services/blog';
-import { fetchForumPosts } from '@/services/forum';
-import { listen, AppEvents } from '@/utils/appEvents';
+import { useThemeTokens } from '@/contexts/ThemeContext';
+import { useBlogPosts, useForumPosts } from '@/hooks/useContentLists';
 
 type TabType = 'blog' | 'forum';
 
 export default function CommunityScreen() {
-  const { colors } = useThemeTokens();
-  const { isAdmin, isAuthenticated, token } = useAuth();
+  const { colors, spacing } = useThemeTokens();
+  const { isAuthenticated } = useAuth();
   const router = useRouter();
-  
+
   const [activeTab, setActiveTab] = useState<TabType>('blog');
-  const [blogPosts, setBlogPosts] = useState<BlogPost[]>([]);
-  const [forumPosts, setForumPosts] = useState<ForumPost[]>([]);
-  const [blogLoading, setBlogLoading] = useState(false);
-  const [forumLoading, setForumLoading] = useState(false);
-  const [blogRefreshing, setBlogRefreshing] = useState(false);
-  const [forumRefreshing, setForumRefreshing] = useState(false);
+  const [query, setQuery] = useState('');
+  const blog = useBlogPosts();
+  const forum = useForumPosts();
 
-  // Loading functions
-  const loadBlogPosts = useCallback(async (reset = false) => {
-    if (blogLoading) return;
-    setBlogLoading(true);
-    try {
-      const res = await fetchBlogPosts(
-        {
-          limit: 20,
-          includeDrafts: isAdmin,
-        },
-        token ?? undefined
-      );
-      setBlogPosts(res.items);
-    } catch (e) { 
-      console.warn('Failed to load blog posts:', e); 
-    } finally { 
-      setBlogLoading(false); 
-    }
-  }, [blogLoading, isAdmin, token]);
+  const normalizedQuery = query.trim().toLowerCase();
+  const isSearching = normalizedQuery.length > 0;
+  const horizontalPad = spacing?.[4] ?? 16;
 
-  const loadForumPosts = useCallback(async (reset = false) => {
-    if (forumLoading) return;
-    setForumLoading(true);
-    try {
-      const res = await fetchForumPosts({ limit: 20 });
-      setForumPosts(res.items);
-    } catch (e) { 
-      console.warn('Failed to load forum posts:', e); 
-    } finally { 
-      setForumLoading(false); 
-    }
-  }, [forumLoading]);
+  const filteredBlog = useMemo(() => {
+    if (!isSearching) return blog.items;
+    return blog.items.filter(post => {
+      const titleMatch = post.title.toLowerCase().includes(normalizedQuery);
+      const summaryMatch = post.summary?.toLowerCase().includes(normalizedQuery) ?? false;
+      const tagMatch = post.tags?.some(tag => tag.toLowerCase().includes(normalizedQuery)) ?? false;
+      return titleMatch || summaryMatch || tagMatch;
+    });
+  }, [blog.items, isSearching, normalizedQuery]);
 
-  useEffect(() => {
-    loadBlogPosts(true);
-    loadForumPosts(true);
-  }, []);
-
-  useEffect(() => {
-    const blogOff = listen(AppEvents.BLOG_CHANGED, () => loadBlogPosts(true));
-    const forumOff = listen(AppEvents.FORUM_CHANGED, () => loadForumPosts(true));
-    return () => { 
-      blogOff(); 
-      forumOff(); 
-    };
-  }, [loadBlogPosts, loadForumPosts]);
-
-  const onBlogRefresh = useCallback(() => {
-    setBlogRefreshing(true);
-    loadBlogPosts(true).finally(() => setBlogRefreshing(false));
-  }, [loadBlogPosts]);
-
-  const onForumRefresh = useCallback(() => {
-    setForumRefreshing(true);
-    loadForumPosts(true).finally(() => setForumRefreshing(false));
-  }, [loadForumPosts]);
+  const filteredForum = useMemo(() => {
+    if (!isSearching) return forum.items;
+    return forum.items.filter(post => {
+      const titleMatch = post.title.toLowerCase().includes(normalizedQuery);
+      const bodyMatch = post.body_markdown.toLowerCase().includes(normalizedQuery);
+      const tagMatch = post.tags?.some(tag => tag.toLowerCase().includes(normalizedQuery)) ?? false;
+      return titleMatch || bodyMatch || tagMatch;
+    });
+  }, [forum.items, isSearching, normalizedQuery]);
 
   const handleCreateBlogPost = () => {
     router.push('/community/blog/create');
@@ -102,8 +65,39 @@ export default function CommunityScreen() {
     { id: 'forum', label: 'Forum', icon: 'chatbubbles' as const },
   ];
 
+  const renderSearchEmpty = () => (
+    <View style={{ padding: horizontalPad }}>
+      <EmptyState
+        icon="search-outline"
+        title="No matching posts"
+        description={`Nothing matched "${query.trim()}". Try another keyword.`}
+        action={
+          <Button
+            title="Clear search"
+            variant="outline"
+            size="sm"
+            onPress={() => setQuery('')}
+          />
+        }
+      />
+    </View>
+  );
+
   const renderBlogContent = () => {
-    if (blogPosts.length === 0 && !blogLoading) {
+    if (blog.loading && blog.items.length === 0) {
+      return (
+        <View style={{ padding: horizontalPad }}>
+          <ListSkeleton count={3} />
+        </View>
+      );
+    }
+    if (blog.error && blog.items.length === 0) {
+      return <LoadError message={blog.error.message} onRetry={blog.refresh} />;
+    }
+    if (isSearching && filteredBlog.length === 0) {
+      return renderSearchEmpty();
+    }
+    if (blog.isEmpty) {
       return (
         <EmptyState
           icon="library-outline"
@@ -125,7 +119,7 @@ export default function CommunityScreen() {
 
     return (
       <FlatList
-        data={blogPosts}
+        data={filteredBlog}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <BlogPostCard
@@ -133,17 +127,37 @@ export default function CommunityScreen() {
             onPress={() => router.push(`/community/blog/${item.slug}`)}
           />
         )}
-        contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
+        contentContainerStyle={{ padding: horizontalPad, paddingBottom: 120 }}
         ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         showsVerticalScrollIndicator={false}
-        refreshing={blogRefreshing}
-        onRefresh={onBlogRefresh}
+        refreshing={blog.refreshing}
+        onRefresh={blog.refresh}
+        onEndReachedThreshold={0.6}
+        onEndReached={isSearching ? undefined : blog.loadMore}
+        ListFooterComponent={
+          blog.error ? <LoadError message={blog.error.message} onRetry={blog.hasMore ? blog.loadMore : blog.refresh} />
+            : blog.loadingMore ? <ActivityIndicator style={{ marginTop: 16 }} color={colors.primary} />
+            : null
+        }
       />
     );
   };
 
   const renderForumContent = () => {
-    if (forumPosts.length === 0 && !forumLoading) {
+    if (forum.loading && forum.items.length === 0) {
+      return (
+        <View style={{ padding: horizontalPad }}>
+          <ListSkeleton count={3} />
+        </View>
+      );
+    }
+    if (forum.error && forum.items.length === 0) {
+      return <LoadError message={forum.error.message} onRetry={forum.refresh} />;
+    }
+    if (isSearching && filteredForum.length === 0) {
+      return renderSearchEmpty();
+    }
+    if (forum.isEmpty) {
       return (
         <EmptyState
           icon="chatbubbles-outline"
@@ -165,7 +179,7 @@ export default function CommunityScreen() {
 
     return (
       <FlatList
-        data={forumPosts}
+        data={filteredForum}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <ForumPostCard
@@ -173,40 +187,57 @@ export default function CommunityScreen() {
             onPress={() => router.push(`/community/forum/${item.id}`)}
           />
         )}
-        contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
+        contentContainerStyle={{ padding: horizontalPad, paddingBottom: 120 }}
         ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         showsVerticalScrollIndicator={false}
-        refreshing={forumRefreshing}
-        onRefresh={onForumRefresh}
+        refreshing={forum.refreshing}
+        onRefresh={forum.refresh}
+        onEndReachedThreshold={0.6}
+        onEndReached={isSearching ? undefined : forum.loadMore}
+        ListFooterComponent={
+          forum.error ? <LoadError message={forum.error.message} onRetry={forum.hasMore ? forum.loadMore : forum.refresh} />
+            : forum.loadingMore ? <ActivityIndicator style={{ marginTop: 16 }} color={colors.primary} />
+            : null
+        }
       />
     );
   };
 
   return (
-    <>
-      {/* <ProfessionalHeader
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ProfessionalHeader
         title="Community"
-        subtitle="Connect, share, and learn together"
-        icon="people"
-      /> */}
-      
+        subtitle="Articles, discussions & fellowship Q&A"
+        icon="chatbubbles-outline"
+      />
+
       <TabNavigation
         tabs={tabs}
         activeTab={activeTab}
         onTabChange={(tabId) => setActiveTab(tabId as TabType)}
       />
 
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ paddingHorizontal: horizontalPad, paddingTop: 12, paddingBottom: 4 }}>
+        <SearchBar
+          value={query}
+          onChangeText={setQuery}
+          placeholder={activeTab === 'blog' ? 'Search blog posts…' : 'Search discussions…'}
+          accessibilityLabel="Search community posts"
+        />
+      </View>
+
+      <View style={{ flex: 1 }}>
         {activeTab === 'blog' ? renderBlogContent() : renderForumContent()}
       </View>
 
       {isAuthenticated && (
         <FloatingActionButton
           icon="add"
+          accessibilityLabel={activeTab === 'blog' ? 'Write blog post' : 'Start forum discussion'}
           onPress={activeTab === 'blog' ? handleCreateBlogPost : handleCreateForumPost}
-          position={{ right: 20, bottom: 100 }}
+          position={{ right: 20, bottom: 20 }}
         />
       )}
-    </>
+    </View>
   );
 }

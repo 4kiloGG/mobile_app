@@ -2,12 +2,11 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import React from 'react';
 import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
-import { Stack, usePathname } from 'expo-router';
+import { Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 import { AuthContext, AuthProvider } from '../contexts/AuthContext';
-import { NotificationPreferencesProvider } from '@/contexts/NotificationPreferencesContext';
 import { ThemeProvider as AppThemeProvider } from '../contexts/ThemeContext';
 import { NotificationProvider } from '../contexts/NotificationContext';
 import { ExpoNotificationProvider } from '../contexts/ExpoNotificationContext';
@@ -25,11 +24,6 @@ export {
   // Catch any errors thrown by the Layout component.
   ErrorBoundary,
 } from 'expo-router';
-
-export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
-  initialRouteName: '(tabs)',
-};
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -68,7 +62,6 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <AppThemeProvider>
-       <NotificationPreferencesProvider>
         <NotificationProvider>
           <ExpoNotificationProvider>
             <ToastProvider>
@@ -78,7 +71,6 @@ export default function RootLayout() {
             </ToastProvider>
           </ExpoNotificationProvider>
         </NotificationProvider>
-       </NotificationPreferencesProvider> 
       </AppThemeProvider>
     </AuthProvider>
   );
@@ -87,22 +79,22 @@ export default function RootLayout() {
 
 
 import { useAuth } from '@/contexts/AuthContext';
-import { Animated, Easing } from 'react-native';
+import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import AppLoader from '@/components/primitives/AppLoader';
 
 function RootLayoutNav() {
   // Central guard handles all routing decisions including welcome screen exposure
   useAuthGate();
-  const { loading, status, isAuthenticated } = useAuth();
-  const pathname = usePathname();
+  const { loading, status, isAuthenticated, profileError, retryProfile, signOut } = useAuth();
+  // Paths drop group names, so Home and the welcome screen are both '/'. Segments tell them apart.
+  const [group] = useSegments() as string[];
   const fade = React.useRef(new Animated.Value(0)).current;
 
   const shouldGate = React.useMemo(() => {
     if (loading) return true;
-    if (!pathname) return true;
-    const onAuthStack = pathname.startsWith('/(auth)');
-    const onMainStack = pathname.startsWith('/(main)');
-    const onRoot = pathname === '/' || pathname === '';
+    const onAuthStack = group === '(auth)';
+    const onMainStack = group === '(main)';
+    const onRoot = group === undefined;
     if (status === 'authenticated') {
       if (onAuthStack || onRoot) return true;
       // Prevent flicker when redirecting away from auth before router updates
@@ -112,7 +104,7 @@ function RootLayoutNav() {
       return true;
     }
     return false;
-  }, [loading, pathname, status, isAuthenticated]);
+  }, [loading, group, status, isAuthenticated]);
   
   React.useEffect(() => {
     if (shouldGate) {
@@ -135,11 +127,32 @@ function RootLayoutNav() {
   return (
     <ThemeProvider value={DefaultTheme}>
       {shouldGate && (
-        <Animated.View 
-          pointerEvents="auto" 
+        <Animated.View
+          pointerEvents="auto"
           style={{ opacity: fade }}
         >
-          <AppLoader />
+          {profileError && status === 'initializing' ? (
+            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12, backgroundColor: '#ffffff' }}>
+              <Text style={{ fontSize: 18, fontWeight: '700', color: '#0f172a', textAlign: 'center' }}>
+                Couldn&apos;t load your profile
+              </Text>
+              <Text style={{ fontSize: 14, color: '#475569', textAlign: 'center' }}>{profileError}</Text>
+              <Pressable
+                onPress={() => void retryProfile()}
+                style={{ paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10, backgroundColor: '#0a5d47' }}
+              >
+                <Text style={{ color: '#ffffff', fontWeight: '600' }}>Retry</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void signOut()}
+                style={{ paddingHorizontal: 20, paddingVertical: 10 }}
+              >
+                <Text style={{ color: '#475569', fontWeight: '600' }}>Sign Out</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <AppLoader />
+          )}
         </Animated.View>
       )}
       <Stack screenOptions={{ headerShown: false }}>

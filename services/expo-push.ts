@@ -152,14 +152,14 @@ class ExpoPushService {
    */
   async unregisterDevice(): Promise<void> {
     try {
-      const token = getAuthToken?.();
-      if (!token) {
-        throw new ExpoPushError('No authentication token available', 401);
-      }
-
       if (!this.currentToken) {
         console.log('No device token to unregister');
         return;
+      }
+
+      const token = getAuthToken?.();
+      if (!token) {
+        throw new ExpoPushError('No authentication token available', 401);
       }
 
       const requestData: UnregisterDeviceRequest = {

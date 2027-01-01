@@ -1,39 +1,15 @@
-import { apiGet, apiPost, apiDelete, apiPut } from '@/services/api/client';
-import {
-  NotificationPreferencesResponse,
-  NotificationPreferencesUpdate,
-  UserNotificationSummary,
-  NotificationPreferencesResponseSchema,
-  UserNotificationSummarySchema,
-} from '@/schemas/notifications/preferences';
+import { apiGet, apiPut } from '@/services/api/client';
+import { NotificationPreferences, NotificationPreferencesSchema } from '@/schemas/notifications/preferences';
 
-class NotificationPreferencesService {
-  private baseUrl = '/notifications/preferences';
+const PATH = '/notifications/preferences/';
 
-  async getPreferences(): Promise<NotificationPreferencesResponse> {
-    const response = await apiGet<NotificationPreferencesResponse>(`${this.baseUrl}/`);
-    return NotificationPreferencesResponseSchema.parse(response);
-  }
-
-  async updatePreferences(update: NotificationPreferencesUpdate): Promise<NotificationPreferencesResponse> {
-    const response = await apiPut<NotificationPreferencesResponse>(`${this.baseUrl}/`, update);
-    return NotificationPreferencesResponseSchema.parse(response);
-  }
-
-  async getSummary(): Promise<UserNotificationSummary> {
-    const response = await apiGet<UserNotificationSummary>(`${this.baseUrl}/summary`);
-    return UserNotificationSummarySchema.parse(response);
-  }
-
-  async resetToDefaults(): Promise<NotificationPreferencesResponse> {
-    const response = await apiPost<NotificationPreferencesResponse>(`${this.baseUrl}/reset`);
-    return NotificationPreferencesResponseSchema.parse(response);
-  }
-
-  async deleteAllPreferences(): Promise<void> {
-    await apiDelete<void>(`${this.baseUrl}/`);
-  }
+export async function getNotificationPreferences(token: string): Promise<NotificationPreferences> {
+  return NotificationPreferencesSchema.parse(await apiGet(PATH, token));
 }
 
-export const notificationPreferencesService = new NotificationPreferencesService();
-export default notificationPreferencesService;
+export async function updateNotificationPreferences(
+  token: string,
+  update: NotificationPreferences,
+): Promise<NotificationPreferences> {
+  return NotificationPreferencesSchema.parse(await apiPut(PATH, update, token));
+}
