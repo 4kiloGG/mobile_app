@@ -115,7 +115,8 @@ describe('Track B student core UX', () => {
     const view = render(<HubScreen />, { wrapper: Wrap });
     expect(await view.findByRole('header', { name: 'My Hub' })).toBeTruthy();
     expect(view.getByText('Complete')).toBeTruthy();
-    expect(view.getByLabelText('Open QR scanner')).toBeTruthy();
+    fireEvent.press(view.getByLabelText('Open QR scanner'));
+    expect(mockPush).toHaveBeenCalledWith('/(main)/hub/attendance');
 
     fireEvent.press(view.getByLabelText(/My Courses/));
     expect(mockPush).toHaveBeenCalledWith('/(main)/hub/my-courses');
