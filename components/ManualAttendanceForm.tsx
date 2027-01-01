@@ -62,8 +62,8 @@ interface Student {
 }
 
 export type ForcedTarget =
-  | { type: 'offering'; id: string; week_id?: string }
-  | { type: 'event'; id: string };
+  | { type: 'offering'; id: string; week_id?: string; title: string }
+  | { type: 'event'; id: string; title: string };
 
 interface ManualAttendanceFormProps {
   visible: boolean;
@@ -83,10 +83,18 @@ export default function ManualAttendanceForm({
   visible,
   onClose,
   token,
-  forcedTarget,
+  forcedTarget: target,
 }: ManualAttendanceFormProps) {
   const { colors } = useThemeTokens();
   const client = useQueryClient();
+
+  // Screens build this object on every draw. Keep the same one until the target really changes, or the
+  // form would reload and lose its results each time the screen behind it refreshes.
+  const targetKey = target ? JSON.stringify(target) : '';
+  const forcedTarget = useMemo<ForcedTarget | undefined>(
+    () => (targetKey ? JSON.parse(targetKey) : undefined),
+    [targetKey],
+  );
 
   const [targetType, setTargetType] = useState<'offering' | 'event' | null>(
     forcedTarget ? forcedTarget.type : null
@@ -163,6 +171,7 @@ export default function ManualAttendanceForm({
       const items = await listAllStudents(token);
       const normalized = items.map(item => ({
         id: item.id,
+        member_id: item.member_id ?? null,
         full_name: item.full_name || item.id,
         academic_year: item.academic_year ?? undefined,
         batch_year: item.batch_year ?? null,
@@ -385,6 +394,7 @@ export default function ManualAttendanceForm({
   };
 
   const getSelectedTargetTitle = () => {
+    if (forcedTarget) return forcedTarget.title;
     if (targetType === 'event' && selectedEventId) {
       const event = events.find(e => e.id === selectedEventId);
       return event ? event.title : `Event ${selectedEventId}`;
@@ -417,7 +427,7 @@ export default function ManualAttendanceForm({
                 Manual Attendance
               </Text>
             </View>
-            <Pressable onPress={handleClose} style={styles.closeButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={handleClose} style={styles.closeButton}>
               <Ionicons name="close" size={24} color={colors.surface} />
             </Pressable>
           </View>
@@ -661,7 +671,7 @@ export default function ManualAttendanceForm({
               {hasValidTarget && (
                 <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
                   <Text style={[styles.sectionTitle, { color: colors.primary }]}>
-                    3. Select Students ({selectedStudents.size} selected)
+                    {forcedTarget ? '' : '3. '}Select Students ({selectedStudents.size} selected)
                   </Text>
 
                   <TextInput
@@ -786,7 +796,7 @@ export default function ManualAttendanceForm({
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingTop: 60, paddingBottom: 20, paddingHorizontal: 20 },
+  header: { paddingTop: 20, paddingBottom: 20, paddingHorizontal: 20 },
   headerContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   headerTitle: { fontSize: 20, fontWeight: '600', marginLeft: 12 },

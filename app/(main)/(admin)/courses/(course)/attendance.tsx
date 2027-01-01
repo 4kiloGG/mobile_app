@@ -85,6 +85,10 @@ export default function AdminCourseAttendance() {
     void loadSchedule(offeringId);
   }, [offeringId, loadSchedule, canSeeSchedule]));
 
+  const offering = offerings.find(o => o.id === offeringId);
+  const offeringName: string = offering?.label || offering?.cohort || 'This offering';
+  const selectedWeek = weeks.find(w => w.id === selectedWeekId);
+
   if (!isStaffRole(user?.role)) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', padding: horizontalPad, backgroundColor: colors.bg }}>
@@ -243,11 +247,7 @@ export default function AdminCourseAttendance() {
           onClose={() => setShowQR(false)}
           targetType="offering"
           targetId={offeringId}
-          targetTitle={
-            offerings.find(o => o.id === offeringId)?.label ||
-            offerings.find(o => o.id === offeringId)?.cohort ||
-            offeringId
-          }
+          targetTitle={offeringName}
           token={token}
         />
       )}
@@ -257,7 +257,14 @@ export default function AdminCourseAttendance() {
           onClose={() => setShowManual(false)}
           token={token}
           forcedTarget={
-            offeringId ? { type: 'offering', id: offeringId, week_id: selectedWeekId || undefined } : undefined
+            offeringId
+              ? {
+                  type: 'offering',
+                  id: offeringId,
+                  week_id: selectedWeekId || undefined,
+                  title: [offeringName, selectedWeek && `Week ${selectedWeek.week_number}`].filter(Boolean).join(' · '),
+                }
+              : undefined
           }
         />
       )}
