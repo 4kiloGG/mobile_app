@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import AttendanceRecordList from '@/components/composite/attendance/AttendanceRecordList';
@@ -63,7 +64,7 @@ export default function AdminCourseAttendance() {
       const resp = await getOfferingSchedule(targetOfferingId, token);
       const wk = (resp.weeks || []).map(w => ({ id: w.week.id, week_number: w.week.week_number }));
       setWeeks(wk);
-      setSelectedWeekId(wk[0]?.id ?? null);
+      setSelectedWeekId(prev => (prev && wk.some((w: { id: string }) => w.id === prev) ? prev : wk[0]?.id ?? null));
     } catch (e: any) {
       setScheduleError(e?.message || 'Failed to load offering schedule.');
     } finally {
@@ -71,14 +72,15 @@ export default function AdminCourseAttendance() {
     }
   }, [token]);
 
-  useEffect(() => {
+  // The tabs stay open side by side, so each one reloads when opened: another tab may have changed this.
+  useFocusEffect(useCallback(() => {
     void loadOfferings();
-  }, [loadOfferings]);
+  }, [loadOfferings]));
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!offeringId || !canSeeSchedule) return;
     void loadSchedule(offeringId);
-  }, [offeringId, loadSchedule, canSeeSchedule]);
+  }, [offeringId, loadSchedule, canSeeSchedule]));
 
   if (!isStaffRole(user?.role)) {
     return (

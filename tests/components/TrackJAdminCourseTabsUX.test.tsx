@@ -14,6 +14,10 @@ import {
   updateCourse,
 } from '@/services/courses';
 
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
+}));
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: () => null,
 }));

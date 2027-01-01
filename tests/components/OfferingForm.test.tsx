@@ -6,6 +6,10 @@ import { ThemeProvider } from '@/contexts/ThemeContext';
 import { listCourseRuns } from '@/services/course-runs';
 import { createCourseOffering, getCourseOfferings, updateCourseOffering } from '@/services/courses';
 
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
+}));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
 jest.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ token: 'tok', user: { role: 'course_manager' } }) }));

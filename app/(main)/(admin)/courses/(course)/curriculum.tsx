@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -145,15 +146,16 @@ export default function AdminCourseCurriculum() {
     }
   }, [token]);
 
-  useEffect(() => {
+  // The tabs stay open side by side, so each one reloads when opened: another tab may have changed this.
+  useFocusEffect(useCallback(() => {
     void loadChapters();
     void loadOfferings();
-  }, [loadChapters, loadOfferings]);
+  }, [loadChapters, loadOfferings]));
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!offeringId) return;
     void loadSchedule(offeringId);
-  }, [offeringId, loadSchedule]);
+  }, [offeringId, loadSchedule]));
 
   if (!canManage) {
     return (

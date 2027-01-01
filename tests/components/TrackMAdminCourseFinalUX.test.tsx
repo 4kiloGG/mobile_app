@@ -12,6 +12,10 @@ import { listChapters } from '@/services/courses/curriculum-admin';
 import { listCourseRecordings } from '@/services/courses/recordings';
 import { listSemesters } from '@/services/semesters';
 
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
+}));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));

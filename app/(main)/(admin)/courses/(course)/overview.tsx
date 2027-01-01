@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import OfferingSummaryCard from '@/app/(main)/hub/courses/components/OfferingSummaryCard';
@@ -57,9 +58,10 @@ export default function AdminCourseOverview() {
     }
   }, [token, courseId]);
 
-  useEffect(() => {
+  // The tabs stay open side by side, so each one reloads when opened: another tab may have changed this.
+  useFocusEffect(useCallback(() => {
     void load();
-  }, [load]);
+  }, [load]));
 
   if (!canManageCourses(user?.role)) {
     return (
