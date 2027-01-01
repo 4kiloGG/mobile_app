@@ -59,14 +59,17 @@ describe('WeekQuizManager', () => {
     jest.mocked(createWeekQuiz).mockResolvedValueOnce({ quiz: baseQuiz, questions: [] });
     jest.mocked(updateWeekQuiz).mockResolvedValueOnce({
       quiz: { ...baseQuiz, published: true },
-      questions: [],
+      questions: [{
+        id: 'qq1', quiz_id: 'q1', question_type: 'multiple_choice', prompt: 'Who led Israel?',
+        options: ['Moses', 'Aaron, his brother'], answer_key: 'Moses', points: 1, sequence: 1,
+      }],
     });
     jest.mocked(createQuizQuestion).mockResolvedValueOnce({
       id: 'qq1',
       quiz_id: 'q1',
       question_type: 'multiple_choice',
       prompt: 'Who led Israel?',
-      options: ['Moses', 'Aaron'],
+      options: ['Moses', 'Aaron, his brother'],
       answer_key: 'Moses',
       points: 1,
       sequence: 1,
@@ -86,7 +89,7 @@ describe('WeekQuizManager', () => {
       quiz_id: 'q1',
       question_type: 'multiple_choice',
       prompt: 'Who led the Exodus?',
-      options: ['Moses', 'Aaron'],
+      options: ['Moses', 'Aaron, his brother'],
       answer_key: 'Moses',
       points: 2,
       sequence: 1,
@@ -124,29 +127,35 @@ describe('WeekQuizManager', () => {
     await view.findByText('Publish Quiz');
     expect(view.getAllByText('Week 1 Quiz')).toHaveLength(2);
 
-    // Toggle publish
+    // An empty quiz stays a draft
     await act(async () => {
       fireEvent.press(view.getByText('Publish Quiz'));
     });
-    expect(updateWeekQuiz).toHaveBeenCalledWith('tok', 'q1', { published: true });
-    await view.findByText('Unpublish Quiz');
+    expect(updateWeekQuiz).not.toHaveBeenCalled();
 
     // Add multiple choice question
     fireEvent.press(view.getByText('+ Add Question'));
     fireEvent.changeText(view.getByLabelText('Question prompt'), 'Who led Israel?');
-    fireEvent.changeText(view.getByLabelText('Question options'), 'Moses, Aaron');
-    fireEvent.changeText(view.getByLabelText('Answer key'), 'Moses');
+    fireEvent.changeText(view.getByLabelText('Question options'), 'Moses\nAaron, his brother');
+    fireEvent.press(view.getByLabelText('Correct answer: Moses'));
     await act(async () => {
       fireEvent.press(view.getByText('Save Question'));
     });
     expect(createQuizQuestion).toHaveBeenCalledWith('tok', 'q1', {
       question_type: 'multiple_choice',
       prompt: 'Who led Israel?',
-      options: ['Moses', 'Aaron'],
+      options: ['Moses', 'Aaron, his brother'],
       answer_key: 'Moses',
       points: 1,
     });
     await view.findByText('1. Who led Israel?');
+
+    // Toggle publish
+    await act(async () => {
+      fireEvent.press(view.getByText('Publish Quiz'));
+    });
+    expect(updateWeekQuiz).toHaveBeenCalledWith('tok', 'q1', { published: true });
+    await view.findByText('Unpublish Quiz');
 
     // Add true/false question
     fireEvent.press(view.getByText('+ Add Question'));
@@ -174,7 +183,7 @@ describe('WeekQuizManager', () => {
     });
     expect(updateQuizQuestion).toHaveBeenCalledWith('tok', 'qq1', {
       prompt: 'Who led the Exodus?',
-      options: ['Moses', 'Aaron'],
+      options: ['Moses', 'Aaron, his brother'],
       answer_key: 'Moses',
       points: 2,
     });

@@ -30,9 +30,10 @@ const QUESTION_TYPES: { value: QuizQuestionType; label: string }[] = [
   { value: 'short_answer', label: 'Short Answer' },
 ];
 
+/** One option per line, so an option may contain a comma ("Father, Son and Holy Spirit"). */
 function parseOptions(raw: string): string[] {
   return raw
-    .split(/[\n,]/)
+    .split('\n')
     .map(s => s.trim())
     .filter(Boolean);
 }
@@ -187,6 +188,10 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
 
   const handleTogglePublish = async () => {
     if (!token || !data || busy) return;
+    if (!data.quiz.published && data.questions.length === 0) {
+      Alert.alert('No questions yet', 'Add at least one question before publishing this quiz.');
+      return;
+    }
     setBusy(true);
     try {
       const updated = await updateWeekQuiz(token, data.quiz.id, {
@@ -290,19 +295,19 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
     } else if (questionType === 'multiple_choice') {
       options = parseOptions(optionsText);
       if (options.length < 2) {
-        Alert.alert('Validation', 'Provide at least 2 options (comma or newline separated).');
+        Alert.alert('Validation', 'Write at least 2 options, one per line.');
         return;
       }
       const chosen = answerKeyText.trim();
       if (!options.includes(chosen)) {
-        Alert.alert('Validation', 'Correct answer must match one of the options exactly.');
+        Alert.alert('Validation', 'Tap the correct option.');
         return;
       }
       answerKey = chosen;
     } else if (questionType === 'multi_select') {
       options = parseOptions(optionsText);
       if (options.length < 2) {
-        Alert.alert('Validation', 'Provide at least 2 options (comma or newline separated).');
+        Alert.alert('Validation', 'Write at least 2 options, one per line.');
         return;
       }
       const selected = multiAnswerKeys.filter(k => options.includes(k));
@@ -514,10 +519,10 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
                   {`${q.sequence || idx + 1}. ${q.prompt}`}
                 </Text>
                 <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                  {`${q.question_type} · ${q.points} pt(s) · Answer: ${formatAnswerKey(q.answer_key)}`}
+                  {`${QUESTION_TYPES.find(t => t.value === q.question_type)?.label ?? q.question_type} · ${q.points} pt(s) · Answer: ${formatAnswerKey(q.answer_key)}`}
                 </Text>
                 {q.options?.length ? (
-                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>{`Options: ${q.options.join(', ')}`}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>{`Options: ${q.options.join(' / ')}`}</Text>
                 ) : null}
                 <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
                   <Pressable accessibilityRole="button" onPress={() => startEditQuestion(q)}>
@@ -587,7 +592,7 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
                 {questionType === 'multiple_choice' || questionType === 'multi_select' ? (
                   <TextInput
                     accessibilityLabel="Question options"
-                    placeholder="Options (comma or newline separated)"
+                    placeholder="Options, one per line"
                     value={optionsText}
                     onChangeText={setOptionsText}
                     multiline
@@ -619,15 +624,23 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
                       );
                     })}
                   </View>
-                ) : questionType === 'multi_select' ? (
+                ) : questionType !== 'short_answer' ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                    {parsedOptions.map(opt => {
-                      const active = multiAnswerKeys.includes(opt);
+                    {parsedOptions.length ? (
+                      <Text style={{ color: colors.textMuted, fontSize: 12, width: '100%' }}>
+                        {questionType === 'multi_select' ? 'Tap every correct option' : 'Tap the correct option'}
+                      </Text>
+                    ) : null}
+                    {parsedOptions.map((opt, index) => {
+                      const multiple = questionType === 'multi_select';
+                      const active = multiple ? multiAnswerKeys.includes(opt) : answerKeyText === opt;
                       return (
                         <Pressable
-                          key={opt}
-                          accessibilityRole="checkbox"
-                          onPress={() => toggleMultiAnswer(opt)}
+                          key={`${index}-${opt}`}
+                          accessibilityRole={multiple ? 'checkbox' : 'radio'}
+                          accessibilityLabel={`Correct answer: ${opt}`}
+                          accessibilityState={{ checked: active }}
+                          onPress={() => (multiple ? toggleMultiAnswer(opt) : setAnswerKeyText(opt))}
                           style={{
                             paddingVertical: 6,
                             paddingHorizontal: 10,
@@ -653,6 +666,7 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
                   />
                 )}
 
+                <Text style={{ color: colors.textMuted, fontSize: 12 }}>Points</Text>
                 <TextInput
                   accessibilityLabel="Question points"
                   placeholder="Points"
