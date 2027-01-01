@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
+import { CommonActions } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -71,6 +72,15 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
               target: route.key,
               canPreventDefault: true,
             });
+            // Opened at an inner screen (Home links straight to Hub screens), a tab has no main screen
+            // behind it, so tapping it would never reach one. Put the main screen back.
+            const stack = route.state;
+            if (stack?.key && stack.routes[0]?.name !== 'index') {
+              navigation.dispatch({
+                ...CommonActions.reset({ index: 0, routes: [{ name: 'index' }] }),
+                target: stack.key,
+              });
+            }
             if (route.name === 'more') {
               router.navigate('/(main)/more' as any);
               return;
