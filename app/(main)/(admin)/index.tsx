@@ -193,6 +193,7 @@ export default function AdminDashboard() {
             <View key={tile.key} style={{ flexBasis: '46%', flexGrow: 1 }}>
               <Card padded={false} style={{ overflow: 'hidden' }}>
                 <Pressable
+                  cssInterop={false}
                   accessibilityRole="button"
                   accessibilityLabel={`${tile.title}. ${tile.subtitle}`}
                   android_ripple={{ color: colors.surfacePressed }}

@@ -80,6 +80,8 @@ export const FeaturedAnnouncement: React.FC<FeaturedAnnouncementProps> = ({
             style={{
               borderRadius: 20,
               overflow: 'hidden',
+              // Shows when there is no image. Without it the shadow is drawn inside the card.
+              backgroundColor: colors.forest,
               shadowColor: colors.primary,
               shadowOffset: { width: 0, height: 8 },
               shadowOpacity: 0.2,

@@ -22,6 +22,7 @@ const ActionButton: React.FC<Action> = ({ label, href, icon }) => {
 
   return (
     <Pressable
+      cssInterop={false}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={() => router.push(href as any)}

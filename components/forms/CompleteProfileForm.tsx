@@ -12,12 +12,15 @@ import {
   completeProfileSchema,
   CompleteProfileInput,
 } from '../../schemas/profile';
+import { formatBatchAndYear } from '@/utils/ethiopian-calendar';
 import { departmentOptions, batchYearOptions } from '@/utils/profile-options';
 
 interface Props {
   onSubmit: (data: CompleteProfileInput) => Promise<void> | void;
   loading?: boolean;
   animationValue: Animated.Value;
+  /** The batch the student already has. The backend refuses any other, so it is shown, not asked. */
+  assignedBatchYear?: number | null;
 }
 
 const genderOptions = genderEnum.options.map(option => ({
@@ -30,7 +33,7 @@ const languageOptions = languageEnum.options.map(option => ({
   value: option,
 }));
 
-export default function CompleteProfileForm({ onSubmit, loading, animationValue }: Props) {
+export default function CompleteProfileForm({ onSubmit, loading, animationValue, assignedBatchYear }: Props) {
   const [phone, setPhone] = useState('');
   const [batchYear, setBatchYear] = useState<string | null>(null);
   const [department, setDepartment] = useState<string | null>(null);
@@ -56,7 +59,7 @@ export default function CompleteProfileForm({ onSubmit, loading, animationValue 
   const handleSubmit = async () => {
     const parsed = completeProfileSchema.safeParse({
       phone,
-      batch_year: batchYear ? Number(batchYear) : undefined,
+      batch_year: assignedBatchYear ?? (batchYear ? Number(batchYear) : undefined),
       department,
       gender,
       language,
@@ -81,7 +84,7 @@ export default function CompleteProfileForm({ onSubmit, loading, animationValue 
 
   return (
     <Animated.View 
-      className="space-y-6"
+      className="gap-y-6"
       style={{
         opacity: animationValue?.interpolate({
           inputRange: [0, 1],
@@ -100,7 +103,7 @@ export default function CompleteProfileForm({ onSubmit, loading, animationValue 
         <Text className="text-xs text-red-500 text-center">{errors.profile_image_path}</Text>
       )}
 
-      <View className="space-y-5">
+      <View className="gap-y-5">
         <TextField
           variant="floating"
           label="Phone Number"
@@ -115,25 +118,29 @@ export default function CompleteProfileForm({ onSubmit, loading, animationValue 
           error={errors.phone}
         />
         
-        <View className="space-y-3">
-          <View className="flex-row items-center space-x-2">
+        <View className="gap-y-3">
+          <View className="flex-row items-center gap-x-2">
             <Ionicons name="school-outline" size={20} color={colors.textMuted} />
             <Text className="text-sm text-on-background font-semibold">Batch (E.C. Year Joined)</Text>
           </View>
-          <Select 
-            value={batchYear} 
-            options={batchYearOptions} 
-            onChange={(val) => {
-              setBatchYear(val);
-              setErrors(prev => ({ ...prev, batch_year: undefined }));
-            }}
-            error={errors.batch_year}
-            placeholder="Select your batch year"
-          />
+          {assignedBatchYear ? (
+            <Text style={{ color: colors.charcoal, fontSize: 16 }}>{formatBatchAndYear(assignedBatchYear)}</Text>
+          ) : (
+            <Select 
+              value={batchYear} 
+              options={batchYearOptions} 
+              onChange={(val) => {
+                setBatchYear(val);
+                setErrors(prev => ({ ...prev, batch_year: undefined }));
+              }}
+              error={errors.batch_year}
+              placeholder="Select your batch year"
+            />
+          )}
         </View>
         
-        <View className="space-y-3">
-          <View className="flex-row items-center space-x-2">
+        <View className="gap-y-3">
+          <View className="flex-row items-center gap-x-2">
             <Ionicons name="library-outline" size={20} color={colors.textMuted} />
             <Text className="text-sm text-on-background font-semibold">Department</Text>
           </View>
@@ -149,8 +156,8 @@ export default function CompleteProfileForm({ onSubmit, loading, animationValue 
           />
         </View>
 
-        <View className="space-y-3">
-          <View className="flex-row items-center space-x-2">
+        <View className="gap-y-3">
+          <View className="flex-row items-center gap-x-2">
             <Ionicons name="male-female-outline" size={20} color={colors.textMuted} />
             <Text className="text-sm text-on-background font-semibold">Gender</Text>
           </View>
@@ -166,8 +173,8 @@ export default function CompleteProfileForm({ onSubmit, loading, animationValue 
           />
         </View>
 
-        <View className="space-y-3">
-          <View className="flex-row items-center space-x-2">
+        <View className="gap-y-3">
+          <View className="flex-row items-center gap-x-2">
             <Ionicons name="language-outline" size={20} color={colors.textMuted} />
             <Text className="text-sm text-on-background font-semibold">Preferred Language</Text>
           </View>

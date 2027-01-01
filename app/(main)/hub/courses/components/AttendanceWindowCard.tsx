@@ -83,7 +83,7 @@ export default function AttendanceWindowCard({
   return (
     <Card padded style={{ borderColor: colors.borderSubtle, borderWidth: 1 }}>
       <View style={{ gap: 8 }}>
-        <Text style={{ color: colors.charcoal, fontWeight: '600' }}>Attendance Window</Text>
+        <Text style={{ color: colors.charcoal, fontWeight: '600' }}>Check-in</Text>
         {summary ? <Text style={{ color: colors.textMuted }}>{summary}</Text> : null}
         {range ? <Text style={{ color: colors.textMuted }}>{range}</Text> : null}
 

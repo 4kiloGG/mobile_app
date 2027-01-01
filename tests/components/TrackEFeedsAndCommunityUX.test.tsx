@@ -186,7 +186,8 @@ describe('Track E feeds, community, notifications & library UX', () => {
     const view = wrap(<CommunityScreen />);
     expect(view.getByText('Community')).toBeTruthy();
     expect(view.getByText('Faith and Study')).toBeTruthy();
-    expect(view.getByLabelText('Write blog post')).toBeTruthy();
+    // Only an admin can publish a blog post, so a student gets no button for it.
+    expect(view.queryByLabelText('Write blog post')).toBeNull();
 
     fireEvent.changeText(view.getByLabelText('Search community posts'), 'missing');
     expect(view.getByText('No matching posts')).toBeTruthy();
@@ -198,6 +199,11 @@ describe('Track E feeds, community, notifications & library UX', () => {
     expect(view.getByLabelText('Start forum discussion')).toBeTruthy();
 
     view.unmount();
+
+    mockAuthState.isAdmin = true;
+    const admin = wrap(<CommunityScreen />);
+    expect(admin.getByLabelText('Write blog post')).toBeTruthy();
+    admin.unmount();
 
     mockBlogState = makePaged({ loading: true, items: [] });
     const loadingView = wrap(<CommunityScreen />);

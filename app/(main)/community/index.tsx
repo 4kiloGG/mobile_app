@@ -20,7 +20,7 @@ type TabType = 'blog' | 'forum';
 
 export default function CommunityScreen() {
   const { colors, spacing } = useThemeTokens();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isAdmin } = useAuth();
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState<TabType>('blog');
@@ -104,7 +104,7 @@ export default function CommunityScreen() {
           title="No Blog Posts Yet"
           description="Be the first to share your thoughts and insights with the community."
           action={
-            isAuthenticated && (
+            isAdmin && (
               <Button
                 title="Write First Post"
                 variant="solid"
@@ -230,7 +230,7 @@ export default function CommunityScreen() {
         {activeTab === 'blog' ? renderBlogContent() : renderForumContent()}
       </View>
 
-      {isAuthenticated && (
+      {(activeTab === 'blog' ? isAdmin : isAuthenticated) && (
         <FloatingActionButton
           icon="add"
           accessibilityLabel={activeTab === 'blog' ? 'Write blog post' : 'Start forum discussion'}

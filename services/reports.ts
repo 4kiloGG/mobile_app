@@ -2,7 +2,7 @@ import { Share } from 'react-native';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { z } from 'zod';
-import { apiDelete, apiGet, apiPost, apiRequest, attemptRefreshOnce, buildUrl } from './api/client';
+import { apiDelete, apiGet, apiPost, apiRequest, attemptRefreshOnce, buildUrl, sessionOf } from './api/client';
 import {
   type ReportArchiveSummary,
   type ReportDataSourceMeta,
@@ -135,7 +135,8 @@ export async function downloadAndShareReport(
     headers: { Authorization: `Bearer ${token}` },
   });
   if (result.status === 401) {
-    const refreshed = await attemptRefreshOnce();
+    const refreshed = await attemptRefreshOnce(sessionOf(token));
+    if (refreshed.kind === 'unavailable') throw refreshed.error;
     if (refreshed.kind === 'ok') {
       result = await FileSystem.downloadAsync(url, targetUri, {
         headers: { Authorization: `Bearer ${refreshed.accessToken}` },

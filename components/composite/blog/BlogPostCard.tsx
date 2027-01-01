@@ -23,7 +23,8 @@ export function BlogPostCard({ post, onPress }: Props) {
   const gradient = getPrimaryGradient(colors);
   
   return (
-    <Pressable 
+    <Pressable
+      cssInterop={false}
       onPress={() => onPress?.(post)}
       style={({ pressed }) => ({
         opacity: pressed ? 0.95 : 1,

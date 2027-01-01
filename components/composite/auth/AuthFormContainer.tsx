@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Animated } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';
@@ -22,6 +23,7 @@ export const AuthFormContainer: React.FC<AuthFormContainerProps> = ({
   formAnim,
 }) => {
   const { colors } = useThemeTokens();
+  const insets = useSafeAreaInsets();
 
   return (
     <Animated.View
@@ -33,7 +35,7 @@ export const AuthFormContainer: React.FC<AuthFormContainerProps> = ({
         backgroundColor: colors.surface,
         paddingHorizontal: 24,
         paddingTop: 40,
-        paddingBottom: 40,
+        paddingBottom: insets.bottom + 40,
         shadowColor: colors.shadowTint,
         shadowOffset: { width: 0, height: -8 },
         shadowOpacity: 0.15,

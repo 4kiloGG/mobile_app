@@ -32,7 +32,7 @@ export default function ForumCreateScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+    <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
       <ProfessionalHeader
         title="Start Discussion"
         subtitle="Ask questions and share experiences"

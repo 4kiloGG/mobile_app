@@ -68,7 +68,7 @@ import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import { _bindAuthAccess, apiGet, getApiBaseUrl } from '../../services/api/client';
+import { _bindAuthAccess, apiGet, apiPost, apiUpload, getApiBaseUrl, startSession } from '../../services/api/client';
 import { AuthProvider, useAuth } from '../../contexts/AuthContext';
 import { getQueryClient } from '../../services/cache/queryClient';
 import { expoPushService } from '../../services/expo-push';
@@ -218,7 +218,7 @@ describe('refresh failure — API client boundary', () => {
 //    The question is: does onInvalid() actually result in session invalidation?
 //
 //    Code path:
-//      apiRequest → 401 → attemptRefreshOnce → refresh 401 → { kind:'failed' }
+//      apiRequest → 401 → attemptRefreshOnce → refresh 401 → { kind:'refused' }
 //      → getAuth()?.onInvalid?.()
 //      → AuthContext useEffect: onInvalid: () => { handleSessionLost(); }
 //      → handleSessionLost:
@@ -392,28 +392,172 @@ describe('sign-out through AuthContext', () => {
   });
 });
 
-describe('refresh that outlives its session', () => {
-  it('is discarded when another account signed in meanwhile', async () => {
-    const onTokens = jest.fn();
-    const onInvalid = jest.fn();
-    let session = { token: 'a-old', refreshToken: 'refresh-a' };
-    _bindAuthAccess(() => ({ ...session, onTokens, onInvalid }));
+describe('request that outlives its session', () => {
+  let session: { token: string; refreshToken: string };
+  const onTokens = jest.fn();
+  const onInvalid = jest.fn();
+  const onAccountNotActive = jest.fn();
+  /** Requests the server has not answered yet, by path. */
+  let waiting: Record<string, { answer: (r: Response) => void; fail: (e: Error) => void }>;
+  const sent = () => mockFetch.mock.calls.map(([url]) => new URL(url).pathname);
 
-    let answerRefresh!: (r: Response) => void;
-    mockFetch.mockImplementation(async (url: string) =>
-      url.endsWith('/auth/refresh')
-        ? new Promise<Response>(resolve => { answerRefresh = resolve; })
-        : response401(),
+  const signInAs = (account: string) => {
+    session = { token: account, refreshToken: `refresh-${account}` };
+    startSession(account);
+  };
+
+  beforeEach(() => {
+    [onTokens, onInvalid, onAccountNotActive].forEach(fn => fn.mockReset());
+    waiting = {};
+    _bindAuthAccess(() => ({ ...session, onTokens, onInvalid, onAccountNotActive }));
+    mockFetch.mockImplementation((url: string) =>
+      new Promise<Response>((answer, fail) => { waiting[new URL(url).pathname] = { answer, fail }; }),
     );
+    signInAs('a');
+  });
 
-    const pending = apiGet('/profile/me', 'a-old').catch(e => e);
-    await waitFor(() => expect(answerRefresh).toBeDefined());
-    session = { token: 'b', refreshToken: 'refresh-b' };
-    answerRefresh(jsonResponse({ access_token: 'a-new', refresh_token: 'refresh-a2' }));
+  const expectAccountBUntouched = () => {
+    expect(onTokens).not.toHaveBeenCalled();
+    expect(onInvalid).not.toHaveBeenCalled();
+    expect(onAccountNotActive).not.toHaveBeenCalled();
+  };
+
+  it.each([
+    ['request', () => apiPost('/forum/posts', { title: 'from A' }, 'a')],
+    ['upload', () => apiUpload('/forum/posts', new FormData(), 'a')],
+  ])("is not retried as the next account (%s)", async (_name, send) => {
+    const pending = send().catch(e => e);
+    signInAs('b');
+    waiting['/forum/posts'].answer(response401());
 
     expect(await pending).toMatchObject({ status: 401 });
-    expect(onTokens).not.toHaveBeenCalled(); // account A is not restored
-    expect(onInvalid).not.toHaveBeenCalled(); // and account B is not signed out
+    expect(sent()).toEqual(['/forum/posts']); // no refresh with B's token and no second POST
+    expectAccountBUntouched();
+  });
+
+  it("is not retried as the next account when it starts late with the old token", async () => {
+    signInAs('b');
+    const pending = apiPost('/forum/posts', {}, 'a').catch(e => e);
+    waiting['/forum/posts'].answer(response401());
+
+    expect(await pending).toMatchObject({ status: 401 });
+    expect(sent()).toEqual(['/forum/posts']);
+    expectAccountBUntouched();
+  });
+
+  it('does not mark the next account inactive', async () => {
+    const pending = apiGet('/courses', 'a').catch(e => e);
+    signInAs('b');
+    waiting['/courses'].answer(jsonResponse({ detail: 'account_not_active' }, 403));
+
+    expect(await pending).toMatchObject({ status: 403 });
+    expectAccountBUntouched();
+  });
+
+  it.each<[string, () => void]>([
+    ['succeeds', () => waiting['/auth/refresh'].answer(jsonResponse({ access_token: 'a2', refresh_token: 'r2' }))],
+    ['is rejected', () => waiting['/auth/refresh'].answer(response401())],
+    ['finds the account disabled', () => waiting['/auth/refresh'].answer(jsonResponse({ detail: 'Account is disabled.' }, 403))],
+    ['loses the connection', () => waiting['/auth/refresh'].fail(new Error('Network request failed'))],
+  ])('leaves the next account alone when the old refresh %s', async (_name, finishRefresh) => {
+    const pending = apiGet('/profile/me', 'a').catch(e => e);
+    waiting['/profile/me'].answer(response401());
+    await waitFor(() => expect(waiting['/auth/refresh']).toBeDefined());
+    signInAs('b');
+    finishRefresh();
+
+    expect(await pending).toMatchObject({ status: 401 });
+    expect(sent()).toEqual(['/profile/me', '/auth/refresh']);
+    expectAccountBUntouched();
+  });
+
+  it('is not retried when the user signs out while the new tokens are being saved', async () => {
+    onTokens.mockImplementation(async () => { startSession(null); });
+    const pending = apiPost('/forum/posts', {}, 'a').catch(e => e);
+    waiting['/forum/posts'].answer(response401());
+    await waitFor(() => expect(waiting['/auth/refresh']).toBeDefined());
+    waiting['/auth/refresh'].answer(jsonResponse({ access_token: 'a2' }));
+
+    expect(await pending).toMatchObject({ status: 401 });
+    expect(sent()).toEqual(['/forum/posts', '/auth/refresh']);
+    expect(onInvalid).not.toHaveBeenCalled();
+  });
+});
+
+describe('refresh that gets no real answer', () => {
+  const noAnswer: [string, () => Promise<Response>, object][] = [
+    ['the connection drops', async () => { throw new TypeError('Network request failed'); }, { message: 'Network request failed' }],
+    ['the server has a problem', async () => jsonResponse({ detail: 'down' }, 503), { code: 'auth_unavailable', status: 503 }],
+    ['there are too many requests', async () => jsonResponse({ detail: 'slow down' }, 429), { code: 'auth_unavailable', status: 429 }],
+    ['something else answers', async () => jsonResponse('<html>Wi-Fi login</html>' as any), { code: 'auth_unavailable' }],
+  ];
+
+  it.each(noAnswer)('keeps the user signed in when %s, and works again later', async (_name, refreshAnswer, error) => {
+    let online = false;
+    store['authToken'] = 'old-token';
+    store['refreshToken'] = 'refresh-1';
+    let expired = false;
+    mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/auth/refresh')) {
+        return online ? jsonResponse({ access_token: 'new-token', refresh_token: 'refresh-2' }) : refreshAnswer();
+      }
+      if (expired && (init?.headers as any).Authorization === 'Bearer old-token') return response401();
+      if (url.endsWith('/profile/me')) {
+        return jsonResponse({ profile: { user_id: 'u1', role: 'student', account_verified: 'active' }, profile_complete: true });
+      }
+      return jsonResponse({ ok: true });
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(freshQueryClient()) });
+    await waitFor(() => expect(result.current.status).toBe('authenticated'));
+    expired = true;
+
+    let failure: unknown;
+    await act(async () => { failure = await apiGet('/courses', 'old-token').catch(e => e); });
+    expect(failure).toMatchObject(error);
+    expect(result.current.status).toBe('authenticated');
+    expect(store).toMatchObject({ authToken: 'old-token', refreshToken: 'refresh-1' });
+
+    online = true;
+    await act(async () => { expect(await apiGet('/courses', 'old-token')).toEqual({ ok: true }); });
+    expect(store).toMatchObject({ authToken: 'new-token', refreshToken: 'refresh-2' });
+  });
+});
+
+describe('switching accounts in the real AuthContext', () => {
+  const profile = (id: string, role: string) =>
+    jsonResponse({ profile: { user_id: id, role, account_verified: 'active' }, profile_complete: true });
+  const loginAs = (id: string, role: string) =>
+    jsonResponse({ access_token: `token-${id}`, refresh_token: `refresh-${id}`, user_id: id, role, profile_complete: true, account_status: 'active' });
+
+  it("ignores the previous account's late replies and keeps the new account's tokens", async () => {
+    let answerOldProfile!: (r: Response) => void;
+    let answerOldPost!: (r: Response) => void;
+    mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      const isA = String((init?.headers as any)?.Authorization).includes('token-a');
+      if (url.endsWith('/auth/login')) return String(init?.body).includes('a@') ? loginAs('a', 'admin') : loginAs('b', 'student');
+      if (url.endsWith('/auth/refresh')) return jsonResponse({ access_token: 'token-b2', refresh_token: 'refresh-b2' });
+      if (url.endsWith('/forum/posts')) return new Promise<Response>(r => { answerOldPost = r; });
+      if (url.endsWith('/profile/me')) return isA ? new Promise<Response>(r => { answerOldProfile = r; }) : profile('b', 'student');
+      return jsonResponse({});
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(freshQueryClient()) });
+    await waitFor(() => expect(result.current.status).toBe('unauthenticated'));
+
+    await act(async () => { await result.current.signIn('a@aau.edu.et', 'pw'); });
+    const oldPost = apiPost('/forum/posts', {}, 'token-a').catch(e => e);
+    await act(async () => { await result.current.signOut(); });
+    await act(async () => { await result.current.signIn('b@aau.edu.et', 'pw'); });
+    await act(async () => {
+      answerOldProfile(profile('a', 'admin'));
+      answerOldPost(response401());
+      await oldPost;
+    });
+
+    expect(result.current.user).toMatchObject({ id: 'b', role: 'student' });
+    expect(result.current.isAdmin).toBe(false);
+    expect(result.current.status).toBe('authenticated');
+    expect(store).toMatchObject({ authToken: 'token-b', refreshToken: 'refresh-b' });
+    expect(mockFetch.mock.calls.filter(([url]) => url.endsWith('/auth/refresh'))).toHaveLength(0);
   });
 });
 

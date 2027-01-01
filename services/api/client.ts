@@ -194,27 +194,63 @@ let getAuth: AuthAccessor = () => null;
 
 export function _bindAuthAccess(fn: AuthAccessor) { getAuth = fn; }
 
+// A session runs from one sign-in to the matching sign-out. Every request belongs to the session
+// it was made in: once that session is over, the request is never retried, and its errors never
+// sign out or change the account that is signed in now.
+let currentSession = 0;
+// A screen can still hold the previous account's token, so a token keeps the session it was issued in.
+const sessionByToken = new Map<string, number>();
+
+/** Call on sign-in and when a saved session is restored (with its token), and on sign-out (with null). */
+export function startSession(accessToken: string | null): void {
+  currentSession += 1;
+  if (accessToken) sessionByToken.set(accessToken, currentSession);
+}
+
+export function sessionOf(token?: string | null): number {
+  return (token ? sessionByToken.get(token) : undefined) ?? currentSession;
+}
+
+export function isCurrentSession(session: number): boolean {
+  return session === currentSession;
+}
+
 // M1: coalesce parallel 401 refreshes — when multiple inflight requests all get
 // 401 at the same time, only one refresh call goes to the server; the rest
 // wait for the same promise and all retry with the new access token.
-// The promise belongs to one refresh token, so another account never waits on it.
-let inflightRefresh: { refreshToken: string; promise: Promise<RefreshResult> } | null = null;
+// The promise belongs to one session, so another account never waits on it.
+let inflightRefresh: { session: number; promise: Promise<RefreshResult> } | null = null;
 
 type RefreshResult =
   | { kind: 'ok'; accessToken: string }
   | { kind: 'inactive'; status: InactiveAccountStatus }
   /** The user signed out or switched account while the refresh was running. */
   | { kind: 'stale' }
-  | { kind: 'failed' };
+  /** The server refused the refresh token: the user must sign in again. */
+  | { kind: 'refused' }
+  /** No answer, or a server problem. It says nothing about the session, so the user stays signed in. */
+  | { kind: 'unavailable'; error: unknown };
 
-export async function attemptRefreshOnce(): Promise<RefreshResult> {
+const REFRESH_REFUSED_STATUSES = new Set([400, 401, 422]);
+
+function refreshUnavailable(status: number): RefreshResult {
+  const error: ApiErrorShape = {
+    code: 'auth_unavailable',
+    message: 'The server is not available right now. Please try again shortly.',
+    status,
+  };
+  return { kind: 'unavailable', error };
+}
+
+export async function attemptRefreshOnce(session: number): Promise<RefreshResult> {
+  if (!isCurrentSession(session)) return { kind: 'stale' };
   const auth = getAuth();
-  if (!auth || !auth.refreshToken) return { kind: 'failed' };
+  if (!auth || !auth.refreshToken) return { kind: 'refused' };
   const { refreshToken } = auth;
 
   // M1: if a refresh is already in flight for this session, reuse its result instead
   // of sending a second refresh request to the server.
-  if (inflightRefresh?.refreshToken === refreshToken) return inflightRefresh.promise;
+  if (inflightRefresh?.session === session) return inflightRefresh.promise;
 
   const promise = (async (): Promise<RefreshResult> => {
     try {
@@ -224,25 +260,28 @@ export async function attemptRefreshOnce(): Promise<RefreshResult> {
         body: JSON.stringify({ refresh_token: refreshToken }),
       });
       const data = await parseJSON(res);
-      if (getAuth()?.refreshToken !== refreshToken) return { kind: 'stale' };
+      if (!isCurrentSession(session)) return { kind: 'stale' };
       if (!res.ok) {
         if (res.status === 403) {
           const inactiveStatus = detectInactiveStatus(data, res.status) ?? 'inactive';
           try { auth.onAccountNotActive?.(inactiveStatus); } catch {}
           return { kind: 'inactive', status: inactiveStatus };
         }
-        return { kind: 'failed' };
+        return REFRESH_REFUSED_STATUSES.has(res.status) ? { kind: 'refused' } : refreshUnavailable(res.status);
       }
       const access = data?.access_token;
       const refresh = data?.refresh_token;
-      if (access && auth.onTokens) await auth.onTokens(access, refresh);
-      return access ? { kind: 'ok', accessToken: access } : { kind: 'failed' };
-    } catch {
-      return { kind: 'failed' };
+      if (!access) return refreshUnavailable(502);
+      sessionByToken.set(access, session);
+      if (auth.onTokens) await auth.onTokens(access, refresh);
+      // Saving the tokens takes a moment, and the user can sign out during it.
+      return isCurrentSession(session) ? { kind: 'ok', accessToken: access } : { kind: 'stale' };
+    } catch (error) {
+      return isCurrentSession(session) ? { kind: 'unavailable', error } : { kind: 'stale' };
     }
   })();
 
-  const current = { refreshToken, promise };
+  const current = { session, promise };
   inflightRefresh = current;
   try {
     return await promise;
@@ -251,8 +290,8 @@ export async function attemptRefreshOnce(): Promise<RefreshResult> {
   }
 }
 
-function handleAccountNotActiveIfNeeded(data: any, status: number) {
-  if (status !== 403) return;
+function handleAccountNotActiveIfNeeded(data: any, status: number, session: number) {
+  if (status !== 403 || !isCurrentSession(session)) return;
   const rawMessage = extractRawMessage(data).toLowerCase();
   // Only trigger globally on the middleware/dependency `account_not_active` code so
   // `/auth/login` can keep handling its own specific 403 error classes.
@@ -265,8 +304,14 @@ function handleAccountNotActiveIfNeeded(data: any, status: number) {
   } catch {}
 }
 
+function notifyInvalid(session: number) {
+  if (!isCurrentSession(session)) return;
+  try { getAuth()?.onInvalid?.(); } catch {}
+}
+
 export async function apiRequest<T = any>(path: string, options: RequestInit & { token?: string, _retried?: boolean } = {}): Promise<T> {
   const { token, headers, _retried, ...rest } = options;
+  const session = sessionOf(token);
   const h: Record<string, string> = {
     'Accept': 'application/json',
     'Content-Type': 'application/json',
@@ -283,23 +328,18 @@ export async function apiRequest<T = any>(path: string, options: RequestInit & {
   if (!res.ok) {
     if (res.status === 401) {
       if (!_retried) {
-        const refreshed = await attemptRefreshOnce();
+        const refreshed = await attemptRefreshOnce(session);
         if (refreshed.kind === 'ok') {
           return apiRequest<T>(path, { ...options, token: refreshed.accessToken, _retried: true });
         }
+        if (refreshed.kind === 'unavailable') throw refreshed.error;
         if (refreshed.kind === 'inactive' || refreshed.kind === 'stale') {
           throw normalizeError(data, res.status);
         }
       }
-      // notify auth layer only once per failure path (safe optional chaining)
-      try {
-        const authCtx = getAuth();
-        if (authCtx && typeof authCtx.onInvalid === 'function') {
-          authCtx.onInvalid();
-        }
-      } catch {}
+      notifyInvalid(session);
     } else {
-      handleAccountNotActiveIfNeeded(data, res.status);
+      handleAccountNotActiveIfNeeded(data, res.status, session);
     }
     throw normalizeError(data, res.status);
   }
@@ -323,6 +363,7 @@ export function apiPut<T = any>(path: string, body?: any, token?: string) {
 }
 
 export async function apiUpload<T = any>(path: string, form: FormData, token?: string, _retried?: boolean): Promise<T> {
+  const session = sessionOf(token);
   const headers: Record<string, string> = {
     'Accept': 'application/json',
   };
@@ -333,22 +374,18 @@ export async function apiUpload<T = any>(path: string, form: FormData, token?: s
   if (!res.ok) {
     if (res.status === 401) {
       if (!_retried) {
-        const refreshed = await attemptRefreshOnce();
+        const refreshed = await attemptRefreshOnce(session);
         if (refreshed.kind === 'ok') {
           return apiUpload<T>(path, form, refreshed.accessToken, true);
         }
+        if (refreshed.kind === 'unavailable') throw refreshed.error;
         if (refreshed.kind === 'inactive' || refreshed.kind === 'stale') {
           throw normalizeError(data, res.status);
         }
       }
-      try {
-        const authCtx = getAuth();
-        if (authCtx && typeof authCtx.onInvalid === 'function') {
-          authCtx.onInvalid();
-        }
-      } catch {}
+      notifyInvalid(session);
     } else {
-      handleAccountNotActiveIfNeeded(data, res.status);
+      handleAccountNotActiveIfNeeded(data, res.status, session);
     }
     throw normalizeError(data, res.status);
   }

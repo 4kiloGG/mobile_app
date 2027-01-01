@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { ScrollView, RefreshControl, View, Animated, StatusBar, Pressable } from 'react-native';
+import { ScrollView, RefreshControl, View, Animated, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Typography } from '@/components/primitives/Typography';
 import { useHomeData } from '@/hooks/useHomeData';
@@ -15,7 +15,7 @@ import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useRouter } from 'expo-router';
 
 export default function HomeDashboard() {
-  const { colors, mode } = useThemeTokens();
+  const { colors } = useThemeTokens();
   const router = useRouter();
 
   const { announcements, events, attendance, firstName, refreshing, refresh } = useHomeData();
@@ -50,7 +50,6 @@ export default function HomeDashboard() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={colors.bg} />
       
       <ScrollView 
         style={{ flex: 1 }} 
@@ -89,6 +88,7 @@ export default function HomeDashboard() {
             { label: 'Scorecard', a11y: 'Open attendance scorecard', icon: 'stats-chart-outline', route: '/(main)/hub/scorecard' },
           ] as const).map(action => (
             <Pressable
+              cssInterop={false}
               key={action.label}
               accessibilityRole="button"
               accessibilityLabel={action.a11y}

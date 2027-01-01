@@ -101,6 +101,7 @@ export default function MoreScreen() {
         {items.map(item => (
           <Card key={item.key} padded={false} style={{ overflow: 'hidden' }}>
             <Pressable
+              cssInterop={false}
               accessibilityRole="button"
               accessibilityLabel={`${item.title}. ${item.subtitle}`}
               android_ripple={{ color: colors.surfacePressed }}

@@ -11,6 +11,7 @@ import type {
   SessionResource,
   SessionWithChapter,
 } from '@/services/courses';
+import { formatCheckInRange, formatCheckInStatus } from '@/utils/class-times';
 
 const STORAGE_KEY = 'course:lastOfferingByCourse';
 type WeeklyModule = CourseCurriculumResponse['weeks'][number];
@@ -196,25 +197,8 @@ export function CourseProvider({ children }: ProviderProps): React.ReactElement 
     return weeklyModules.find((module) => module.week.week_number === offering.upcoming_week_number) ?? null;
   }, [offering?.upcoming_week_number, weeklyModules]);
 
-  const formatWindowRange = useCallback((status: AttendanceWindowStatus | null) => {
-    if (!status) {
-      return null;
-    }
-    const start = status.window_starts_at instanceof Date ? status.window_starts_at.toLocaleString() : String(status.window_starts_at);
-    const end = status.window_ends_at instanceof Date ? status.window_ends_at.toLocaleString() : String(status.window_ends_at);
-    return `${start} — ${end} (${status.timezone})`;
-  }, []);
-
-  const windowStatusSummary = useMemo(() => {
-    if (!windowStatus) {
-      return null;
-    }
-    const stateLabel = windowStatus.window_state ?? (windowStatus.window_open ? 'open' : 'closed');
-    const normalized = typeof stateLabel === 'string' ? stateLabel.replace(/_/g, ' ') : '';
-    return `Attendance window ${windowStatus.window_open ? 'open' : 'closed'}${normalized ? ` · ${normalized}` : ''}`;
-  }, [windowStatus]);
-
-  const windowStatusRange = useMemo(() => formatWindowRange(windowStatus), [formatWindowRange, windowStatus]);
+  const windowStatusSummary = useMemo(() => (windowStatus ? formatCheckInStatus(windowStatus) : null), [windowStatus]);
+  const windowStatusRange = useMemo(() => (windowStatus ? formatCheckInRange(windowStatus) : null), [windowStatus]);
 
   const resources = useMemo<CourseResourceItem[]>(() => {
     if (!weeklyModules.length) {

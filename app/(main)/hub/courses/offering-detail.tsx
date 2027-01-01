@@ -12,6 +12,7 @@ import { StatusBadge } from '@/components/primitives/StatusBadge';
 import { Typography } from '@/components/primitives/Typography';
 import { useCourseContext } from '@/contexts/CourseContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { formatCheckInRule, formatMeeting } from '@/utils/class-times';
 
 export default function CourseOfferingDetailScreen() {
   const { offeringId: offeringIdParam } = useLocalSearchParams<{ offeringId?: string }>();
@@ -130,14 +131,13 @@ export default function CourseOfferingDetailScreen() {
             <StatusBadge label={offering.meeting_day} tone="info" />
           </View>
           <Typography variant="bodySmMuted">
-            Meeting time: {offering.meeting_time} ({offering.timezone})
+            {formatMeeting(offering)}
           </Typography>
           {offering.cohort ? (
             <Typography variant="bodySmMuted">Cohort: {offering.cohort}</Typography>
           ) : null}
           <Typography variant="bodySmMuted">
-            Attendance window: {offering.attendance_window_minutes} min • Release offset:{' '}
-            {offering.release_offset_minutes} min
+            {formatCheckInRule(offering.release_offset_minutes, offering.attendance_window_minutes)}
           </Typography>
           {typeof offering.upcoming_week_number === 'number' ? (
             <Typography variant="bodySmMuted">

@@ -68,6 +68,7 @@ export function FloatingActionButton({
       }}
     >
       <Pressable
+        cssInterop={false}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         onPress={onPress}
