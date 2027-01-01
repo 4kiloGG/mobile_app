@@ -12,9 +12,11 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKeepAwake } from 'expo-keep-awake';
+import { useQueryClient } from '@tanstack/react-query';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import Button from '@/components/primitives/Button';
 import Card from '@/components/primitives/Card';
+import { invalidateAttendanceCaches } from '@/services/cache/invalidate-attendance';
 import { generateEventQR, generateOfferingQR } from '@/services/attendance';
 import type { QRCodeResponse } from '@/schemas/attendance';
 
@@ -46,6 +48,7 @@ export default function QRCodeGenerator({
   token,
 }: QRCodeGeneratorProps) {
   const { colors } = useThemeTokens();
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [qrData, setQrData] = useState<QRCodeResponse | null>(null);
@@ -251,6 +254,8 @@ export default function QRCodeGenerator({
     setCurrentQR(null);
     setError(null);
     setSecondsLeft(null);
+    // Students checked in from their own phones while the code was showing.
+    void invalidateAttendanceCaches(queryClient);
     onClose();
   };
 

@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render as renderNode, waitFor } from '@testing-library/react-native';
 
 import AdminCourseAttendance from '@/app/(main)/(admin)/courses/(course)/attendance';
 import AdminCourseEnrollments from '@/app/(main)/(admin)/courses/(course)/enrollments';
@@ -13,6 +14,9 @@ import {
   listEnrollments,
   updateCourse,
 } from '@/services/courses';
+
+const render = (node: React.ReactElement) =>
+  renderNode(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),

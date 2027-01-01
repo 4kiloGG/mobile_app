@@ -1,4 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
@@ -13,6 +14,7 @@ import QRCodeGenerator from '@/components/QRCodeGenerator';
 import { useAdminCourse } from '@/contexts/AdminCourseContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { invalidateAttendanceCaches } from '@/services/cache/invalidate-attendance';
 import { getCourseOfferings, getOfferingSchedule } from '@/services/courses';
 import { canManageCourses, isStaffRole } from '@/utils/staff-access';
 
@@ -36,6 +38,7 @@ export default function AdminCourseAttendance() {
 
   const horizontalPad = spacing?.[4] ?? 16;
 
+  const queryClient = useQueryClient();
   const loadOfferings = useCallback(async () => {
     if (!token || !courseId) return;
     setOfferingsLoading(true);
@@ -104,6 +107,7 @@ export default function AdminCourseAttendance() {
         <RefreshControl
           refreshing={offeringsLoading && offeringsLoaded}
           onRefresh={() => {
+            void invalidateAttendanceCaches(queryClient);
             void loadOfferings();
             if (offeringId && canSeeSchedule) void loadSchedule(offeringId);
           }}

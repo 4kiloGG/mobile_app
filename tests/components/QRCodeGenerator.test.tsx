@@ -1,6 +1,9 @@
 import React from 'react';
 import { AppState } from 'react-native';
-import { render, waitFor, act, screen } from '@testing-library/react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render as renderNode, waitFor, act, fireEvent, screen } from '@testing-library/react-native';
+import { attendanceKeys } from '@/services/cache/keys-attendance';
+import { getQueryClient } from '@/services/cache/queryClient';
 import QRCodeGenerator from '@/components/QRCodeGenerator';
 import { generateOfferingQR } from '@/services/attendance';
 
@@ -45,6 +48,11 @@ const mockKeepAwake = jest.fn();
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: () => mockKeepAwake() }));
 
 const mockedGenerateOfferingQR = generateOfferingQR as jest.Mock;
+
+// The app's own client: refreshing any other one would not reach the screens.
+const client = getQueryClient();
+const render = (node: React.ReactElement) =>
+  renderNode(node, { wrapper: ({ children }: any) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
 
 const shownCode = () =>
   screen.queryByLabelText('Check-in QR code')?.props.source.uri.replace('data:image/png;base64,', '');
@@ -227,6 +235,20 @@ describe('QRCodeGenerator', () => {
     await waitFor(() => expect(shownCode()).toBe('payload-1'));
     expect(mockKeepAwake).toHaveBeenCalled();
     expect(screen.queryByText(/Save|Share|payload/)).toBeNull();
+    unmount();
+  });
+
+  it('refreshes the attendance list when the code is closed', async () => {
+    mockedGenerateOfferingQR.mockResolvedValue(qr('payload-1', '2026-12-23T20:00:20Z'));
+    const refresh = jest.spyOn(client, 'invalidateQueries');
+    const { unmount } = render(
+      <QRCodeGenerator visible onClose={jest.fn()} targetType="offering" targetId="off-1" targetTitle="Cohort" token="tok" />
+    );
+    await waitFor(() => expect(shownCode()).toBe('payload-1'));
+    expect(refresh).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByLabelText('Close'));
+    expect(refresh).toHaveBeenCalledWith({ queryKey: attendanceKeys.lists() });
     unmount();
   });
 });
