@@ -97,7 +97,7 @@ const ADMIN_TILES: AdminTile[] = [
   {
     key: 'leave-requests',
     title: 'Family Leave Requests',
-    subtitle: 'Review leader responses and approve or reopen leave requests.',
+    subtitle: 'Review leader responses and approve or reject leave requests.',
     icon: 'exit-outline',
     route: '/(main)/(admin)/leave-requests',
   },

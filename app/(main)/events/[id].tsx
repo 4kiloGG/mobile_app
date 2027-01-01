@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MarkdownRenderer from '@/components/primitives/MarkdownRenderer';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { eventGradient as gradientFor } from '@/utils/event-colors';
 import EventEditor from '@/components/composite/EventEditor';
 import { updateEvent, deleteEvent } from '@/services/events/eventsAdmin';
 import { emitEventUpdated, emitEventDeleted } from '@/services/events/eventsLive';
@@ -25,15 +26,6 @@ import { invalidateEventDeleteInClient, invalidateEventsInClient } from '@/servi
 import { isEventStaff } from '@/utils/attendance-permissions';
 import { errorMessage } from '@/utils/error-message';
 import { canShowEventQr } from '@/utils/staff-access';
-
-const gradientColors = [
-  ['#667eea', '#764ba2'] as const,
-  ['#11998e', '#38ef7d'] as const,
-  ['#fdc830', '#f37335'] as const,
-  ['#a8edea', '#fed6e3'] as const,
-  ['#4facfe', '#00f2fe'] as const,
-  ['#43e97b', '#38f9d7'] as const,
-];
 
 export default function EventDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -147,8 +139,7 @@ export default function EventDetailScreen() {
   }
 
   // Get consistent gradient color based on event title
-  const colorIndex = eventData ? Math.abs(eventData.title.charCodeAt(0) + eventData.title.length) % gradientColors.length : 0;
-  const eventGradient = gradientColors[colorIndex];
+  const eventGradient = gradientFor(eventData?.title ?? '');
 
   // Loading State
   if (loading) {

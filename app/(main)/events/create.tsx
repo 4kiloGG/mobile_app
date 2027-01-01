@@ -11,14 +11,8 @@ import { invalidateEventsInClient } from '@/services/cache/invalidate-events';
 import { useRouter } from 'expo-router';
 import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { EVENT_GRADIENTS } from '@/utils/event-colors';
 import { useToast } from '@/components/primitives/Toast';
-
-const gradientColors = [
-  ['#667eea', '#764ba2'] as const,
-  ['#11998e', '#38ef7d'] as const,
-  ['#fdc830', '#f37335'] as const,
-  ['#a8edea', '#fed6e3'] as const,
-];
 
 export default function CreateEventScreen() {
   const { token, isAuthenticated, isAdmin, status } = useAuth();
@@ -32,8 +26,7 @@ export default function CreateEventScreen() {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
   
-  // Random gradient for visual variety
-  const eventGradient = gradientColors[Math.floor(Math.random() * gradientColors.length)];
+  const eventGradient = EVENT_GRADIENTS[1];
 
   useEffect(() => {
     if (status !== 'initializing' && (!isAuthenticated || !isAdmin)) {

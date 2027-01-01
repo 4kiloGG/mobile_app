@@ -4,6 +4,7 @@ import { Typography } from '@/components/primitives/Typography';
 import { Skeleton } from '@/components/primitives/Skeleton';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { eventGradient } from '@/utils/event-colors';
 import { Ionicons } from '@expo/vector-icons';
 import { formatRelativeTime } from '@/utils/relative-time';
 import AttendedBadge from '@/components/composite/events/AttendedBadge';
@@ -19,15 +20,6 @@ interface Props {
   attended?: boolean;
 }
 
-const gradientColors = [
-  ['#667eea', '#764ba2'] as const,
-  ['#11998e', '#38ef7d'] as const,
-  ['#fdc830', '#f37335'] as const,
-  ['#a8edea', '#fed6e3'] as const,
-  ['#4facfe', '#00f2fe'] as const,
-  ['#43e97b', '#38f9d7'] as const,
-];
-
 export const EnhancedEventCard: React.FC<Props> = ({
   title,
   starts_at,
@@ -41,8 +33,7 @@ export const EnhancedEventCard: React.FC<Props> = ({
   const scaleAnim = useRef(new Animated.Value(1)).current;
   
   // Use title hash to consistently assign colors
-  const colorIndex = Math.abs(title.charCodeAt(0) + title.length) % gradientColors.length;
-  const gradientColor = gradientColors[colorIndex];
+  const gradientColor = eventGradient(title);
 
   const handlePressIn = () => {
     Animated.spring(scaleAnim, {
