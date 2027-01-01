@@ -22,7 +22,7 @@ import { CompleteProfileInput } from '@/schemas/profile';
 import { updateMyProfile } from '@/services/profile';
 
 export default function CompleteProfileScreen() {
-  const { token, markProfileComplete } = useAuth();
+  const { token, user, markProfileComplete } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
@@ -209,6 +209,7 @@ export default function CompleteProfileScreen() {
             onSubmit={handleSubmit}
             loading={saving}
             animationValue={formAnim}
+            assignedBatchYear={user?.batchYear}
           />
         </Animated.View>
       </ScrollView>

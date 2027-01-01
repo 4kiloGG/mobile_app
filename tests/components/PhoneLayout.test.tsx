@@ -46,6 +46,15 @@ it('every Pressable with a style function opts out of NativeWind', () => {
   expect(broken).toEqual([]);
 });
 
+// On a phone `space-x-*` and `space-y-*` compile to nothing. `gap-x-*` and `gap-y-*` work.
+it('no screen relies on the space-* classes', () => {
+  const broken = ['app', 'components']
+    .flatMap(dir => screens(path.join(ROOT, dir)))
+    .filter(file => /\bspace-[xy]-[\d.]+/.test(fs.readFileSync(file, 'utf8')))
+    .map(file => path.relative(ROOT, file));
+  expect(broken).toEqual([]);
+});
+
 it('uses white status bar icons only while its screen is in front', () => {
   const listeners: Record<string, () => void> = {};
   const navigation = {
