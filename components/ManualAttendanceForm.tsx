@@ -414,7 +414,7 @@ export default function ManualAttendanceForm({
     !(forcedTarget?.type === 'offering' && forcedTarget.week_id);
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
       <View style={[styles.container, { backgroundColor: colors.bg }]}>
         <LinearGradient
           colors={[colors.accent, colors.primaryHover]}

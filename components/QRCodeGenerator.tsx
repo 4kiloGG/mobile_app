@@ -260,7 +260,7 @@ export default function QRCodeGenerator({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
       <View style={[styles.container, { backgroundColor: colors.bg }]}>
         <StayAwake />
         <LinearGradient

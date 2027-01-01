@@ -16,6 +16,7 @@ import EventEditor from '@/components/composite/EventEditor';
 import { updateEvent, deleteEvent } from '@/services/events/eventsAdmin';
 import { emitEventUpdated, emitEventDeleted } from '@/services/events/eventsLive';
 import { formatRelativeTime } from '@/utils/relative-time';
+import { formatEventTime } from '@/utils/datetime';
 import QRCodeGenerator from '@/components/QRCodeGenerator';
 import ManualAttendanceForm from '@/components/ManualAttendanceForm';
 import EventStaffAttendanceSection from '@/components/composite/events/EventStaffAttendanceSection';
@@ -431,7 +432,7 @@ export default function EventDetailScreen() {
           </Pressable>
           
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityLabel="Share"
               onPress={handleShare}
               style={{
                 width: 40,
@@ -481,7 +482,7 @@ export default function EventDetailScreen() {
                   <Ionicons name="people-outline" size={20} color="white" />
                 </Pressable>
                 
-                <Pressable
+                <Pressable accessibilityRole="button" accessibilityLabel="Edit"
                   onPress={() => router.push({ pathname: '/(main)/events/edit/[id]', params: { id: String(id) } } as any)}
                   style={{
                     width: 40,
@@ -495,7 +496,7 @@ export default function EventDetailScreen() {
                   <Ionicons name="create-outline" size={20} color="white" />
                 </Pressable>
                 
-                <Pressable
+                <Pressable accessibilityRole="button" accessibilityLabel="Delete"
                   onPress={onDelete}
                   style={{
                     width: 40,
@@ -776,7 +777,7 @@ export default function EventDetailScreen() {
                     fontFamily: 'Inter_500Medium',
                   }}
                 >
-                  {eventDate.toLocaleDateString()} at {time}
+                  {formatEventTime(eventData.starts_at, eventData.ends_at)}
                 </Typography>
               </View>
             </View>

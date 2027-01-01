@@ -120,7 +120,7 @@ export default function QRScanner({ onScan, onClose, isScanning }: QRScannerProp
           colors={['rgba(0,0,0,0.8)', 'transparent']}
           style={styles.header}
         >
-          <TouchableOpacity style={styles.closeButton} onPress={onClose}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close scanner" style={styles.closeButton} onPress={onClose}>
             <Ionicons name="close" size={24} color="white" />
           </TouchableOpacity>
           <Text style={styles.headerText}>Scan QR Code</Text>

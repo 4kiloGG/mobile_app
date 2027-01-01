@@ -111,3 +111,39 @@ it('every scroll area around a text field lets the first tap through', () => {
   }
   expect(broken).toEqual([]);
 });
+
+function jsx(visit: (node: ts.JsxOpeningElement | ts.JsxSelfClosingElement, has: (name: string) => boolean) => boolean): string[] {
+  const broken: string[] = [];
+  for (const file of ['app', 'components'].flatMap(dir => screens(path.join(ROOT, dir)))) {
+    const source = ts.createSourceFile(
+      file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX,
+    );
+    const walk = (node: ts.Node) => {
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const has = (name: string) => node.attributes.properties.some(p => ts.isJsxAttribute(p) && p.name.getText() === name);
+        if (visit(node, has)) {
+          broken.push(`${path.relative(ROOT, file)}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`);
+        }
+      }
+      ts.forEachChild(node, walk);
+    };
+    walk(source);
+  }
+  return broken;
+}
+
+// Without onRequestClose, Android's back button does nothing while the pop-up is open.
+it('the back button closes every pop-up', () => {
+  expect(jsx((node, has) => node.tagName.getText() === 'Modal' && !has('onRequestClose'))).toEqual([]);
+});
+
+// A button that only shows an icon is read out as just "button".
+it('every icon-only button has a name for screen readers', () => {
+  expect(jsx((node, has) => {
+    if (!/^(Pressable|TouchableOpacity)$/.test(node.tagName.getText()) || has('accessibilityLabel')) return false;
+    const inside = ts.isJsxElement(node.parent)
+      ? node.parent.children.filter(child => !(ts.isJsxText(child) && !child.text.trim()))
+      : [];
+    return inside.length === 1 && ts.isJsxSelfClosingElement(inside[0]) && inside[0].tagName.getText() === 'Ionicons';
+  })).toEqual([]);
+});

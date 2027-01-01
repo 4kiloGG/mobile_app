@@ -268,7 +268,7 @@ function ResourceRow({
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <TouchableOpacity onPress={toggle} accessibilityRole="checkbox" accessibilityState={{ checked: completed }}>
+        <TouchableOpacity accessibilityLabel={completed ? 'Completed' : 'Mark as completed'} onPress={toggle} accessibilityRole="checkbox" accessibilityState={{ checked: completed }}>
           <Ionicons
             name={(completed ? 'checkmark-circle' : 'ellipse-outline') as any}
             size={22}

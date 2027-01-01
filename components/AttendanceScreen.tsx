@@ -262,6 +262,7 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
         visible={showScanner}
         animationType="slide"
         presentationStyle="fullScreen"
+        onRequestClose={handleCloseScanner}
       >
         <QRScanner
           onScan={handleQRScan}
@@ -275,6 +276,7 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
         visible={showSuccess}
         transparent
         animationType="fade"
+        onRequestClose={() => setShowSuccess(false)}
       >
         <View style={styles.successOverlay}>
           <View style={[styles.successModal, { backgroundColor: colors.surface }]}>

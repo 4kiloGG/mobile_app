@@ -132,7 +132,7 @@ export function CommentSystem({ postId, type, title, commentCount }: CommentSyst
                 >
                   Replying to comment
                 </Typography>
-                <Pressable
+                <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply"
                   onPress={() => setReplyingTo(undefined)}
                   style={{ marginLeft: 'auto' }}
                 >
