@@ -15,7 +15,7 @@ import { eventGradient as gradientFor } from '@/utils/event-colors';
 import EventEditor from '@/components/composite/EventEditor';
 import { updateEvent, deleteEvent } from '@/services/events/eventsAdmin';
 import { emitEventUpdated, emitEventDeleted } from '@/services/events/eventsLive';
-import { formatRelativeTime } from '@/utils/relative-time';
+import { formatEventStatus } from '@/utils/relative-time';
 import { formatEventTime } from '@/utils/datetime';
 import QRCodeGenerator from '@/components/QRCodeGenerator';
 import ManualAttendanceForm from '@/components/ManualAttendanceForm';
@@ -595,7 +595,7 @@ export default function EventDetailScreen() {
                   fontFamily: 'Inter_500Medium',
                 }}
               >
-                {time} • {formatRelativeTime(eventData.starts_at)}
+                {time} • {formatEventStatus(eventData.starts_at, eventData.ends_at)}
               </Typography>
             </View>
           </View>

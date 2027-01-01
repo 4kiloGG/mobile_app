@@ -44,3 +44,9 @@ export function formatAbsolute(iso: string | number | Date): string {
 
 // Backwards compat alias
 export const formatRelativeTime = formatRelative;
+
+/** When an event starts, or that it is running: "in 2 days", "Happening now", "3 hours ago". */
+export function formatEventStatus(startsAt: string, endsAt?: string | null, now: Date = new Date()): string {
+  const running = endsAt && new Date(startsAt) <= now && now < new Date(endsAt);
+  return running ? 'Happening now' : formatRelative(startsAt, now);
+}

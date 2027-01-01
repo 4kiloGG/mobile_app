@@ -6,12 +6,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { eventGradient } from '@/utils/event-colors';
 import { Ionicons } from '@expo/vector-icons';
-import { formatRelativeTime } from '@/utils/relative-time';
+import { formatEventStatus } from '@/utils/relative-time';
 import AttendedBadge from '@/components/composite/events/AttendedBadge';
 
 interface Props {
   title: string;
   starts_at: string;
+  ends_at?: string | null;
   location?: string;
   description?: string;
   onPress: () => void;
@@ -23,6 +24,7 @@ interface Props {
 export const EnhancedEventCard: React.FC<Props> = ({
   title,
   starts_at,
+  ends_at,
   location,
   description,
   onPress,
@@ -156,7 +158,7 @@ export const EnhancedEventCard: React.FC<Props> = ({
                     fontFamily: 'Inter_500Medium',
                   }}
                 >
-                  {formatRelativeTime(starts_at)} • {time}
+                  {formatEventStatus(starts_at, ends_at)} • {time}
                 </Typography>
               </View>
 
