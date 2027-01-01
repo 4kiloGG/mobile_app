@@ -1,5 +1,5 @@
 /**
- * Header colours for events. White text sits on both ends of each pair, so every colour
+ * Colours for events and announcement cards. White text sits on both ends of each pair, so every colour
  * keeps at least 4.5:1 contrast with white (checked in tests/utils/event-colors.test.ts).
  */
 export const EVENT_GRADIENTS = [
