@@ -10,7 +10,7 @@ import { AuthHero } from '@/components/composite/auth/AuthHero';
 import { AuthFormContainer } from '@/components/composite/auth/AuthFormContainer';
 import RegistrationForm from '@/components/forms/RegistrationForm';
 
-const illustration = require('../../assets/images/splash-icon.png');
+const illustration = require('../../assets/images/image.png');
 
 export default function RegistrationScreen() {
   const router = useRouter();

@@ -5,10 +5,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/primitives/Button';
+import { LightStatusBar } from '@/components/primitives/LightStatusBar';
 import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 
-const illustration = require('../assets/images/splash-icon.png');
+const illustration = require('../assets/images/image.png');
 
 export default function WelcomeScreen() {
   const router = useRouter();
@@ -17,6 +18,7 @@ export default function WelcomeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <LightStatusBar />
       <LinearGradient
         colors={[colors.forest, colors.brandEmphasis, '#064434']}
         start={{ x: 0, y: 0 }}
@@ -33,7 +35,7 @@ export default function WelcomeScreen() {
           source={illustration}
           resizeMode="contain"
           accessibilityLabel="Gibi Gubae logo"
-          style={{ width: '100%', height: '100%', maxHeight: 320 }}
+          style={{ width: 240, height: 240, borderRadius: 120 }}
         />
       </LinearGradient>
 

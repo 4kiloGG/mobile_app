@@ -22,7 +22,7 @@ import { LoginForm } from '@/components/forms/LoginForm';
 // import SocialButton from '../../components/primitives/SocialButton';
 // import { loginSchema } from '../../schemas/auth';
 
-const illustration = require('../../assets/images/splash-icon.png');
+const illustration = require('../../assets/images/image.png');
 export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [showConfirmNotice, setShowConfirmNotice] = useState(false);

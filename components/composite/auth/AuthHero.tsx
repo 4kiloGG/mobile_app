@@ -138,8 +138,9 @@ export const AuthHero: React.FC<AuthHeroProps> = ({
               source={illustration} 
               resizeMode="contain" 
               style={{ 
-                width: 80, 
-                height: 80,
+                width: 120,
+                height: 120,
+                borderRadius: 60,
               }} 
             />
           </View>
