@@ -29,6 +29,7 @@ export default function ForumListScreen() {
         rightActions={
           isAuthenticated && !isGraduated ? (
             <Pressable
+              cssInterop={false}
               accessibilityRole="button"
               accessibilityLabel="Create forum post"
               hitSlop={8}

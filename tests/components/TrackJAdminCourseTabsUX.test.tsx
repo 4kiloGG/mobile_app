@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render as renderNode, waitFor } from '@testing-library/react-native';
 
 import AdminCourseAttendance from '@/app/(main)/(admin)/courses/(course)/attendance';
 import AdminCourseEnrollments from '@/app/(main)/(admin)/courses/(course)/enrollments';
@@ -14,6 +15,13 @@ import {
   updateCourse,
 } from '@/services/courses';
 
+const render = (node: React.ReactElement) =>
+  renderNode(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
+}));
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: () => null,
 }));
@@ -25,6 +33,8 @@ jest.mock('@/contexts/AuthContext', () => ({
 jest.mock('@/contexts/AdminCourseContext', () => ({
   useAdminCourse: () => ({ courseId: 'c-1' }),
 }));
+
+jest.mock('@/services/course-runs', () => ({ listCourseRuns: jest.fn(async () => []) }));
 
 jest.mock('@/services/courses', () => ({
   getCourseOfferings: jest.fn(),

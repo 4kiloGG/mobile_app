@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import OfferingSummaryCard from '@/app/(main)/hub/courses/components/OfferingSummaryCard';
@@ -12,12 +13,15 @@ import { Typography } from '@/components/primitives/Typography';
 import { useAdminCourse } from '@/contexts/AdminCourseContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import type { CourseRun } from '@/schemas/course-runs';
 import type { CourseOfferingDetail } from '@/schemas/courses';
+import { listCourseRuns } from '@/services/course-runs';
 import {
   createCourseOffering,
   getCourseOfferings,
   updateCourseOffering,
 } from '@/services/courses';
+import { runLabel } from '@/utils/course-runs';
 import { canManageCourses } from '@/utils/staff-access';
 
 export default function AdminCourseOverview() {
@@ -26,6 +30,7 @@ export default function AdminCourseOverview() {
   const { courseId } = useAdminCourse();
 
   const [offerings, setOfferings] = useState<CourseOfferingDetail[]>([]);
+  const [runs, setRuns] = useState<CourseRun[]>([]);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,8 +44,12 @@ export default function AdminCourseOverview() {
     setLoading(true);
     setError(null);
     try {
-      const list = await getCourseOfferings(courseId, token);
-      setOfferings(list || []);
+      const [offeringList, runList] = await Promise.all([
+        getCourseOfferings(courseId, token),
+        listCourseRuns(token, courseId),
+      ]);
+      setOfferings(offeringList || []);
+      setRuns(runList || []);
       setLoaded(true);
     } catch (e: any) {
       setError(e?.message || 'Failed to load offerings.');
@@ -49,9 +58,10 @@ export default function AdminCourseOverview() {
     }
   }, [token, courseId]);
 
-  useEffect(() => {
+  // The tabs stay open side by side, so each one reloads when opened: another tab may have changed this.
+  useFocusEffect(useCallback(() => {
     void load();
-  }, [load]);
+  }, [load]));
 
   if (!canManageCourses(user?.role)) {
     return (
@@ -67,6 +77,7 @@ export default function AdminCourseOverview() {
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ padding: horizontalPad, gap: 12, paddingBottom: 48 }}
       showsVerticalScrollIndicator={false}
@@ -89,6 +100,7 @@ export default function AdminCourseOverview() {
         <Button
           title="+ New Offering"
           size="sm"
+          disabled={!loaded}
           onPress={() => {
             setEditing(null);
             setModalOpen(true);
@@ -110,6 +122,7 @@ export default function AdminCourseOverview() {
         <View style={{ gap: 10 }}>
           {offerings.map((o) => {
             const name = o.label || o.cohort || o.id.slice(0, 6);
+            const run = runs.find(r => r.id === o.run_id);
             return (
               <Card
                 key={o.id}
@@ -117,6 +130,7 @@ export default function AdminCourseOverview() {
                 style={{ overflow: 'hidden', borderWidth: 1, borderColor: colors.borderSubtle }}
               >
                 <Pressable
+                  cssInterop={false}
                   accessibilityRole="button"
                   accessibilityLabel={`Edit offering ${name}`}
                   android_ripple={{ color: colors.surfacePressed }}
@@ -134,6 +148,9 @@ export default function AdminCourseOverview() {
                       {name}
                     </Typography>
                   </View>
+                  {run ? (
+                    <Typography variant="bodySm" style={{ color: colors.textMuted }}>{runLabel(run)}</Typography>
+                  ) : null}
                   <View style={{ marginTop: 8 }}>
                     <OfferingSummaryCard offering={o} />
                   </View>
@@ -144,34 +161,22 @@ export default function AdminCourseOverview() {
         </View>
       )}
 
-      <OfferingForm
-        visible={modalOpen}
-        onClose={() => setModalOpen(false)}
-        initial={
-          editing
-            ? {
-                course_id: editing.course_id,
-                label: editing.label ?? undefined,
-                cohort: editing.cohort ?? undefined,
-                meeting_day: editing.meeting_day as any,
-                meeting_time: editing.meeting_time,
-                timezone: editing.timezone,
-                attendance_window_minutes: editing.attendance_window_minutes,
-                release_offset_minutes: editing.release_offset_minutes,
-              }
-            : { course_id: courseId! }
-        }
-        onSubmit={async (vals: OfferingFormValues) => {
-          if (!token) return;
-          if (editing) {
-            const { course_id: _omit, ...patch } = vals as any;
-            await updateCourseOffering(token, editing.id, patch);
-          } else {
-            await createCourseOffering(token, vals as any);
-          }
-          await load();
-        }}
-      />
+      {modalOpen ? (
+        <OfferingForm
+          initial={editing ?? undefined}
+          runs={runs.filter(run => run.status !== 'completed')}
+          onClose={() => setModalOpen(false)}
+          onSubmit={async (values: OfferingFormValues) => {
+            if (!token || !courseId) throw new Error('Your session expired. Sign in again.');
+            if (editing) {
+              await updateCourseOffering(token, editing.id, values);
+            } else {
+              await createCourseOffering(token, { ...values, course_id: courseId });
+            }
+            await load();
+          }}
+        />
+      ) : null}
 
     </ScrollView>
   );

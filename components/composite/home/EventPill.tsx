@@ -4,6 +4,7 @@ import { Typography } from '@/components/primitives/Typography';
 import { Skeleton } from '@/components/primitives/Skeleton';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { EVENT_GRADIENTS } from '@/utils/event-colors';
 import { Ionicons } from '@expo/vector-icons';
 
 interface Props {
@@ -15,10 +16,10 @@ interface Props {
 }
 
 const gradientColors = {
-  blue: ['#667eea', '#764ba2'] as const,
-  green: ['#11998e', '#38ef7d'] as const,
-  yellow: ['#fdc830', '#f37335'] as const,
-  purple: ['#a8edea', '#fed6e3'] as const,
+  blue: EVENT_GRADIENTS[0],
+  green: EVENT_GRADIENTS[1],
+  yellow: EVENT_GRADIENTS[2],
+  purple: EVENT_GRADIENTS[4],
 };
 
 export const EventPill: React.FC<Props> = ({ 

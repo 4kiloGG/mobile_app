@@ -30,9 +30,10 @@ const QUESTION_TYPES: { value: QuizQuestionType; label: string }[] = [
   { value: 'short_answer', label: 'Short Answer' },
 ];
 
+/** One option per line, so an option may contain a comma ("Father, Son and Holy Spirit"). */
 function parseOptions(raw: string): string[] {
   return raw
-    .split(/[\n,]/)
+    .split('\n')
     .map(s => s.trim())
     .filter(Boolean);
 }
@@ -95,6 +96,8 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
   useEffect(() => {
     void loadQuiz();
   }, [loadQuiz]);
+
+  const totalPoints = data?.questions.reduce((sum, q) => sum + q.points, 0) ?? 0;
 
   const inputStyle = {
     backgroundColor: colors.surfaceAlt,
@@ -185,6 +188,10 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
 
   const handleTogglePublish = async () => {
     if (!token || !data || busy) return;
+    if (!data.quiz.published && data.questions.length === 0) {
+      Alert.alert('No questions yet', 'Add at least one question before publishing this quiz.');
+      return;
+    }
     setBusy(true);
     try {
       const updated = await updateWeekQuiz(token, data.quiz.id, {
@@ -288,19 +295,19 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
     } else if (questionType === 'multiple_choice') {
       options = parseOptions(optionsText);
       if (options.length < 2) {
-        Alert.alert('Validation', 'Provide at least 2 options (comma or newline separated).');
+        Alert.alert('Validation', 'Write at least 2 options, one per line.');
         return;
       }
       const chosen = answerKeyText.trim();
       if (!options.includes(chosen)) {
-        Alert.alert('Validation', 'Correct answer must match one of the options exactly.');
+        Alert.alert('Validation', 'Tap the correct option.');
         return;
       }
       answerKey = chosen;
     } else if (questionType === 'multi_select') {
       options = parseOptions(optionsText);
       if (options.length < 2) {
-        Alert.alert('Validation', 'Provide at least 2 options (comma or newline separated).');
+        Alert.alert('Validation', 'Write at least 2 options, one per line.');
         return;
       }
       const selected = multiAnswerKeys.filter(k => options.includes(k));
@@ -400,33 +407,42 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
             style={inputStyle}
           />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput
-              accessibilityLabel="Passing score"
-              placeholder="Passing score"
-              keyboardType="number-pad"
-              value={passingScore}
-              onChangeText={setPassingScore}
-              placeholderTextColor={colors.textMuted}
-              style={[inputStyle, { flex: 1 }]}
-            />
-            <TextInput
-              accessibilityLabel="Max attempts"
-              placeholder="Max attempts"
-              keyboardType="number-pad"
-              value={maxAttempts}
-              onChangeText={setMaxAttempts}
-              placeholderTextColor={colors.textMuted}
-              style={[inputStyle, { flex: 1 }]}
-            />
-            <TextInput
-              accessibilityLabel="Time limit minutes"
-              placeholder="Limit (min)"
-              keyboardType="number-pad"
-              value={timeLimit}
-              onChangeText={setTimeLimit}
-              placeholderTextColor={colors.textMuted}
-              style={[inputStyle, { flex: 1 }]}
-            />
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: colors.textMuted, fontSize: 12 }}>Points to pass</Text>
+              <TextInput
+                accessibilityLabel="Passing score"
+                placeholder="Passing score"
+                keyboardType="number-pad"
+                value={passingScore}
+                onChangeText={setPassingScore}
+                placeholderTextColor={colors.textMuted}
+                style={inputStyle}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: colors.textMuted, fontSize: 12 }}>Attempts</Text>
+              <TextInput
+                accessibilityLabel="Max attempts"
+                placeholder="Max attempts"
+                keyboardType="number-pad"
+                value={maxAttempts}
+                onChangeText={setMaxAttempts}
+                placeholderTextColor={colors.textMuted}
+                style={inputStyle}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: colors.textMuted, fontSize: 12 }}>Minutes (optional)</Text>
+              <TextInput
+                accessibilityLabel="Time limit minutes"
+                placeholder="Limit (min)"
+                keyboardType="number-pad"
+                value={timeLimit}
+                onChangeText={setTimeLimit}
+                placeholderTextColor={colors.textMuted}
+                style={inputStyle}
+              />
+            </View>
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button
@@ -447,8 +463,13 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
               <Text style={{ color: colors.textMuted }}>{data.quiz.description}</Text>
             ) : null}
             <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-              {`${data.quiz.published ? 'Published' : 'Draft'} · Pass: ${data.quiz.passing_score} · Max attempts: ${data.quiz.max_attempts}${data.quiz.time_limit_minutes ? ` · ${data.quiz.time_limit_minutes} min` : ''}`}
+              {`${data.quiz.published ? 'Published' : 'Draft'} · Pass: ${data.quiz.passing_score} of ${totalPoints} points · Max attempts: ${data.quiz.max_attempts}${data.quiz.time_limit_minutes ? ` · ${data.quiz.time_limit_minutes} min` : ''}`}
             </Text>
+            {data.questions.length > 0 && data.quiz.passing_score > totalPoints ? (
+              <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 13 }}>
+                {`Nobody can pass this quiz: it needs ${data.quiz.passing_score} points, but the questions add up to ${totalPoints}.`}
+              </Text>
+            ) : null}
           </View>
 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -498,10 +519,10 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
                   {`${q.sequence || idx + 1}. ${q.prompt}`}
                 </Text>
                 <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                  {`${q.question_type} · ${q.points} pt(s) · Answer: ${formatAnswerKey(q.answer_key)}`}
+                  {`${QUESTION_TYPES.find(t => t.value === q.question_type)?.label ?? q.question_type} · ${q.points} pt(s) · Answer: ${formatAnswerKey(q.answer_key)}`}
                 </Text>
                 {q.options?.length ? (
-                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>{`Options: ${q.options.join(', ')}`}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>{`Options: ${q.options.join(' / ')}`}</Text>
                 ) : null}
                 <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
                   <Pressable accessibilityRole="button" onPress={() => startEditQuestion(q)}>
@@ -571,7 +592,7 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
                 {questionType === 'multiple_choice' || questionType === 'multi_select' ? (
                   <TextInput
                     accessibilityLabel="Question options"
-                    placeholder="Options (comma or newline separated)"
+                    placeholder="Options, one per line"
                     value={optionsText}
                     onChangeText={setOptionsText}
                     multiline
@@ -603,15 +624,23 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
                       );
                     })}
                   </View>
-                ) : questionType === 'multi_select' ? (
+                ) : questionType !== 'short_answer' ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                    {parsedOptions.map(opt => {
-                      const active = multiAnswerKeys.includes(opt);
+                    {parsedOptions.length ? (
+                      <Text style={{ color: colors.textMuted, fontSize: 12, width: '100%' }}>
+                        {questionType === 'multi_select' ? 'Tap every correct option' : 'Tap the correct option'}
+                      </Text>
+                    ) : null}
+                    {parsedOptions.map((opt, index) => {
+                      const multiple = questionType === 'multi_select';
+                      const active = multiple ? multiAnswerKeys.includes(opt) : answerKeyText === opt;
                       return (
                         <Pressable
-                          key={opt}
-                          accessibilityRole="checkbox"
-                          onPress={() => toggleMultiAnswer(opt)}
+                          key={`${index}-${opt}`}
+                          accessibilityRole={multiple ? 'checkbox' : 'radio'}
+                          accessibilityLabel={`Correct answer: ${opt}`}
+                          accessibilityState={{ checked: active }}
+                          onPress={() => (multiple ? toggleMultiAnswer(opt) : setAnswerKeyText(opt))}
                           style={{
                             paddingVertical: 6,
                             paddingHorizontal: 10,
@@ -637,6 +666,7 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
                   />
                 )}
 
+                <Text style={{ color: colors.textMuted, fontSize: 12 }}>Points</Text>
                 <TextInput
                   accessibilityLabel="Question points"
                   placeholder="Points"

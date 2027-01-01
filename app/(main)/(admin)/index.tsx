@@ -97,7 +97,7 @@ const ADMIN_TILES: AdminTile[] = [
   {
     key: 'leave-requests',
     title: 'Family Leave Requests',
-    subtitle: 'Review leader responses and approve or reopen leave requests.',
+    subtitle: 'Review leader responses and approve or reject leave requests.',
     icon: 'exit-outline',
     route: '/(main)/(admin)/leave-requests',
   },
@@ -193,6 +193,7 @@ export default function AdminDashboard() {
             <View key={tile.key} style={{ flexBasis: '46%', flexGrow: 1 }}>
               <Card padded={false} style={{ overflow: 'hidden' }}>
                 <Pressable
+                  cssInterop={false}
                   accessibilityRole="button"
                   accessibilityLabel={`${tile.title}. ${tile.subtitle}`}
                   android_ripple={{ color: colors.surfacePressed }}

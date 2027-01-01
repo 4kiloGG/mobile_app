@@ -75,6 +75,7 @@ export default function AnnouncementsScreen() {
       </View>
 
       <FlatList
+        keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}
         data={listData}
         keyExtractor={(item) => item.id}

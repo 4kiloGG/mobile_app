@@ -115,7 +115,8 @@ describe('Track B student core UX', () => {
     const view = render(<HubScreen />, { wrapper: Wrap });
     expect(await view.findByRole('header', { name: 'My Hub' })).toBeTruthy();
     expect(view.getByText('Complete')).toBeTruthy();
-    expect(view.getByLabelText('Open QR scanner')).toBeTruthy();
+    fireEvent.press(view.getByLabelText('Open QR scanner'));
+    expect(mockPush).toHaveBeenCalledWith('/(main)/hub/attendance');
 
     fireEvent.press(view.getByLabelText(/My Courses/));
     expect(mockPush).toHaveBeenCalledWith('/(main)/hub/my-courses');
@@ -194,6 +195,6 @@ describe('Track B student core UX', () => {
     const scanBtn = view.getByLabelText('Start scanning QR code');
     expect(scanBtn.props.accessibilityState).toEqual({ disabled: false, busy: false });
     expect(view.queryByText(/course:123/)).toBeNull();
-    expect(view.getByText(/rotate every ~20 seconds/)).toBeTruthy();
+    expect(view.getByText(/changes about every 20 seconds/)).toBeTruthy();
   });
 });

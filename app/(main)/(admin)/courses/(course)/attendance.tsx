@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
+import React, { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import AttendanceRecordList from '@/components/composite/attendance/AttendanceRecordList';
@@ -12,6 +14,7 @@ import QRCodeGenerator from '@/components/QRCodeGenerator';
 import { useAdminCourse } from '@/contexts/AdminCourseContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { invalidateAttendanceCaches } from '@/services/cache/invalidate-attendance';
 import { getCourseOfferings, getOfferingSchedule } from '@/services/courses';
 import { canManageCourses, isStaffRole } from '@/utils/staff-access';
 
@@ -35,6 +38,7 @@ export default function AdminCourseAttendance() {
 
   const horizontalPad = spacing?.[4] ?? 16;
 
+  const queryClient = useQueryClient();
   const loadOfferings = useCallback(async () => {
     if (!token || !courseId) return;
     setOfferingsLoading(true);
@@ -63,7 +67,7 @@ export default function AdminCourseAttendance() {
       const resp = await getOfferingSchedule(targetOfferingId, token);
       const wk = (resp.weeks || []).map(w => ({ id: w.week.id, week_number: w.week.week_number }));
       setWeeks(wk);
-      setSelectedWeekId(wk[0]?.id ?? null);
+      setSelectedWeekId(prev => (prev && wk.some((w: { id: string }) => w.id === prev) ? prev : wk[0]?.id ?? null));
     } catch (e: any) {
       setScheduleError(e?.message || 'Failed to load offering schedule.');
     } finally {
@@ -71,14 +75,19 @@ export default function AdminCourseAttendance() {
     }
   }, [token]);
 
-  useEffect(() => {
+  // The tabs stay open side by side, so each one reloads when opened: another tab may have changed this.
+  useFocusEffect(useCallback(() => {
     void loadOfferings();
-  }, [loadOfferings]);
+  }, [loadOfferings]));
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!offeringId || !canSeeSchedule) return;
     void loadSchedule(offeringId);
-  }, [offeringId, loadSchedule, canSeeSchedule]);
+  }, [offeringId, loadSchedule, canSeeSchedule]));
+
+  const offering = offerings.find(o => o.id === offeringId);
+  const offeringName: string = offering?.label || offering?.cohort || 'This offering';
+  const selectedWeek = weeks.find(w => w.id === selectedWeekId);
 
   if (!isStaffRole(user?.role)) {
     return (
@@ -94,6 +103,7 @@ export default function AdminCourseAttendance() {
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ padding: horizontalPad, gap: 12, paddingBottom: 48 }}
       showsVerticalScrollIndicator={false}
@@ -101,6 +111,7 @@ export default function AdminCourseAttendance() {
         <RefreshControl
           refreshing={offeringsLoading && offeringsLoaded}
           onRefresh={() => {
+            void invalidateAttendanceCaches(queryClient);
             void loadOfferings();
             if (offeringId && canSeeSchedule) void loadSchedule(offeringId);
           }}
@@ -131,7 +142,7 @@ export default function AdminCourseAttendance() {
           }
         />
       ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {offerings.map(o => {
             const active = o.id === offeringId;
             return (
@@ -167,7 +178,7 @@ export default function AdminCourseAttendance() {
       )}
 
       {offeringId && weeks.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {weeks.map(w => {
             const active = w.id === selectedWeekId;
             return (
@@ -236,11 +247,7 @@ export default function AdminCourseAttendance() {
           onClose={() => setShowQR(false)}
           targetType="offering"
           targetId={offeringId}
-          targetTitle={
-            offerings.find(o => o.id === offeringId)?.label ||
-            offerings.find(o => o.id === offeringId)?.cohort ||
-            offeringId
-          }
+          targetTitle={offeringName}
           token={token}
         />
       )}
@@ -250,7 +257,14 @@ export default function AdminCourseAttendance() {
           onClose={() => setShowManual(false)}
           token={token}
           forcedTarget={
-            offeringId ? { type: 'offering', id: offeringId, week_id: selectedWeekId || undefined } : undefined
+            offeringId
+              ? {
+                  type: 'offering',
+                  id: offeringId,
+                  week_id: selectedWeekId || undefined,
+                  title: [offeringName, selectedWeek && `Week ${selectedWeek.week_number}`].filter(Boolean).join(' · '),
+                }
+              : undefined
           }
         />
       )}

@@ -132,10 +132,10 @@ export default function AdminCourseEnrollments() {
 
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <TextInput
-            accessibilityLabel="Student IDs to enroll"
+            accessibilityLabel="Member IDs to enroll"
             value={ids}
             onChangeText={setIds}
-            placeholder="Student IDs (space/comma)"
+            placeholder="Member IDs, e.g. GG-2017-0001"
             placeholderTextColor={colors.textMuted}
             style={{
               flex: 1,

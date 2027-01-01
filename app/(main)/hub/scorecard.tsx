@@ -206,7 +206,7 @@ export default function ScorecardScreen() {
                 data.event_attendance.events.map(ev => (
                   <View key={`${ev.event_id}:${ev.timestamp}`} style={{ paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.borderSubtle }}>
                     <Typography variant="body">{ev.title || ev.event_id}</Typography>
-                    <Typography variant="bodySmMuted">Attended ({ev.method})</Typography>
+                    <Typography variant="bodySmMuted">Attended ({ev.method === 'qr' ? 'QR scan' : 'marked by staff'})</Typography>
                   </View>
                 ))
               )}

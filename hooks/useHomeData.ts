@@ -16,9 +16,9 @@ export interface AttendanceSummary {
   runs: RunAttendance[];
 }
 
-/** Attendance in the courses running now. Null until a first week has been held. */
+/** Attendance in the courses running now: open, or closed to new registrations. Null until a first week has been held. */
 function summarize({ runs }: MyAttendanceResponse): AttendanceSummary | null {
-  const current = runs.filter(run => run.status === 'active' && run.week_count > 0);
+  const current = runs.filter(run => run.status !== 'completed' && run.week_count > 0);
   const held = current.reduce((sum, run) => sum + run.week_count, 0);
   if (held === 0) return null;
   const present = current.reduce((sum, run) => sum + run.present_count, 0);

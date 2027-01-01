@@ -62,6 +62,7 @@ export default function EventsScreen() {
       <EnhancedEventCard
         title={item.title}
         starts_at={item.starts_at}
+        ends_at={item.ends_at}
         location={item.location || undefined}
         description={item.description || undefined}
         attended={Boolean(item.attended)}

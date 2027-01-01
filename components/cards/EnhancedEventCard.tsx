@@ -4,13 +4,15 @@ import { Typography } from '@/components/primitives/Typography';
 import { Skeleton } from '@/components/primitives/Skeleton';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { eventGradient } from '@/utils/event-colors';
 import { Ionicons } from '@expo/vector-icons';
-import { formatRelativeTime } from '@/utils/relative-time';
+import { formatEventStatus } from '@/utils/relative-time';
 import AttendedBadge from '@/components/composite/events/AttendedBadge';
 
 interface Props {
   title: string;
   starts_at: string;
+  ends_at?: string | null;
   location?: string;
   description?: string;
   onPress: () => void;
@@ -19,18 +21,10 @@ interface Props {
   attended?: boolean;
 }
 
-const gradientColors = [
-  ['#667eea', '#764ba2'] as const,
-  ['#11998e', '#38ef7d'] as const,
-  ['#fdc830', '#f37335'] as const,
-  ['#a8edea', '#fed6e3'] as const,
-  ['#4facfe', '#00f2fe'] as const,
-  ['#43e97b', '#38f9d7'] as const,
-];
-
 export const EnhancedEventCard: React.FC<Props> = ({
   title,
   starts_at,
+  ends_at,
   location,
   description,
   onPress,
@@ -41,8 +35,7 @@ export const EnhancedEventCard: React.FC<Props> = ({
   const scaleAnim = useRef(new Animated.Value(1)).current;
   
   // Use title hash to consistently assign colors
-  const colorIndex = Math.abs(title.charCodeAt(0) + title.length) % gradientColors.length;
-  const gradientColor = gradientColors[colorIndex];
+  const gradientColor = eventGradient(title);
 
   const handlePressIn = () => {
     Animated.spring(scaleAnim, {
@@ -165,7 +158,7 @@ export const EnhancedEventCard: React.FC<Props> = ({
                     fontFamily: 'Inter_500Medium',
                   }}
                 >
-                  {formatRelativeTime(starts_at)} • {time}
+                  {formatEventStatus(starts_at, ends_at)} • {time}
                 </Typography>
               </View>
 
@@ -217,7 +210,7 @@ export const EnhancedEventCard: React.FC<Props> = ({
               <Typography
                 variant="bodyXs"
                 style={{
-                  color: gradientColor[0],
+                  color: colors.textMuted,
                   fontFamily: 'Inter_600SemiBold',
                   flex: 1,
                 }}
@@ -227,7 +220,7 @@ export const EnhancedEventCard: React.FC<Props> = ({
               <Ionicons 
                 name="chevron-forward" 
                 size={16} 
-                color={gradientColor[0]} 
+                color={colors.textMuted} 
               />
             </View>
           </View>

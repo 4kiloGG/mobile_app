@@ -65,6 +65,7 @@ export default function CourseResourcesTab() {
             style={{ overflow: 'hidden', borderColor: colors.borderSubtle, borderWidth: 1 }}
           >
             <Pressable
+              cssInterop={false}
               accessibilityRole="button"
               accessibilityLabel={recording.title}
               android_ripple={{ color: colors.surfacePressed }}

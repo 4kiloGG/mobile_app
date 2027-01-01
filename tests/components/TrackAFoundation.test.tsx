@@ -99,6 +99,39 @@ describe('Track A foundation', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/(main)/more');
   });
 
+  it.each([
+    ['opened at an inner screen', ['scorecard'], true],
+    ['with its main screen underneath', ['index', 'my-courses'], false],
+  ])('a tab %s goes back to its main screen when needed', (_case, screens, resets) => {
+    const navigation = {
+      emit: jest.fn(() => ({ defaultPrevented: false })),
+      navigate: jest.fn(),
+      dispatch: jest.fn(),
+    } as any;
+    const routes = [
+      { key: 'k-index', name: 'index' },
+      { key: 'k-hub', name: 'hub', state: { key: 'hub-stack', index: 0, routes: screens.map(name => ({ name })) } },
+    ];
+    const view = wrap(
+      <MainTabBar
+        state={{ index: 0, routes } as any}
+        descriptors={{ 'k-index': { options: {} }, 'k-hub': { options: {} } } as any}
+        navigation={navigation}
+        insets={{ top: 0, bottom: 0, left: 0, right: 0 }}
+      />,
+    );
+    fireEvent.press(view.getByLabelText('Hub'));
+
+    expect(navigation.navigate).toHaveBeenCalledWith('hub');
+    if (resets) {
+      expect(navigation.dispatch).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'RESET', target: 'hub-stack', payload: { index: 0, routes: [{ name: 'index' }] } }),
+      );
+    } else {
+      expect(navigation.dispatch).not.toHaveBeenCalled();
+    }
+  });
+
   it('MoreScreen shows secondary links and shows Admin Dashboard for staff', () => {
     const studentView = wrap(<MoreScreen />);
     expect(studentView.getByText('Announcements')).toBeTruthy();

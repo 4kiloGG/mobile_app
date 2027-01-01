@@ -23,6 +23,7 @@ export default function NotificationsScreen() {
         rightActions={
           unreadCount > 0 ? (
             <Pressable
+              cssInterop={false}
               accessibilityRole="button"
               accessibilityLabel="Mark all notifications as read"
               hitSlop={8}

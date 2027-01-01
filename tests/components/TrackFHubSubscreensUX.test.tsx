@@ -32,7 +32,7 @@ jest.mock('expo-linear-gradient', () => ({
 }));
 
 jest.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({ token: 'tok', isGraduated: false }),
+  useAuth: () => ({ token: 'tok', isGraduated: false, user: { id: 'me' } }),
 }));
 
 jest.mock('@/services/families', () => ({
@@ -67,6 +67,22 @@ function wrap(node: React.ReactElement) {
 describe('Track F hub sub-screens UX', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('a family leader sees only their own leave request as theirs', async () => {
+    const family = { family: { id: 'fam-1', code: 'F-01', name: 'St. George' }, members: [] } as any;
+    const request = { id: 'r1', father_approved: false, mother_approved: false, admin_approved: false };
+    jest.mocked(getMyFamily).mockResolvedValue(family);
+
+    jest.mocked(listLeaveRequests).mockResolvedValueOnce({ items: [{ ...request, requested_by: 'a-member' }] } as any);
+    const theirs = wrap(<MyFamilyScreen />);
+    await waitFor(() => expect(theirs.getByText('Request to leave')).toBeTruthy());
+    expect(theirs.queryByText('Leave request pending')).toBeNull();
+    theirs.unmount();
+
+    jest.mocked(listLeaveRequests).mockResolvedValueOnce({ items: [{ ...request, requested_by: 'me' }] } as any);
+    const mine = wrap(<MyFamilyScreen />);
+    await waitFor(() => expect(mine.getByText('Leave request pending')).toBeTruthy());
   });
 
   it('MyFamilyScreen renders EmptyState when unassigned and family details when assigned', async () => {

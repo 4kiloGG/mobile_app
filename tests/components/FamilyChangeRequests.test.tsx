@@ -151,7 +151,7 @@ describe('Q33 Family Change Request screens', () => {
 
     expect(decideFamilyChangeRequest).not.toHaveBeenCalled();
     const confirmation = alertSpy.mock.calls.find(([title]) => title === 'Confirm family change');
-    expect(confirmation?.[1]).toContain('family_left_without_father');
+    expect(confirmation?.[1]).toContain('The family will have no father.');
     const confirmButton = confirmation?.[2]?.find(button => button.text === 'Approve & Assign');
     expect(confirmButton).toBeTruthy();
     await act(async () => {

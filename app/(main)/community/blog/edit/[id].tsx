@@ -70,7 +70,7 @@ export default function BlogEditScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+      <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
         <ProfessionalHeader
           title="Loading..."
           subtitle="Please wait while we load the blog post"
@@ -83,7 +83,7 @@ export default function BlogEditScreen() {
 
   if (error || !post) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+      <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
         <ProfessionalHeader
           title="Error"
           subtitle={error || "Blog post not found"}
@@ -95,7 +95,7 @@ export default function BlogEditScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+    <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
       <ProfessionalHeader
         title="Edit Blog Post"
         subtitle={`Editing: ${post.title}`}
@@ -121,7 +121,7 @@ export default function BlogEditScreen() {
         }
       />
 
-      <ScrollView 
+      <ScrollView keyboardShouldPersistTaps="handled" 
         style={{ flex: 1 }}
         contentContainerStyle={{ 
           padding: 20,

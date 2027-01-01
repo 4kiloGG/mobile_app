@@ -51,6 +51,7 @@ export default function MyCoursesScreen() {
       return (
         <Card padded={false} style={{ overflow: 'hidden', borderColor: colors.borderSubtle, borderWidth: 1 }}>
           <Pressable
+            cssInterop={false}
             accessibilityRole="button"
             accessibilityLabel={`${item.code} ${item.title}`}
             android_ripple={{ color: colors.surfacePressed }}

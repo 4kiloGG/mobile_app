@@ -250,7 +250,7 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
             <View style={styles.instructionItem}>
               <Ionicons name="ellipse" size={6} color={colors.textSubtle} />
               <Text style={[styles.instructionText, { color: colors.textSubtle }]}>
-                Attendance QR codes rotate every ~20 seconds — scan the live screen shown by staff. Course registration codes start with &quot;run:&quot;.
+                The code changes about every 20 seconds, so scan it from the staff&apos;s screen. A photo of it will not work.
               </Text>
             </View>
           </View>
@@ -262,6 +262,7 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
         visible={showScanner}
         animationType="slide"
         presentationStyle="fullScreen"
+        onRequestClose={handleCloseScanner}
       >
         <QRScanner
           onScan={handleQRScan}
@@ -275,6 +276,7 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
         visible={showSuccess}
         transparent
         animationType="fade"
+        onRequestClose={() => setShowSuccess(false)}
       >
         <View style={styles.successOverlay}>
           <View style={[styles.successModal, { backgroundColor: colors.surface }]}>
@@ -289,7 +291,7 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
               style={styles.successButton}
               onPress={() => setShowSuccess(false)}
             >
-              <Text style={[styles.successButtonText, { color: colors.accent }]}>
+              <Text style={[styles.successButtonText, { color: colors.primary }]}>
                 Done
               </Text>
             </TouchableOpacity>

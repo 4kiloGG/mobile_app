@@ -62,8 +62,8 @@ interface Student {
 }
 
 export type ForcedTarget =
-  | { type: 'offering'; id: string; week_id?: string }
-  | { type: 'event'; id: string };
+  | { type: 'offering'; id: string; week_id?: string; title: string }
+  | { type: 'event'; id: string; title: string };
 
 interface ManualAttendanceFormProps {
   visible: boolean;
@@ -72,9 +72,9 @@ interface ManualAttendanceFormProps {
   forcedTarget?: ForcedTarget;
 }
 
-const OUTCOME_META: Record<ManualOutcome, { label: string; colorKey: 'accentGreen' | 'accentBlue' | 'danger' | 'textMuted' }> = {
-  marked: { label: 'Marked', colorKey: 'accentGreen' },
-  already_marked: { label: 'Already marked', colorKey: 'accentBlue' },
+const OUTCOME_META: Record<ManualOutcome, { label: string; colorKey: 'successText' | 'primary' | 'danger' | 'textMuted' }> = {
+  marked: { label: 'Marked', colorKey: 'successText' },
+  already_marked: { label: 'Already marked', colorKey: 'primary' },
   not_registered: { label: 'Not registered', colorKey: 'danger' },
   student_not_found: { label: 'Student not found', colorKey: 'textMuted' },
 };
@@ -83,10 +83,18 @@ export default function ManualAttendanceForm({
   visible,
   onClose,
   token,
-  forcedTarget,
+  forcedTarget: target,
 }: ManualAttendanceFormProps) {
   const { colors } = useThemeTokens();
   const client = useQueryClient();
+
+  // Screens build this object on every draw. Keep the same one until the target really changes, or the
+  // form would reload and lose its results each time the screen behind it refreshes.
+  const targetKey = target ? JSON.stringify(target) : '';
+  const forcedTarget = useMemo<ForcedTarget | undefined>(
+    () => (targetKey ? JSON.parse(targetKey) : undefined),
+    [targetKey],
+  );
 
   const [targetType, setTargetType] = useState<'offering' | 'event' | null>(
     forcedTarget ? forcedTarget.type : null
@@ -163,6 +171,7 @@ export default function ManualAttendanceForm({
       const items = await listAllStudents(token);
       const normalized = items.map(item => ({
         id: item.id,
+        member_id: item.member_id ?? null,
         full_name: item.full_name || item.id,
         academic_year: item.academic_year ?? undefined,
         batch_year: item.batch_year ?? null,
@@ -385,6 +394,7 @@ export default function ManualAttendanceForm({
   };
 
   const getSelectedTargetTitle = () => {
+    if (forcedTarget) return forcedTarget.title;
     if (targetType === 'event' && selectedEventId) {
       const event = events.find(e => e.id === selectedEventId);
       return event ? event.title : `Event ${selectedEventId}`;
@@ -404,10 +414,10 @@ export default function ManualAttendanceForm({
     !(forcedTarget?.type === 'offering' && forcedTarget.week_id);
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
       <View style={[styles.container, { backgroundColor: colors.bg }]}>
         <LinearGradient
-          colors={[colors.accent, colors.primaryHover]}
+          colors={[colors.primary, colors.primaryHover]}
           style={styles.header}
         >
           <View style={styles.headerContent}>
@@ -417,13 +427,13 @@ export default function ManualAttendanceForm({
                 Manual Attendance
               </Text>
             </View>
-            <Pressable onPress={handleClose} style={styles.closeButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={handleClose} style={styles.closeButton}>
               <Ionicons name="close" size={24} color={colors.surface} />
             </Pressable>
           </View>
         </LinearGradient>
 
-        <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+        <ScrollView keyboardShouldPersistTaps="handled" style={styles.content} contentContainerStyle={styles.contentContainer}>
           {results ? (
             <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
               <Text style={[styles.sectionTitle, { color: colors.primary }]}>
@@ -472,13 +482,13 @@ export default function ManualAttendanceForm({
                       style={[
                         styles.targetTypeButton,
                         {
-                          backgroundColor: targetType === 'offering' ? colors.accent + '20' : colors.surfaceAlt,
-                          borderColor: targetType === 'offering' ? colors.accent : colors.borderSubtle,
+                          backgroundColor: targetType === 'offering' ? colors.primary + '20' : colors.surfaceAlt,
+                          borderColor: targetType === 'offering' ? colors.primary : colors.borderSubtle,
                         },
                       ]}
                     >
-                      <Ionicons name="school" size={20} color={targetType === 'offering' ? colors.accent : colors.textMuted} />
-                      <Text style={[styles.targetTypeText, { color: targetType === 'offering' ? colors.accent : colors.textMuted }]}>
+                      <Ionicons name="school" size={20} color={targetType === 'offering' ? colors.primary : colors.textMuted} />
+                      <Text style={[styles.targetTypeText, { color: targetType === 'offering' ? colors.primary : colors.textMuted }]}>
                         Course Week
                       </Text>
                     </Pressable>
@@ -492,13 +502,13 @@ export default function ManualAttendanceForm({
                       style={[
                         styles.targetTypeButton,
                         {
-                          backgroundColor: targetType === 'event' ? colors.accent + '20' : colors.surfaceAlt,
-                          borderColor: targetType === 'event' ? colors.accent : colors.borderSubtle,
+                          backgroundColor: targetType === 'event' ? colors.primary + '20' : colors.surfaceAlt,
+                          borderColor: targetType === 'event' ? colors.primary : colors.borderSubtle,
                         },
                       ]}
                     >
-                      <Ionicons name="calendar" size={20} color={targetType === 'event' ? colors.accent : colors.textMuted} />
-                      <Text style={[styles.targetTypeText, { color: targetType === 'event' ? colors.accent : colors.textMuted }]}>
+                      <Ionicons name="calendar" size={20} color={targetType === 'event' ? colors.primary : colors.textMuted} />
+                      <Text style={[styles.targetTypeText, { color: targetType === 'event' ? colors.primary : colors.textMuted }]}>
                         Event
                       </Text>
                     </Pressable>
@@ -510,9 +520,9 @@ export default function ManualAttendanceForm({
                 <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
                   <Text style={[styles.sectionTitle, { color: colors.primary }]}>2. Select Course & Offering</Text>
                   {loadingCourses ? (
-                    <ActivityIndicator size="small" color={colors.accent} />
+                    <ActivityIndicator size="small" color={colors.primary} />
                   ) : (
-                    <ScrollView style={styles.targetList} nestedScrollEnabled>
+                    <ScrollView keyboardShouldPersistTaps="handled" style={styles.targetList} nestedScrollEnabled>
                       {courses.map(course => (
                         <Pressable
                           key={course.id}
@@ -524,8 +534,8 @@ export default function ManualAttendanceForm({
                           style={[
                             styles.targetItem,
                             {
-                              backgroundColor: selectedCourseId === course.id ? colors.accent + '10' : 'transparent',
-                              borderColor: selectedCourseId === course.id ? colors.accent : colors.borderSubtle,
+                              backgroundColor: selectedCourseId === course.id ? colors.primary + '10' : 'transparent',
+                              borderColor: selectedCourseId === course.id ? colors.primary : colors.borderSubtle,
                             },
                           ]}
                         >
@@ -538,7 +548,7 @@ export default function ManualAttendanceForm({
                             </Text>
                           </View>
                           {selectedCourseId === course.id && (
-                            <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
+                            <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
                           )}
                         </Pressable>
                       ))}
@@ -549,13 +559,13 @@ export default function ManualAttendanceForm({
                     <View style={{ marginTop: 12 }}>
                       <Text style={[styles.subLabel, { color: colors.charcoal }]}>Offering</Text>
                       {loadingOfferings ? (
-                        <ActivityIndicator size="small" color={colors.accent} />
+                        <ActivityIndicator size="small" color={colors.primary} />
                       ) : offerings.length === 0 ? (
                         <Text style={[styles.studentDetails, { color: colors.textMuted }]}>
                           No offerings found for this course.
                         </Text>
                       ) : (
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                           {offerings.map(o => (
                             <Pressable
                               key={o.id}
@@ -566,8 +576,8 @@ export default function ManualAttendanceForm({
                               style={[
                                 styles.chip,
                                 {
-                                  borderColor: o.id === selectedOfferingId ? colors.accent : colors.borderSubtle,
-                                  backgroundColor: o.id === selectedOfferingId ? colors.accent : colors.surfaceAlt,
+                                  borderColor: o.id === selectedOfferingId ? colors.primary : colors.borderSubtle,
+                                  backgroundColor: o.id === selectedOfferingId ? colors.primary : colors.surfaceAlt,
                                 },
                               ]}
                             >
@@ -587,13 +597,13 @@ export default function ManualAttendanceForm({
                 <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
                   <Text style={[styles.sectionTitle, { color: colors.primary }]}>Select Week (required)</Text>
                   {loadingWeeks ? (
-                    <ActivityIndicator size="small" color={colors.accent} />
+                    <ActivityIndicator size="small" color={colors.primary} />
                   ) : weeks.length === 0 ? (
                     <Text style={[styles.studentDetails, { color: colors.danger }]}>
                       No weeks published for this offering yet.
                     </Text>
                   ) : (
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                    <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                       {weeks.map(w => (
                         <Pressable
                           key={w.id}
@@ -601,8 +611,8 @@ export default function ManualAttendanceForm({
                           style={[
                             styles.chip,
                             {
-                              borderColor: w.id === selectedWeekId ? colors.accent : colors.borderSubtle,
-                              backgroundColor: w.id === selectedWeekId ? colors.accent : colors.surfaceAlt,
+                              borderColor: w.id === selectedWeekId ? colors.primary : colors.borderSubtle,
+                              backgroundColor: w.id === selectedWeekId ? colors.primary : colors.surfaceAlt,
                             },
                           ]}
                         >
@@ -620,9 +630,9 @@ export default function ManualAttendanceForm({
                 <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
                   <Text style={[styles.sectionTitle, { color: colors.primary }]}>2. Select Event</Text>
                   {loadingEvents ? (
-                    <ActivityIndicator size="small" color={colors.accent} />
+                    <ActivityIndicator size="small" color={colors.primary} />
                   ) : (
-                    <ScrollView style={styles.targetList} nestedScrollEnabled>
+                    <ScrollView keyboardShouldPersistTaps="handled" style={styles.targetList} nestedScrollEnabled>
                       {events.map(event => (
                         <Pressable
                           key={event.id}
@@ -630,8 +640,8 @@ export default function ManualAttendanceForm({
                           style={[
                             styles.targetItem,
                             {
-                              backgroundColor: selectedEventId === event.id ? colors.accent + '10' : 'transparent',
-                              borderColor: selectedEventId === event.id ? colors.accent : colors.borderSubtle,
+                              backgroundColor: selectedEventId === event.id ? colors.primary + '10' : 'transparent',
+                              borderColor: selectedEventId === event.id ? colors.primary : colors.borderSubtle,
                             },
                           ]}
                         >
@@ -649,7 +659,7 @@ export default function ManualAttendanceForm({
                             )}
                           </View>
                           {selectedEventId === event.id && (
-                            <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
+                            <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
                           )}
                         </Pressable>
                       ))}
@@ -661,7 +671,7 @@ export default function ManualAttendanceForm({
               {hasValidTarget && (
                 <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
                   <Text style={[styles.sectionTitle, { color: colors.primary }]}>
-                    3. Select Students ({selectedStudents.size} selected)
+                    {forcedTarget ? '' : '3. '}Select Students ({selectedStudents.size} selected)
                   </Text>
 
                   <TextInput
@@ -681,7 +691,7 @@ export default function ManualAttendanceForm({
 
                   <View style={styles.bulkActions}>
                     <Pressable onPress={selectAllVisibleStudents} style={styles.bulkButton}>
-                      <Text style={[styles.bulkButtonText, { color: colors.accent }]}>
+                      <Text style={[styles.bulkButtonText, { color: colors.primary }]}>
                         Select All Visible
                       </Text>
                     </Pressable>
@@ -697,9 +707,9 @@ export default function ManualAttendanceForm({
                       <Pressable
                         key={opt.key}
                         onPress={() => selectByBatchOption(opt)}
-                        style={[styles.yearButton, { backgroundColor: colors.accent + '20' }]}
+                        style={[styles.yearButton, { backgroundColor: colors.primary + '20' }]}
                       >
-                        <Text style={[styles.yearButtonText, { color: colors.accent }]}>
+                        <Text style={[styles.yearButtonText, { color: colors.primary }]}>
                           {opt.label}
                         </Text>
                       </Pressable>
@@ -707,9 +717,9 @@ export default function ManualAttendanceForm({
                   </View>
 
                   {loadingStudents ? (
-                    <ActivityIndicator size="small" color={colors.accent} />
+                    <ActivityIndicator size="small" color={colors.primary} />
                   ) : (
-                    <ScrollView style={styles.studentsList} nestedScrollEnabled>
+                    <ScrollView keyboardShouldPersistTaps="handled" style={styles.studentsList} nestedScrollEnabled>
                       {filteredStudents.map(student => (
                         <Pressable
                           key={student.id}
@@ -717,8 +727,8 @@ export default function ManualAttendanceForm({
                           style={[
                             styles.studentItem,
                             {
-                              backgroundColor: selectedStudents.has(student.id) ? colors.accent + '10' : 'transparent',
-                              borderColor: selectedStudents.has(student.id) ? colors.accent : colors.borderSubtle,
+                              backgroundColor: selectedStudents.has(student.id) ? colors.primary + '10' : 'transparent',
+                              borderColor: selectedStudents.has(student.id) ? colors.primary : colors.borderSubtle,
                             },
                           ]}
                         >
@@ -735,8 +745,8 @@ export default function ManualAttendanceForm({
                             style={[
                               styles.checkbox,
                               {
-                                backgroundColor: selectedStudents.has(student.id) ? colors.accent : 'transparent',
-                                borderColor: colors.accent,
+                                backgroundColor: selectedStudents.has(student.id) ? colors.primary : 'transparent',
+                                borderColor: colors.primary,
                               },
                             ]}
                           >
@@ -752,8 +762,8 @@ export default function ManualAttendanceForm({
               )}
 
               {hasValidTarget && selectedStudents.size > 0 && (
-                <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.accent }]}>
-                  <Text style={[styles.sectionTitle, { color: colors.accent }]}>
+                <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.primary }]}>
+                  <Text style={[styles.sectionTitle, { color: colors.primary }]}>
                     Summary
                   </Text>
                   <Text style={[styles.summaryText, { color: colors.charcoal }]}>
@@ -786,7 +796,7 @@ export default function ManualAttendanceForm({
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingTop: 60, paddingBottom: 20, paddingHorizontal: 20 },
+  header: { paddingTop: 20, paddingBottom: 20, paddingHorizontal: 20 },
   headerContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   headerTitle: { fontSize: 20, fontWeight: '600', marginLeft: 12 },

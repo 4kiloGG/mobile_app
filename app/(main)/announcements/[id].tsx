@@ -313,6 +313,7 @@ export default function AnnouncementDetailScreen() {
         </View>
         
         <ScrollView
+          keyboardShouldPersistTaps="handled"
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
         >
@@ -379,7 +380,7 @@ export default function AnnouncementDetailScreen() {
                 </Pressable>
                 
                 <View style={{ flexDirection: 'row', gap: 12 }}>
-                  <Pressable
+                  <Pressable accessibilityRole="button" accessibilityLabel="Share"
                     onPress={handleShare}
                     style={{
                       width: 40,
@@ -395,7 +396,7 @@ export default function AnnouncementDetailScreen() {
                   
                   {isAdmin && (
                     <>
-                      <Pressable
+                      <Pressable accessibilityRole="button" accessibilityLabel="Edit"
                         onPress={() => router.push(`/announcements/edit/${annId}` as any)}
                         style={{
                           width: 40,
@@ -409,7 +410,7 @@ export default function AnnouncementDetailScreen() {
                         <Ionicons name="create-outline" size={20} color="white" />
                       </Pressable>
                       
-                      <Pressable
+                      <Pressable accessibilityRole="button" accessibilityLabel="Delete"
                         onPress={confirmDelete}
                         style={{
                           width: 40,
@@ -510,7 +511,7 @@ export default function AnnouncementDetailScreen() {
               </Pressable>
               
               <View style={{ flexDirection: 'row', gap: 12 }}>
-                <Pressable
+                <Pressable accessibilityRole="button" accessibilityLabel="Share"
                   onPress={handleShare}
                   style={{
                     width: 40,
@@ -526,7 +527,7 @@ export default function AnnouncementDetailScreen() {
                 
                 {isAdmin && (
                   <>
-                    <Pressable
+                    <Pressable accessibilityRole="button" accessibilityLabel="Edit"
                       onPress={() => setEditing(true)}
                       style={{
                         width: 40,
@@ -540,7 +541,7 @@ export default function AnnouncementDetailScreen() {
                       <Ionicons name="create-outline" size={20} color="white" />
                     </Pressable>
                     
-                    <Pressable
+                    <Pressable accessibilityRole="button" accessibilityLabel="Delete"
                       onPress={confirmDelete}
                       style={{
                         width: 40,
@@ -618,6 +619,7 @@ export default function AnnouncementDetailScreen() {
 
       {/* Content */}
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}

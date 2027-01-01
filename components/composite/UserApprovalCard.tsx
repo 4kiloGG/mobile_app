@@ -109,7 +109,7 @@ export function UserApprovalCard({ user, onUserApproved, onUserRejected }: UserA
         </View>
       </View>
 
-      <View className="space-y-2 mb-4">
+      <View className="gap-y-2 mb-4">
         <View className="flex-row">
           <Typography variant="bodySmMuted" className="w-20">
             Phone:
@@ -156,7 +156,7 @@ export function UserApprovalCard({ user, onUserApproved, onUserRejected }: UserA
         />
       </View>
 
-      <View className="flex-row space-x-3">
+      <View className="flex-row gap-x-3">
         <Button
           title="Approve"
           variant="solid"

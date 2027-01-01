@@ -31,7 +31,7 @@ export default function BlogCreateScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+    <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
       <ProfessionalHeader
         title="Create Blog Post"
         subtitle="Share your thoughts and insights"
@@ -39,7 +39,7 @@ export default function BlogCreateScreen() {
         onBack={handleBack}
       />
 
-      <ScrollView 
+      <ScrollView keyboardShouldPersistTaps="handled" 
         style={{ flex: 1 }}
         contentContainerStyle={{ 
           padding: 20,

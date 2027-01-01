@@ -46,7 +46,10 @@ export const offeringMutationBaseSchema = courseOfferingDetailSchema.pick({
   release_offset_minutes: true,
 });
 
-export const createOfferingPayloadSchema = offeringMutationBaseSchema;
+export const createOfferingPayloadSchema = offeringMutationBaseSchema.extend({
+  // Left out, the backend uses the course's current run.
+  run_id: z.string().optional(),
+});
 
 export const updateOfferingPayloadSchema = offeringMutationBaseSchema.partial();
 

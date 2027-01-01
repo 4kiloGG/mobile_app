@@ -30,7 +30,7 @@ export const AuthHero: React.FC<AuthHeroProps> = ({
   return (
     <Animated.View
       style={{
-        height: screenHeight * 0.5,
+        height: Math.max(screenHeight * 0.36, 300),
         opacity: heroAnim,
         transform: [
           {
@@ -138,8 +138,9 @@ export const AuthHero: React.FC<AuthHeroProps> = ({
               source={illustration} 
               resizeMode="contain" 
               style={{ 
-                width: 80, 
-                height: 80,
+                width: 120,
+                height: 120,
+                borderRadius: 60,
               }} 
             />
           </View>

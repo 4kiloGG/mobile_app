@@ -120,6 +120,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
 
       {/* Forgot Password - 40px bottom margin before CTA for professional spacing */}
       <Pressable
+        cssInterop={false}
         accessibilityRole="button"
         accessibilityLabel="Forgot Password?"
         hitSlop={8}

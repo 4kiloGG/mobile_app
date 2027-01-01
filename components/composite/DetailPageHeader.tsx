@@ -37,7 +37,7 @@ export function DetailPageHeader({
 
   const ActionButtons = () => (
     <View style={{ flexDirection: 'row', gap: 12 }}>
-      <Pressable
+      <Pressable accessibilityRole="button" accessibilityLabel="Share"
         onPress={onShare}
         style={{
           width: 40,
@@ -53,7 +53,7 @@ export function DetailPageHeader({
       
       {canManage && (
         <>
-          <Pressable
+          <Pressable accessibilityRole="button" accessibilityLabel="Edit"
             onPress={onEdit}
             style={{
               width: 40,
@@ -67,7 +67,7 @@ export function DetailPageHeader({
             <Ionicons name="create-outline" size={20} color="white" />
           </Pressable>
           
-          <Pressable
+          <Pressable accessibilityRole="button" accessibilityLabel="Delete"
             onPress={onDelete}
             disabled={deleting}
             style={{
@@ -123,7 +123,7 @@ export function DetailPageHeader({
           paddingHorizontal: 20,
           zIndex: 10,
         }}>
-          <Pressable
+          <Pressable accessibilityRole="button" accessibilityLabel="Go back"
             onPress={onBack}
             style={{
               width: 40,
@@ -161,7 +161,7 @@ export function DetailPageHeader({
         justifyContent: 'space-between',
         marginBottom: 20,
       }}>
-        <Pressable
+        <Pressable accessibilityRole="button" accessibilityLabel="Go back"
           onPress={onBack}
           style={{
             width: 40,
@@ -176,7 +176,7 @@ export function DetailPageHeader({
         </Pressable>
         
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Pressable
+          <Pressable accessibilityRole="button" accessibilityLabel="Share"
             onPress={onShare}
             style={{
               width: 40,
@@ -192,7 +192,7 @@ export function DetailPageHeader({
           
           {canManage && (
             <>
-              <Pressable
+              <Pressable accessibilityRole="button" accessibilityLabel="Edit"
                 onPress={onEdit}
                 style={{
                   width: 40,
@@ -206,7 +206,7 @@ export function DetailPageHeader({
                 <Ionicons name="create-outline" size={20} color="white" />
               </Pressable>
               
-              <Pressable
+              <Pressable accessibilityRole="button" accessibilityLabel="Delete"
                 onPress={onDelete}
                 disabled={deleting}
                 style={{

@@ -2,8 +2,8 @@ import React from 'react';
 import { View, Animated } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Typography } from '@/components/primitives/Typography';
-import { useThemeTokens } from '@/contexts/ThemeContext';
 import type { RunAttendance } from '@/schemas/attendance';
+import { EVENT_GRADIENTS } from '@/utils/event-colors';
 
 interface AttendanceProgressCardProps {
   /** Course runs with at least one week held. */
@@ -12,12 +12,10 @@ interface AttendanceProgressCardProps {
 }
 
 export default function AttendanceProgressCard({ runs, animationValue }: AttendanceProgressCardProps) {
-  const { colors } = useThemeTokens();
-
   return (
     <Animated.View style={{ paddingHorizontal: 20, marginBottom: 24, opacity: animationValue }}>
       <LinearGradient
-        colors={[colors.accentBlue, colors.accentPurple]}
+        colors={EVENT_GRADIENTS[0]}
         style={{ borderRadius: 20, padding: 20 }}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}

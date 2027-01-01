@@ -82,7 +82,7 @@ export default function EditEventScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+      <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
         <ProfessionalHeader
           title="Loading..."
           subtitle="Please wait while we load the event"
@@ -95,7 +95,7 @@ export default function EditEventScreen() {
 
   if (error || !event) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+      <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
         <ProfessionalHeader
           title="Error"
           subtitle={error || 'Event not found'}
@@ -107,7 +107,7 @@ export default function EditEventScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+    <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
       <ProfessionalHeader
         title="Edit Event"
         subtitle={`Editing: ${event.title}`}
@@ -135,6 +135,7 @@ export default function EditEventScreen() {
       />
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}
         contentContainerStyle={{
           padding: 20,

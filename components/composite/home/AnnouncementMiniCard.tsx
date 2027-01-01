@@ -5,6 +5,7 @@ import { Typography } from '@/components/primitives/Typography';
 import TagChip from '@/components/primitives/TagChip';
 import Skeleton from '@/components/primitives/Skeleton';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { EVENT_GRADIENTS } from '@/utils/event-colors';
 
 interface Props {
   title: string;
@@ -18,10 +19,10 @@ interface Props {
 }
 
 const gradientColors = {
-  cardBlue: ['#4facfe', '#00f2fe'] as const,
-  cardGreen: ['#43e97b', '#38f9d7'] as const,
-  cardYellow: ['#f6d365', '#fda085'] as const,
-  cardPurple: ['#a18cd1', '#fbc2eb'] as const,
+  cardBlue: EVENT_GRADIENTS[4],
+  cardGreen: EVENT_GRADIENTS[5],
+  cardYellow: EVENT_GRADIENTS[2],
+  cardPurple: EVENT_GRADIENTS[0],
 };
 
 export const AnnouncementMiniCard: React.FC<Props> = ({ 

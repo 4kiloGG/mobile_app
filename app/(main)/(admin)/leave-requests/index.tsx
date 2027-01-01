@@ -17,6 +17,7 @@ import { useThemeTokens } from '@/contexts/ThemeContext';
 import type { LeaveRequest } from '@/schemas/leave';
 import { adminKeys } from '@/services/cache/keys-admin';
 import { adminDecideLeaveRequest, listLeaveRequests } from '@/services/families';
+import { answerTone, familyWarning, leaderAnswer } from '@/utils/family-requests';
 
 export default function AdminLeaveRequests() {
   const { token } = useAuth();
@@ -58,7 +59,7 @@ export default function AdminLeaveRequests() {
 
   async function decide(
     id: string,
-    decision: { admin_approved?: boolean; father_approved?: boolean; mother_approved?: boolean },
+    decision: { admin_approved: boolean },
   ) {
     if (!token) return;
     try {
@@ -68,7 +69,7 @@ export default function AdminLeaveRequests() {
       await queryClient.invalidateQueries({ queryKey: adminKeys.stats() });
       const replyWarnings = Array.isArray(result?.request?.warnings) ? result.request.warnings : [];
       if (replyWarnings.length) {
-        Alert.alert('Decision saved with warnings', replyWarnings.map((w: string) => `• ${w}`).join('\n'));
+        Alert.alert('Decision saved with warnings', replyWarnings.map((w: string) => `• ${familyWarning(w)}`).join('\n'));
       }
     } catch (e: any) {
       Alert.alert('Action failed', e?.message || 'Failed to apply decision');
@@ -132,10 +133,15 @@ export default function AdminLeaveRequests() {
             return (
               <Card padded style={{ gap: 8, borderColor: colors.borderSubtle, borderWidth: 1 }}>
                 <Typography variant="headingSm" style={{ color: colors.charcoal }}>
-                  Request {item.id.slice(0, 8)}…
+                  {item.student_name || `Request ${item.id.slice(0, 8)}…`}
                 </Typography>
                 <Typography variant="bodySmMuted">
-                  {item.description || 'No description'}
+                  {[item.student_member_id, item.family_name && `Leaving ${item.family_name}`, new Date(item.requested_at).toLocaleDateString()]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Typography>
+                <Typography variant="bodySmMuted">
+                  {item.description || 'No reason given'}
                 </Typography>
                 {(item.warnings ?? []).length ? (
                   <View accessibilityRole="alert" style={{ borderRadius: 8, padding: 10, backgroundColor: colors.surfaceAlt, gap: 2 }}>
@@ -144,28 +150,26 @@ export default function AdminLeaveRequests() {
                     </Typography>
                     {(item.warnings ?? []).map((warning, index) => (
                       <Typography key={`${item.id}-warning-${index}`} variant="bodySmMuted">
-                        • {warning}
+                        • {familyWarning(warning)}
                       </Typography>
                     ))}
                   </View>
                 ) : null}
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  <StatusBadge
-                    label={`Father ${item.father_approved ? 'approved' : 'pending'}`}
-                    tone={item.father_approved ? 'success' : 'neutral'}
-                  />
-                  <StatusBadge
-                    label={`Mother ${item.mother_approved ? 'approved' : 'pending'}`}
-                    tone={item.mother_approved ? 'success' : 'neutral'}
-                  />
-                  <StatusBadge
-                    label={`Admin ${item.admin_approved ? 'approved' : 'pending'}`}
-                    tone={item.admin_approved ? 'success' : 'neutral'}
-                  />
+                  {(['father', 'mother'] as const).map(leader => {
+                    const answer = leaderAnswer(item, leader);
+                    return (
+                      <StatusBadge
+                        key={leader}
+                        label={`${leader === 'father' ? 'Father' : 'Mother'} ${answer}`}
+                        tone={answerTone(answer)}
+                      />
+                    );
+                  })}
                   {isClosed ? (
                     <StatusBadge
-                      label={item.cancelled_at ? 'Cancelled' : 'Resolved'}
-                      tone={item.cancelled_at ? 'neutral' : 'success'}
+                      label={item.cancelled_at ? 'Cancelled by the student' : item.admin_approved ? 'Approved' : 'Rejected'}
+                      tone={item.admin_approved ? 'success' : 'neutral'}
                     />
                   ) : null}
                 </View>
@@ -175,16 +179,11 @@ export default function AdminLeaveRequests() {
                       title={decidingId === item.id ? 'Approving…' : 'Approve'}
                       onPress={() => {
                         const needsCosign = !(item.father_approved && item.mother_approved);
-                        const warnings = item.warnings ?? [];
-                        const impact = warnings.length
-                          ? `Warnings:\n${warnings.map(w => `• ${w}`).join('\n')}`
-                          : 'No family leadership warnings were returned.';
-                        const leaderStatus = needsCosign
-                          ? '\n\nOne or both family leaders have not approved. Admin approval may resolve the request without both approvals.'
-                          : '';
+                        const notes = (item.warnings ?? []).map(familyWarning);
+                        if (needsCosign) notes.push('The family leaders have not both approved.');
                         Alert.alert(
                           'Confirm leave approval',
-                          `${impact}${leaderStatus}\n\nApprove this request and remove the student from the family?`,
+                          [`Remove ${item.student_name || 'the student'} from ${item.family_name || 'the family'}?`, ...notes].join('\n\n'),
                           [
                             { text: 'Cancel', style: 'cancel' },
                             { text: 'Approve', style: 'destructive', onPress: () => decide(item.id, { admin_approved: true }) },
@@ -194,20 +193,22 @@ export default function AdminLeaveRequests() {
                       loading={decidingId === item.id}
                     />
                     <Button
-                      title="Require leaders"
+                      title="Reject"
                       variant="outline"
-                      onPress={() => decide(item.id, { father_approved: false, mother_approved: false, admin_approved: false })}
+                      disabled={decidingId === item.id}
+                      onPress={() =>
+                        Alert.alert(
+                          'Reject leave request',
+                          `${item.student_name || 'The student'} stays in ${item.family_name || 'the family'}.`,
+                          [
+                            { text: 'Cancel', style: 'cancel' },
+                            { text: 'Reject', style: 'destructive', onPress: () => decide(item.id, { admin_approved: false }) },
+                          ],
+                        )
+                      }
                     />
                   </View>
-                ) : (
-                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-                    <Button
-                      title="Reopen"
-                      variant="outline"
-                      onPress={() => decide(item.id, { admin_approved: false })}
-                    />
-                  </View>
-                )}
+                ) : null}
               </Card>
             );
           }}
