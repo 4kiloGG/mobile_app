@@ -72,9 +72,9 @@ interface ManualAttendanceFormProps {
   forcedTarget?: ForcedTarget;
 }
 
-const OUTCOME_META: Record<ManualOutcome, { label: string; colorKey: 'accentGreen' | 'accentBlue' | 'danger' | 'textMuted' }> = {
-  marked: { label: 'Marked', colorKey: 'accentGreen' },
-  already_marked: { label: 'Already marked', colorKey: 'accentBlue' },
+const OUTCOME_META: Record<ManualOutcome, { label: string; colorKey: 'successText' | 'primary' | 'danger' | 'textMuted' }> = {
+  marked: { label: 'Marked', colorKey: 'successText' },
+  already_marked: { label: 'Already marked', colorKey: 'primary' },
   not_registered: { label: 'Not registered', colorKey: 'danger' },
   student_not_found: { label: 'Student not found', colorKey: 'textMuted' },
 };

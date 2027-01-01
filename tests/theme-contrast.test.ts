@@ -26,6 +26,6 @@ test('no text or icon uses an accent colour', () => {
   const files = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
     e.isDirectory() ? files(path.join(dir, e.name)) : e.name.endsWith('.tsx') ? [path.join(dir, e.name)] : []);
   const pale = ['app', 'components'].flatMap(files).filter(file =>
-    /\bcolor(?::\s*|=\{)colors\.accent/.test(fs.readFileSync(file, 'utf8')));
+    /\bcolor(?::\s*|=\{)colors\.accent|colorKey: 'accent/.test(fs.readFileSync(file, 'utf8')));
   expect(pale).toEqual([]);
 });
