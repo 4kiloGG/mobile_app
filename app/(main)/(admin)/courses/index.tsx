@@ -16,6 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { apiGet } from '@/services/api/client';
 import { createCourse } from '@/services/courses';
+import { canManageCourses } from '@/utils/staff-access';
 
 interface Course {
   id: string;
@@ -28,7 +29,7 @@ interface Course {
 }
 
 export default function AdminCoursesListScreen() {
-  const { token } = useAuth();
+  const { token, isAdmin, user } = useAuth();
   const { colors, spacing } = useThemeTokens();
   const router = useRouter();
   const [items, setItems] = useState<Course[]>([]);
@@ -140,7 +141,7 @@ export default function AdminCoursesListScreen() {
               onChangeText={setSearch}
               style={{ flex: 1 }}
             />
-            <Button title="+ New" size="sm" onPress={openCreateModal} />
+            {isAdmin ? <Button title="+ New" size="sm" onPress={openCreateModal} /> : null}
           </View>
         }
         ListEmptyComponent={
@@ -163,8 +164,8 @@ export default function AdminCoursesListScreen() {
               compact
               icon="school-outline"
               title="No Courses Yet"
-              description="Create your first course to get started."
-              action={<Button title="+ New Course" onPress={openCreateModal} />}
+              description={isAdmin ? 'Create your first course to get started.' : 'An admin has not added a course yet.'}
+              action={isAdmin ? <Button title="+ New Course" onPress={openCreateModal} /> : undefined}
             />
           )
         }
@@ -176,7 +177,9 @@ export default function AdminCoursesListScreen() {
               android_ripple={{ color: colors.surfacePressed }}
               onPress={() =>
                 router.push({
-                  pathname: '/(main)/(admin)/courses/(course)/overview',
+                  pathname: canManageCourses(user?.role)
+                    ? '/(main)/(admin)/courses/(course)/overview'
+                    : '/(main)/(admin)/courses/(course)/attendance',
                   params: { courseId: item.id },
                 })
               }

@@ -19,6 +19,11 @@ interface AttendanceRecordListProps {
   title?: string;
 }
 
+/** The student's name and member id; older servers send only the student id. */
+function studentLabel(record: AttendanceResponse): string {
+  return [record.student_name, record.member_id].filter(Boolean).join(' · ') || record.student_id;
+}
+
 /** Staff list of attendance records for one course week or event, with undo. */
 export default function AttendanceRecordList({
   params,
@@ -45,7 +50,7 @@ export default function AttendanceRecordList({
 
   const confirmUndo = (record: AttendanceResponse) => {
     if (undo.isPending) return;
-    Alert.alert('Undo attendance', 'Remove this attendance record?', [
+    Alert.alert('Undo attendance', `Remove the attendance record for ${studentLabel(record)}?`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Undo', style: 'destructive', onPress: () => undo.mutate(record.id) },
     ]);
@@ -90,7 +95,7 @@ export default function AttendanceRecordList({
           }}
         >
           <View style={{ flex: 1 }}>
-            <Typography variant="bodySm" numberOfLines={1}>{record.student_id}</Typography>
+            <Typography variant="bodySm" numberOfLines={1}>{studentLabel(record)}</Typography>
             <Typography variant="bodyXs">
               {record.method === 'qr' ? 'QR scan' : 'Manual'} · {record.timestamp.toLocaleString()}
             </Typography>
@@ -98,7 +103,7 @@ export default function AttendanceRecordList({
           {canUndoAttendance(record, user?.role) ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Undo attendance for ${record.student_id}`}
+              accessibilityLabel={`Undo attendance for ${studentLabel(record)}`}
               onPress={() => confirmUndo(record)}
               disabled={undo.isPending}
               style={{ minHeight: spacing[11], justifyContent: 'center', paddingHorizontal: spacing[2.5] }}

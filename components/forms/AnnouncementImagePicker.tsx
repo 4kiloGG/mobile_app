@@ -6,6 +6,7 @@ import { Typography } from '../primitives/Typography';
 import Button from '../primitives/Button';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiUpload } from '../../services/api/client';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 
 interface Props {
   value?: { path: string; url: string; alt?: string | null } | null;
@@ -14,6 +15,7 @@ interface Props {
 
 export const AnnouncementImagePicker: React.FC<Props> = ({ value, onChange }) => {
   const { token } = useAuth();
+  const { colors } = useThemeTokens();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,7 +56,7 @@ export const AnnouncementImagePicker: React.FC<Props> = ({ value, onChange }) =>
       {value?.url ? (
         <Image source={{ uri: value.url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 8 }} />
       ) : (
-        <View className="w-full aspect-video bg-surface/60 rounded-md items-center justify-center">
+        <View className="w-full aspect-video rounded-md items-center justify-center" style={{ backgroundColor: colors.surfaceAlt }}>
           <Typography variant="bodySmMuted">No image selected</Typography>
         </View>
       )}

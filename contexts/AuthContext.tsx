@@ -1,5 +1,5 @@
 import React, { createContext, useState, useContext, ReactNode, useEffect, useCallback, useRef } from 'react';
-import { useRouter, usePathname } from 'expo-router';
+import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { login } from '../services/auth';
@@ -8,6 +8,9 @@ import { _bindAuthAccess, type InactiveAccountStatus } from '../services/api/cli
 import { LoginResponse, AccountStatus } from '../schemas/auth';
 import { getQueryClient } from '../services/cache/queryClient';
 import { expoPushService } from '../services/expo-push';
+
+/** How long sign-out waits for the server to forget this device before carrying on. */
+const PUSH_UNREGISTER_TIMEOUT_MS = 3000;
 
 export interface User {
   id: string;
@@ -74,7 +77,6 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [status, setStatus] = useState<AuthStatus>('initializing');
   const [loading, setLoading] = useState(true);
   const router = useRouter();
-  const pathname = usePathname();
 
   const [user, setUser] = useState<User | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
@@ -302,11 +304,19 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
 
   const signOut = useCallback(async () => {
     // M1: unregister push token *before* clearing the access token so the
-    // request is still authenticated.  A failure here must not block sign-out.
+    // request is still authenticated.  A failure or a stalled request must not block sign-out.
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await expoPushService.unregisterDevice();
+      await Promise.race([
+        expoPushService.unregisterDevice(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('timed out')), PUSH_UNREGISTER_TIMEOUT_MS);
+        }),
+      ]);
     } catch (err) {
       console.warn('[AuthContext] Push unregister failed during sign-out (non-fatal):', err);
+    } finally {
+      clearTimeout(timer);
     }
 
     await persistToken(null, null);
@@ -347,21 +357,6 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const markProfileComplete = useCallback(() => {
     setUser(prev => (prev ? { ...prev, profileComplete: true } : prev));
   }, []);
-
-  // ── redirect on unauthenticated ────────────────────────────────────────────
-
-  const lastStatusRef = useRef<AuthStatus>('initializing');
-  useEffect(() => {
-    if (
-      status === 'unauthenticated' &&
-      lastStatusRef.current !== 'unauthenticated'
-    ) {
-      if (pathname && !pathname.startsWith('/(auth)')) {
-        try { router.replace({ pathname: '/(auth)/login' } as any); } catch {}
-      }
-    }
-    lastStatusRef.current = status;
-  }, [status, pathname, router]);
 
   // ── context value ──────────────────────────────────────────────────────────
 

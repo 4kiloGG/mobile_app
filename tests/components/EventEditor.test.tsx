@@ -107,14 +107,34 @@ describe('EventEditor', () => {
       expect(onSubmit).toHaveBeenCalledWith(
         expect.objectContaining({
           title: 'Prayer Night',
-          starts_at: '2026-12-25T18:00:00Z',
-          ends_at: '2026-12-25T20:00:00Z',
-          qr_opens_at: '2026-12-25T17:00:00Z',
-          qr_closes_at: '2026-12-25T19:30:00Z',
+          starts_at: '2026-12-25T18:00:00.000Z',
+          ends_at: '2026-12-25T20:00:00.000Z',
+          qr_opens_at: '2026-12-25T17:00:00.000Z',
+          qr_closes_at: '2026-12-25T19:30:00.000Z',
           reminder_offsets_minutes: [1440],
         })
       );
     });
+  });
+
+  it('sends picked local times as UTC, so a mixed form keeps one consistent window', async () => {
+    const onSubmit = jest.fn().mockResolvedValue(undefined);
+    const view = render(
+      <EventEditor
+        initial={{ title: 'Prayer Night', starts_at: '2026-12-25T15:00:00Z', ends_at: '2026-12-25T17:00:00Z' }}
+        onSubmit={onSubmit}
+      />
+    );
+    // Jest runs in Addis Ababa time (see tests/global-setup.js), three hours ahead of UTC.
+    expect(new Date('2026-12-25T19:00').toISOString()).toBe('2026-12-25T16:00:00.000Z');
+    fireEvent.changeText(view.getByLabelText('Starts'), '2026-12-25T19:00');
+
+    fireEvent.press(view.getByText('Save'));
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ starts_at: '2026-12-25T16:00:00.000Z', ends_at: '2026-12-25T17:00:00.000Z' })
+      )
+    );
   });
 
   it('allows toggling multiple reminder presets', async () => {

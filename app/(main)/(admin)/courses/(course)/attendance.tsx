@@ -13,10 +13,13 @@ import { useAdminCourse } from '@/contexts/AdminCourseContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { getCourseOfferings, getOfferingSchedule } from '@/services/courses';
+import { canManageCourses, isStaffRole } from '@/utils/staff-access';
 
 export default function AdminCourseAttendance() {
   const { colors, spacing } = useThemeTokens();
-  const { token, isAdmin } = useAuth();
+  const { token, isAdmin, user } = useAuth();
+  // QR moderators can show the QR code, but the backend keeps the weekly schedule from them.
+  const canSeeSchedule = canManageCourses(user?.role);
   const { courseId } = useAdminCourse();
   const [offerings, setOfferings] = useState<any[]>([]);
   const [offeringsLoading, setOfferingsLoading] = useState(false);
@@ -73,17 +76,17 @@ export default function AdminCourseAttendance() {
   }, [loadOfferings]);
 
   useEffect(() => {
-    if (!offeringId) return;
+    if (!offeringId || !canSeeSchedule) return;
     void loadSchedule(offeringId);
-  }, [offeringId, loadSchedule]);
+  }, [offeringId, loadSchedule, canSeeSchedule]);
 
-  if (!isAdmin) {
+  if (!isStaffRole(user?.role)) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', padding: horizontalPad, backgroundColor: colors.bg }}>
         <EmptyState
           icon="lock-closed-outline"
-          title="Admin only"
-          description="Only administrators can manage course attendance."
+          title="Restricted"
+          description="Only staff can manage course attendance."
         />
       </View>
     );
@@ -99,7 +102,7 @@ export default function AdminCourseAttendance() {
           refreshing={offeringsLoading && offeringsLoaded}
           onRefresh={() => {
             void loadOfferings();
-            if (offeringId) void loadSchedule(offeringId);
+            if (offeringId && canSeeSchedule) void loadSchedule(offeringId);
           }}
           tintColor={colors.primary}
           colors={[colors.primary]}
@@ -121,7 +124,11 @@ export default function AdminCourseAttendance() {
         <EmptyState
           icon="calendar-outline"
           title="No offerings yet"
-          description="Create an offering in the Overview tab before taking attendance."
+          description={
+            canSeeSchedule
+              ? 'Create an offering in the Overview tab before taking attendance.'
+              : 'An admin or course manager needs to add an offering to this course first.'
+          }
         />
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -199,12 +206,15 @@ export default function AdminCourseAttendance() {
         {offeringId ? (
           <Button title="Generate Offering QR" variant="outline" onPress={() => setShowQR(true)} />
         ) : null}
-        <Button
-          title="Manual Attendance"
-          variant="outline"
-          onPress={() => setShowManual(true)}
-          disabled={!offeringId}
-        />
+        {/* Marking by hand needs the student list, which only admins can read. */}
+        {isAdmin ? (
+          <Button
+            title="Manual Attendance"
+            variant="outline"
+            onPress={() => setShowManual(true)}
+            disabled={!offeringId}
+          />
+        ) : null}
       </View>
 
       {scheduleLoading ? (

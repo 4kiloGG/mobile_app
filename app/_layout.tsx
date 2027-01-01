@@ -2,12 +2,11 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import React from 'react';
 import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
-import { Stack, usePathname } from 'expo-router';
+import { Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 import { AuthContext, AuthProvider } from '../contexts/AuthContext';
-import { NotificationPreferencesProvider } from '@/contexts/NotificationPreferencesContext';
 import { ThemeProvider as AppThemeProvider } from '../contexts/ThemeContext';
 import { NotificationProvider } from '../contexts/NotificationContext';
 import { ExpoNotificationProvider } from '../contexts/ExpoNotificationContext';
@@ -25,11 +24,6 @@ export {
   // Catch any errors thrown by the Layout component.
   ErrorBoundary,
 } from 'expo-router';
-
-export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
-  initialRouteName: '(tabs)',
-};
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -68,7 +62,6 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <AppThemeProvider>
-       <NotificationPreferencesProvider>
         <NotificationProvider>
           <ExpoNotificationProvider>
             <ToastProvider>
@@ -78,7 +71,6 @@ export default function RootLayout() {
             </ToastProvider>
           </ExpoNotificationProvider>
         </NotificationProvider>
-       </NotificationPreferencesProvider> 
       </AppThemeProvider>
     </AuthProvider>
   );
@@ -94,15 +86,15 @@ function RootLayoutNav() {
   // Central guard handles all routing decisions including welcome screen exposure
   useAuthGate();
   const { loading, status, isAuthenticated, profileError, retryProfile, signOut } = useAuth();
-  const pathname = usePathname();
+  // Paths drop group names, so Home and the welcome screen are both '/'. Segments tell them apart.
+  const [group] = useSegments() as string[];
   const fade = React.useRef(new Animated.Value(0)).current;
 
   const shouldGate = React.useMemo(() => {
     if (loading) return true;
-    if (!pathname) return true;
-    const onAuthStack = pathname.startsWith('/(auth)');
-    const onMainStack = pathname.startsWith('/(main)');
-    const onRoot = pathname === '/' || pathname === '';
+    const onAuthStack = group === '(auth)';
+    const onMainStack = group === '(main)';
+    const onRoot = group === undefined;
     if (status === 'authenticated') {
       if (onAuthStack || onRoot) return true;
       // Prevent flicker when redirecting away from auth before router updates
@@ -112,7 +104,7 @@ function RootLayoutNav() {
       return true;
     }
     return false;
-  }, [loading, pathname, status, isAuthenticated]);
+  }, [loading, group, status, isAuthenticated]);
   
   React.useEffect(() => {
     if (shouldGate) {

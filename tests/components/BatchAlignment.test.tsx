@@ -13,6 +13,10 @@ jest.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ user: { token: 'admin-tok' } }),
 }));
 
+jest.mock('@/contexts/ThemeContext', () => ({
+  useThemeTokens: () => ({ colors: {}, radii: {}, shadows: {}, spacing: {} }),
+}));
+
 jest.mock('@/components/primitives/Card', () => ({
   Card: ({ children }: any) => children,
 }));

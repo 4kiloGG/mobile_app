@@ -14,8 +14,6 @@ interface WeekBrowserProps {
   onResourcePress?: (payload: WeekBrowserResourceSelection) => void;
   onQuizPress?: (weekId: string) => void;
   showWeekSwitcher?: boolean;
-  showDeadlineBanner?: boolean;
-  onResetDeadlinesPress?: () => void;
   /** When true, only the active week is rendered (Coursera-style single week view). */
   isolateActiveWeek?: boolean;
 }
@@ -36,14 +34,11 @@ export default function WeekBrowser({
   onResourcePress,
   onQuizPress,
   showWeekSwitcher = true,
-  showDeadlineBanner = true,
-  onResetDeadlinesPress,
   isolateActiveWeek = false,
 }: WeekBrowserProps) {
   const { colors } = useThemeTokens();
   const [expandedWeekId, setExpandedWeekId] = useState<string | null>(() => modules[0]?.week.id ?? null);
   const [expandedSessions, setExpandedSessions] = useState<SessionExpansionState>({});
-  const [hideDeadlineBanner, setHideDeadlineBanner] = useState(false);
 
   useEffect(() => {
     if (!modules.length) {
@@ -105,22 +100,6 @@ export default function WeekBrowser({
           activeWeekId={expandedWeekId}
           onChange={(id) => setExpandedWeekId(id)}
         />
-      ) : null}
-
-      {showDeadlineBanner && !hideDeadlineBanner ? (
-        <View style={{ borderWidth: 1, borderColor: colors.borderSubtle, borderRadius: 12, overflow: 'hidden' }}>
-          <View style={{ padding: 12, backgroundColor: colors.surfaceAlt, borderBottomWidth: 1, borderBottomColor: colors.borderSubtle }}>
-            <Text style={{ color: colors.textMuted }}>
-              Don’t let the great things you learned fade away! Reset your deadlines and complete your assignments every week.
-            </Text>
-          </View>
-          <TouchableOpacity
-            onPress={onResetDeadlinesPress ?? (() => setHideDeadlineBanner(true))}
-            style={{ padding: 12, alignItems: 'center', backgroundColor: colors.accent }}
-          >
-            <Text style={{ color: colors.bg, fontWeight: '700' }}>Reset My Deadlines</Text>
-          </TouchableOpacity>
-        </View>
       ) : null}
 
       {(isolateActiveWeek && expandedWeekId ? modules.filter((m) => m.week.id === expandedWeekId) : modules).map((module) => {

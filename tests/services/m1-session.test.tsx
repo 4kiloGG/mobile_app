@@ -71,6 +71,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { _bindAuthAccess, apiGet, getApiBaseUrl } from '../../services/api/client';
 import { AuthProvider, useAuth } from '../../contexts/AuthContext';
 import { getQueryClient } from '../../services/cache/queryClient';
+import { expoPushService } from '../../services/expo-push';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -370,6 +371,49 @@ describe('sign-out through AuthContext', () => {
     expect(result.current.token).toBeNull();
     // Cache is empty.
     expect(getQueryClient().getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it('still signs out when the push unregister request never answers', async () => {
+    (expoPushService.unregisterDevice as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(freshQueryClient()) });
+
+    jest.useFakeTimers();
+    try {
+      let done = false;
+      await act(async () => {
+        void result.current.signOut().then(() => { done = true; });
+        await jest.advanceTimersByTimeAsync(3000);
+      });
+      expect(done).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(result.current.status).toBe('unauthenticated');
+  });
+});
+
+describe('refresh that outlives its session', () => {
+  it('is discarded when another account signed in meanwhile', async () => {
+    const onTokens = jest.fn();
+    const onInvalid = jest.fn();
+    let session = { token: 'a-old', refreshToken: 'refresh-a' };
+    _bindAuthAccess(() => ({ ...session, onTokens, onInvalid }));
+
+    let answerRefresh!: (r: Response) => void;
+    mockFetch.mockImplementation(async (url: string) =>
+      url.endsWith('/auth/refresh')
+        ? new Promise<Response>(resolve => { answerRefresh = resolve; })
+        : response401(),
+    );
+
+    const pending = apiGet('/profile/me', 'a-old').catch(e => e);
+    await waitFor(() => expect(answerRefresh).toBeDefined());
+    session = { token: 'b', refreshToken: 'refresh-b' };
+    answerRefresh(jsonResponse({ access_token: 'a-new', refresh_token: 'refresh-a2' }));
+
+    expect(await pending).toMatchObject({ status: 401 });
+    expect(onTokens).not.toHaveBeenCalled(); // account A is not restored
+    expect(onInvalid).not.toHaveBeenCalled(); // and account B is not signed out
   });
 });
 

@@ -10,6 +10,8 @@ export const attendanceCreateQRRequestSchema = z.object({
 export const attendanceResponseSchema = z.object({
   id: z.string(),
   student_id: z.string(),
+  student_name: z.string().nullable().optional(),
+  member_id: z.string().nullable().optional(),
   course_id: z.string().nullable().optional(),
   course_offering_id: z.string().nullable().optional(),
   week_id: z.string().nullable().optional(),

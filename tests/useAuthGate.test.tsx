@@ -45,6 +45,20 @@ describe('useAuthGate', () => {
     expect(mockReplace).toHaveBeenCalledWith('/(auth)/login');
   });
 
+  test('unauthenticated user can see the welcome screen', () => {
+    mockSegments = [];
+    mockPathname = '/';
+    renderWithAuth({ token: null, user: null, loading: false, ...baseAuth });
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  test('signed-in user on Home is left alone, although its path is also /', () => {
+    mockSegments = ['(main)'];
+    mockPathname = '/';
+    renderWithAuth({ token: 't', user: { id: 'u', token: 't', profileComplete: true }, loading: false, ...baseAuth });
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
   test('incomplete profile user on main route should redirect to onboarding', () => {
     renderWithAuth({ token: 't', user: { id: 'u', token: 't', profileComplete: false }, loading: false, ...baseAuth });
     expect(mockReplace).toHaveBeenCalledWith('/(onboarding)/complete-profile');

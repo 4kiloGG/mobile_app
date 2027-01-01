@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, TextInput, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, ScrollView, Pressable, ActivityIndicator, RefreshControl } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { LoadError } from '@/components/composite/LoadError';
 import Card from '@/components/primitives/Card';
+import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
+import { SearchBar } from '@/components/primitives/SearchBar';
 import Skeleton from '@/components/primitives/Skeleton';
 import { Typography } from '@/components/primitives/Typography';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,24 +30,25 @@ export function ResourceList({ type, title, path }: ResourceListProps) {
   const { items, loading, refreshing, loadingMore, error, hasMore, isEmpty, refresh, loadMore } = useResources(type, search);
 
   return (
-    <ScrollView style={{ flex:1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal:20, paddingTop:56, paddingBottom:72 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
-      <View className="flex-row items-center justify-between mb-6">
-        <Typography variant="headingLg" className="font-inter-semibold">{title}</Typography>
-        {isAdmin && (
-          <Pressable onPress={() => router.push(`${path}/new` as any)}>
-            <Typography className="text-blue-500">Add</Typography>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ProfessionalHeader
+        title={title}
+        icon="library-outline"
+        onBack={() => router.back()}
+        rightActions={isAdmin ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Add to ${title}`}
+            onPress={() => router.push(`${path}/new` as any)}
+            style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Ionicons name="add" size={26} color="#FFFFFF" />
           </Pressable>
-        )}
-      </View>
-
-      <TextInput
-        placeholder="Search by title"
-        placeholderTextColor={colors.forest || '#9CA3AF'}
-        value={query}
-        onChangeText={setQuery}
-        style={{ borderWidth:1, borderColor: colors.forest || '#E5E7EB', borderRadius:8, padding:12, backgroundColor: colors.surface || '#fff', color: colors.forest || '#111', marginBottom:12 }}
+        ) : undefined}
       />
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
+      <SearchBar placeholder="Search by title" accessibilityLabel={`Search ${title}`} value={query} onChangeText={setQuery} style={{ marginBottom: 12 }} />
 
       {loading ? (
         <View>
@@ -57,7 +61,7 @@ export function ResourceList({ type, title, path }: ResourceListProps) {
       {error ? <LoadError message={error.message} onRetry={items.length > 0 && hasMore ? loadMore : refresh} /> : null}
 
       {isEmpty ? (
-        <Typography className="mt-10 text-center text-muted-foreground">No resources found.</Typography>
+        <Typography variant="bodySmMuted" className="mt-10 text-center">No resources found.</Typography>
       ) : null}
 
       {items.map((it) => (
@@ -71,7 +75,7 @@ export function ResourceList({ type, title, path }: ResourceListProps) {
             </View>
             {isAdmin && (
               <Pressable onPress={() => router.push(`${path}/${it.id}/edit` as any)}>
-                <Typography className="text-blue-500">Edit</Typography>
+                <Typography variant="bodySm" style={{ color: colors.primary }}>Edit</Typography>
               </Pressable>
             )}
           </View>
@@ -80,10 +84,11 @@ export function ResourceList({ type, title, path }: ResourceListProps) {
       ))}
 
       {hasMore && !error ? (
-        <Pressable onPress={loadMore} style={{ paddingVertical:12, alignItems:'center', borderRadius:8, borderWidth:1, borderColor: colors.forest || '#E5E7EB' }}>
-          {loadingMore ? <ActivityIndicator color={colors.forest || '#111'} /> : <Typography>Load more</Typography>}
+        <Pressable onPress={loadMore} style={{ paddingVertical:12, alignItems:'center', borderRadius:8, borderWidth:1, borderColor: colors.borderSubtle }}>
+          {loadingMore ? <ActivityIndicator color={colors.primary} /> : <Typography>Load more</Typography>}
         </Pressable>
       ) : null}
     </ScrollView>
+    </View>
   );
 }

@@ -30,7 +30,7 @@ export const EventPill: React.FC<Props> = ({
 }) => {
   const { colors } = useThemeTokens();
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  const time = new Date(starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const time = new Date(starts_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
   const handlePressIn = () => {
     Animated.spring(scaleAnim, {

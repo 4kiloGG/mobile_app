@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { useRouter, useSegments, usePathname } from 'expo-router';
+import { useEffect } from 'react';
+import { useRouter, useSegments } from 'expo-router';
 import { useAuth } from '../contexts/AuthContext';
 
 /**
@@ -8,11 +8,8 @@ import { useAuth } from '../contexts/AuthContext';
  */
 export function useAuthGate() {
   const { user, loading, token } = useAuth() as any; // token included in context
-  const segments = useSegments();
-  const pathname = usePathname();
+  const segments = useSegments() as string[];
   const router = useRouter();
-
-  const lastRedirect = useRef<string | null>(null);
 
   useEffect(() => {
     if (loading) return; // wait hydration
@@ -27,18 +24,12 @@ export function useAuthGate() {
 
     const isAuthRoute = authRoutes.has(primary);
     const isOnboardingRoute = onboardingRoutes.has(primary);
-    const isMainRoute = !isAuthRoute && !isOnboardingRoute; // heuristic
-
-    // Normalize path (treat /index as parent route for comparison)
-    const normalize = (p: string) => p.replace(/\/index$/, '');
-    const current = normalize(pathname);
-
-  // Typed target limited to known route literal strings to satisfy expo-router Href types
-  let target: '/(auth)/login' | '/(onboarding)/complete-profile' | '/(main)' | null = null;
+    // The welcome screen is the only route outside a group.
+    const isWelcome = segments.length === 0;
 
     if (!user) {
       // If we have a token but user not hydrated yet, defer redirect to prevent flicker.
-      if (!token && !isAuthRoute) {
+      if (!token && !isAuthRoute && !isWelcome) {
         router.replace('/(auth)/login');
       }
       return;
@@ -57,7 +48,7 @@ export function useAuthGate() {
 
       if (accountStatus === 'graduated') {
         // Graduated accounts are read-only and skip onboarding.
-        if (isAuthRoute || isOnboardingRoute || pathname === '/') {
+        if (isAuthRoute || isOnboardingRoute || isWelcome) {
           router.replace('/(main)');
         }
         return;
@@ -71,12 +62,12 @@ export function useAuthGate() {
         return;
       } else {
         // User is fully set up, redirect away from auth screens
-        if (isAuthRoute || isOnboardingRoute || pathname === '/') {
+        if (isAuthRoute || isOnboardingRoute || isWelcome) {
           router.replace('/(main)');
         }
       }
     }
-  }, [user, token, loading, segments, pathname, router]);
+  }, [user, token, loading, segments, router]);
 }
 
 export default useAuthGate;

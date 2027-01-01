@@ -235,7 +235,7 @@ export default function CommunityScreen() {
           icon="add"
           accessibilityLabel={activeTab === 'blog' ? 'Write blog post' : 'Start forum discussion'}
           onPress={activeTab === 'blog' ? handleCreateBlogPost : handleCreateForumPost}
-          position={{ right: 20, bottom: 100 }}
+          position={{ right: 20, bottom: 20 }}
         />
       )}
     </View>

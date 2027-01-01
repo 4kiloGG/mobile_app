@@ -24,6 +24,7 @@ import { eventKeys } from '@/services/cache/keys-events';
 import { invalidateEventDeleteInClient, invalidateEventsInClient } from '@/services/cache/invalidate-events';
 import { isEventStaff } from '@/utils/attendance-permissions';
 import { errorMessage } from '@/utils/error-message';
+import { canShowEventQr } from '@/utils/staff-access';
 
 const gradientColors = [
   ['#667eea', '#764ba2'] as const,
@@ -315,6 +316,8 @@ export default function EventDetailScreen() {
             This event may have been removed or doesn't exist.
           </Typography>
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
             onPress={handleBack}
             style={{
               backgroundColor: colors.primary,
@@ -420,6 +423,8 @@ export default function EventDetailScreen() {
           marginBottom: 20,
         }}>
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
             onPress={handleBack}
             style={{
               width: 40,
@@ -448,23 +453,29 @@ export default function EventDetailScreen() {
               <Ionicons name="share-outline" size={20} color="white" />
             </Pressable>
             
+            {canShowEventQr(user?.role) ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Show check-in QR code"
+                onPress={() => setShowQRGenerator(true)}
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  backgroundColor: 'rgba(34,197,94,0.8)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="qr-code-outline" size={20} color="white" />
+              </Pressable>
+            ) : null}
+
             {isAdmin && (
               <>
                 <Pressable
-                  onPress={() => setShowQRGenerator(true)}
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 20,
-                    backgroundColor: 'rgba(34,197,94,0.8)',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Ionicons name="qr-code-outline" size={20} color="white" />
-                </Pressable>
-                
-                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Mark attendance by hand"
                   onPress={() => setShowManualAttendance(true)}
                   style={{
                     width: 40,

@@ -9,6 +9,7 @@ import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
 import { Typography } from '@/components/primitives/Typography';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { isStaffRole } from '@/utils/staff-access';
 
 interface MenuItem {
   key: string;
@@ -20,13 +21,11 @@ interface MenuItem {
   accent?: string;
 }
 
-const STAFF_ROLES = new Set(['admin', 'course_manager', 'qr-moderator']);
-
 export default function MoreScreen() {
   const { colors, spacing } = useThemeTokens();
   const { user, isAdmin } = useAuth();
   const router = useRouter();
-  const canOpenAdmin = isAdmin || (user?.role ? STAFF_ROLES.has(user.role) : false);
+  const canOpenAdmin = isStaffRole(user?.role);
 
   const items: MenuItem[] = [
     ...(canOpenAdmin
@@ -34,7 +33,7 @@ export default function MoreScreen() {
           {
             key: 'admin',
             title: 'Admin Dashboard',
-            subtitle: 'Approvals, courses, families, events & reports',
+            subtitle: isAdmin ? 'Approvals, courses, families, events & reports' : 'Courses and attendance',
             icon: 'shield-checkmark-outline' as const,
             route: '/(main)/(admin)',
             accent: colors.statusError,

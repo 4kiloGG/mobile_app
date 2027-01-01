@@ -22,6 +22,7 @@ export default function CourseTabsLayout() {
         onBack={() => router.back()}
       />
       <TopTabs
+        backBehavior="none"
         screenOptions={{
           tabBarStyle: {
             backgroundColor: colors.bg,

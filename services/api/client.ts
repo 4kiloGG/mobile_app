@@ -127,6 +127,7 @@ function normalizeError(input: any, status?: number): ApiErrorShape {
     }
 
     const friendlyMap: Record<string, string> = {
+      'invalid email or password.': 'Wrong email or password.',
       '401': 'Please sign in again.',
       '429': 'Too many requests, slow down.',
       'announcement not found': 'Announcement no longer exists.',
@@ -173,7 +174,7 @@ function normalizeError(input: any, status?: number): ApiErrorShape {
       };
     }
 
-    const friendly = friendlyMap[code] || (lower ? friendlyMap[lower] : undefined);
+    const friendly = (lower ? friendlyMap[lower] : undefined) || friendlyMap[code];
     const message = friendly || trimmed || 'Unknown error';
     const validationErrors = Array.isArray((input as any).detail) ? (input as any).detail : undefined;
     return { code, message, status, meta: validationErrors ? { validationErrors } : undefined };
@@ -196,29 +197,34 @@ export function _bindAuthAccess(fn: AuthAccessor) { getAuth = fn; }
 // M1: coalesce parallel 401 refreshes — when multiple inflight requests all get
 // 401 at the same time, only one refresh call goes to the server; the rest
 // wait for the same promise and all retry with the new access token.
-let inflightRefresh: Promise<RefreshResult> | null = null;
+// The promise belongs to one refresh token, so another account never waits on it.
+let inflightRefresh: { refreshToken: string; promise: Promise<RefreshResult> } | null = null;
 
 type RefreshResult =
   | { kind: 'ok'; accessToken: string }
   | { kind: 'inactive'; status: InactiveAccountStatus }
+  /** The user signed out or switched account while the refresh was running. */
+  | { kind: 'stale' }
   | { kind: 'failed' };
 
 export async function attemptRefreshOnce(): Promise<RefreshResult> {
-  // M1: if a refresh is already in flight, reuse its result instead of sending
-  // a second refresh request to the server.
-  if (inflightRefresh) return inflightRefresh;
-
   const auth = getAuth();
   if (!auth || !auth.refreshToken) return { kind: 'failed' };
+  const { refreshToken } = auth;
 
-  inflightRefresh = (async (): Promise<RefreshResult> => {
+  // M1: if a refresh is already in flight for this session, reuse its result instead
+  // of sending a second refresh request to the server.
+  if (inflightRefresh?.refreshToken === refreshToken) return inflightRefresh.promise;
+
+  const promise = (async (): Promise<RefreshResult> => {
     try {
       const res = await fetch(buildUrl('/auth/refresh'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ refresh_token: auth.refreshToken }),
+        body: JSON.stringify({ refresh_token: refreshToken }),
       });
       const data = await parseJSON(res);
+      if (getAuth()?.refreshToken !== refreshToken) return { kind: 'stale' };
       if (!res.ok) {
         if (res.status === 403) {
           const inactiveStatus = detectInactiveStatus(data, res.status) ?? 'inactive';
@@ -236,10 +242,12 @@ export async function attemptRefreshOnce(): Promise<RefreshResult> {
     }
   })();
 
+  const current = { refreshToken, promise };
+  inflightRefresh = current;
   try {
-    return await inflightRefresh;
+    return await promise;
   } finally {
-    inflightRefresh = null;
+    if (inflightRefresh === current) inflightRefresh = null;
   }
 }
 
@@ -279,7 +287,7 @@ export async function apiRequest<T = any>(path: string, options: RequestInit & {
         if (refreshed.kind === 'ok') {
           return apiRequest<T>(path, { ...options, token: refreshed.accessToken, _retried: true });
         }
-        if (refreshed.kind === 'inactive') {
+        if (refreshed.kind === 'inactive' || refreshed.kind === 'stale') {
           throw normalizeError(data, res.status);
         }
       }
@@ -329,7 +337,7 @@ export async function apiUpload<T = any>(path: string, form: FormData, token?: s
         if (refreshed.kind === 'ok') {
           return apiUpload<T>(path, form, refreshed.accessToken, true);
         }
-        if (refreshed.kind === 'inactive') {
+        if (refreshed.kind === 'inactive' || refreshed.kind === 'stale') {
           throw normalizeError(data, res.status);
         }
       }

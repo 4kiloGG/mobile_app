@@ -1,7 +1,9 @@
 import React, { useState, useCallback } from 'react';
-import { View, TextInput, ScrollView, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, TextInput, ScrollView } from 'react-native';
 import { Typography } from '@/components/primitives/Typography';
+import Button from '@/components/primitives/Button';
 import { useAuth } from '@/contexts/AuthContext';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 import { createForumPost } from '@/services/forum/mutations';
 import type { ForumPost } from '@/schemas/forum/post';
 import MarkdownEditor from '@/components/primitives/MarkdownEditor';
@@ -14,6 +16,17 @@ interface Props {
 
 export const ForumPostComposer: React.FC<Props> = ({ onCreated, category: propCategory, tags: propTags }) => {
   const { token, isAuthenticated } = useAuth();
+  const { colors } = useThemeTokens();
+  const inputStyle = {
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
+    color: colors.charcoal,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
+  };
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
@@ -42,18 +55,13 @@ export const ForumPostComposer: React.FC<Props> = ({ onCreated, category: propCa
   return (
     <ScrollView contentContainerStyle={{ padding:16 }} keyboardShouldPersistTaps="handled">
       <Typography variant="headingSm" className="mb-4">New Discussion</Typography>
-      <TextInput value={title} onChangeText={setTitle} placeholder="Title" className="mb-3 border border-gray-300 rounded-md px-3 py-2" />
+      <TextInput value={title} onChangeText={setTitle} placeholder="Title" style={inputStyle} placeholderTextColor={colors.textPlaceholder} />
       <MarkdownEditor value={body} onChange={setBody} placeholder="Details (markdown supported)" />
       {!propCategory && (
-  <TextInput value={category} onChangeText={setCategory} placeholder="Category (general/spiritual/academic/help/course/resource)" className="mb-3 border border-gray-300 rounded-md px-3 py-2" />
+  <TextInput value={category} onChangeText={setCategory} placeholder="Category (general/spiritual/academic/help/course/resource)" style={inputStyle} placeholderTextColor={colors.textPlaceholder} />
       )}
       {error && <Typography variant="bodySmMuted" className="text-red-500 mb-2">{error}</Typography>}
-      <View className="flex-row items-center">
-        <TouchableOpacity disabled={!canSave || saving} onPress={onSubmit} className={`px-4 py-2 rounded-md ${canSave ? 'bg-primary' : 'bg-gray-400'}`}> 
-          <Typography className="text-white">Post</Typography>
-        </TouchableOpacity>
-        {saving && <ActivityIndicator className="ml-3" />}
-      </View>
+      <Button title="Post" onPress={onSubmit} loading={saving} disabled={!canSave || saving} />
     </ScrollView>
   );
 };

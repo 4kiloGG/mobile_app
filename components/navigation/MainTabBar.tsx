@@ -39,11 +39,11 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
 
   return (
     <View
-      pointerEvents="box-none"
       style={[
         styles.wrapper,
         {
           paddingBottom: Math.max(insets.bottom, 8),
+          backgroundColor: colors.bg,
         },
       ]}
     >
@@ -128,10 +128,7 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
 
 const styles = StyleSheet.create({
   wrapper: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    paddingTop: 4,
     paddingHorizontal: 12,
     alignItems: 'center',
   },

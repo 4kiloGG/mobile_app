@@ -19,13 +19,18 @@ interface Props {
   mode?: 'datetime' | 'date' | 'time';
 }
 
+/** Stored times come back in UTC with seconds; the field shows them as local time. */
+function toFieldText(value: string): string {
+  return /(Z|[+-]\d{2}:?\d{2})$/.test(value) && !isNaN(new Date(value).getTime()) ? toLocalISOString(new Date(value)) : value;
+}
+
 // Unified cross-platform date-time input: text field (editable) + native picker on press.
 export const DateTimeField: React.FC<Props> = ({ label, value, onChange, minimumDate, maximumDate, required, error, disabled, mode = 'datetime' }) => {
   const [showPicker, setShowPicker] = useState(false); // iOS unified / Android single picker visible flag
   const [androidPhase, setAndroidPhase] = useState<'none' | 'date' | 'time'>('none');
-  const [internal, setInternal] = useState(value);
+  const [internal, setInternal] = useState(() => toFieldText(value));
   useEffect(() => {
-    setInternal(value);
+    setInternal(toFieldText(value));
   }, [value]);
   const outline = useColor('outline').color;
   const surface = useColor('surface').color;
@@ -82,7 +87,7 @@ export const DateTimeField: React.FC<Props> = ({ label, value, onChange, minimum
           }}
           placeholder="YYYY-MM-DDTHH:MM"
           editable={!disabled}
-          style={{ backgroundColor: surface, borderColor: error ? danger : outline, borderWidth:1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: text }}
+          style={{ backgroundColor: surface, borderColor: error ? danger : outline, borderWidth:1, borderRadius: 12, paddingLeft: 14, paddingRight: 56, paddingVertical: 12, fontSize: 14, color: text }}
           keyboardType="default"
         />
       </Pressable>

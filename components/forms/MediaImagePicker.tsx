@@ -5,6 +5,7 @@ import { Typography } from '../primitives/Typography';
 import Button from '../primitives/Button';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiUpload } from '../../services/api/client';
+import { useThemeTokens } from '@/contexts/ThemeContext';
 
 interface PickedImage { path: string; url: string; alt?: string | null }
 
@@ -18,6 +19,7 @@ interface Props {
 
 export const MediaImagePicker: React.FC<Props> = ({ entity, entityId, value, onChange, maxSizeMB = 6 }) => {
   const { token } = useAuth();
+  const { colors } = useThemeTokens();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,7 +69,7 @@ export const MediaImagePicker: React.FC<Props> = ({ entity, entityId, value, onC
       {value?.url ? (
         <Image source={{ uri: value.url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 8 }} />
       ) : (
-        <View className="w-full aspect-video bg-surface/60 rounded-md items-center justify-center">
+        <View className="w-full aspect-video rounded-md items-center justify-center" style={{ backgroundColor: colors.surfaceAlt }}>
           <Typography variant="bodySmMuted">No image selected</Typography>
         </View>
       )}

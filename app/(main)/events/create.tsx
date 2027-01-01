@@ -101,6 +101,8 @@ export default function CreateEventScreen() {
           marginBottom: 20,
         }}>
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
             onPress={handleBack}
             style={{
               width: 40,

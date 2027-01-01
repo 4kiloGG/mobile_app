@@ -10,8 +10,10 @@ import Card from '@/components/primitives/Card';
 import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
 import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useAdminStats } from '@/hooks/useAdminStats';
 import { spacing } from '@/theme/spacing';
+import { canOpenAdminSection } from '@/utils/staff-access';
 
 interface AdminTile {
   key: string;
@@ -39,7 +41,7 @@ const ADMIN_TILES: AdminTile[] = [
   {
     key: 'courses',
     title: 'Course Manager',
-    subtitle: 'Create courses, enroll students, quizzes & recordings.',
+    subtitle: 'Courses, attendance QR codes, quizzes & recordings.',
     icon: 'school-outline',
     route: '/(main)/(admin)/courses',
   },
@@ -125,7 +127,9 @@ const ADMIN_TILES: AdminTile[] = [
 export default function AdminDashboard() {
   const { colors } = useThemeTokens();
   const router = useRouter();
+  const { user, isAdmin } = useAuth();
   const stats = useAdminStats();
+  const tiles = ADMIN_TILES.filter(tile => canOpenAdminSection(user?.role, tile.key));
   const value = (count?: number) => count ?? (stats.isPending ? '…' : '—');
   const kpis = [
     { label: 'Pending approvals', value: value(stats.data?.pending_approvals) },
@@ -138,8 +142,8 @@ export default function AdminDashboard() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ProfessionalHeader
-        title="Admin Dashboard"
-        subtitle="Key stats, approvals & fellowship tools"
+        title={isAdmin ? 'Admin Dashboard' : 'Staff Tools'}
+        subtitle={isAdmin ? 'Key stats, approvals & fellowship tools' : 'Courses and attendance'}
         icon="shield-checkmark-outline"
         onBack={typeof router?.back === 'function' ? () => router.back() : undefined}
       />
@@ -161,7 +165,8 @@ export default function AdminDashboard() {
         }
         showsVerticalScrollIndicator={false}
       >
-        {/* KPI strip */}
+        {/* Figures and quick actions are admin only, like the endpoints behind them. */}
+        {isAdmin ? (<>
         <View style={{ flexDirection: 'row', gap: spacing[3], marginBottom: spacing[4], flexWrap: 'wrap' }}>
           {kpis.map(k => (
             <View key={k.label} style={{ flexBasis: '46%', flexGrow: 1 }}>
@@ -180,10 +185,11 @@ export default function AdminDashboard() {
         ) : null}
 
         <QuickActions />
+        </>) : null}
 
         {/* Accessible 2-column tool grid */}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3], marginTop: spacing[5] }}>
-          {ADMIN_TILES.map(tile => (
+          {tiles.map(tile => (
             <View key={tile.key} style={{ flexBasis: '46%', flexGrow: 1 }}>
               <Card padded={false} style={{ overflow: 'hidden' }}>
                 <Pressable
