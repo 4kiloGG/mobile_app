@@ -27,9 +27,10 @@ import {
   getMyFamily,
   listLeaveRequests,
 } from '@/services/families';
+import { answerTone, leaderAnswer } from '@/utils/family-requests';
 
 export default function MyFamilyScreen() {
-  const { token, isGraduated } = useAuth();
+  const { token, user, isGraduated } = useAuth();
   const { colors, spacing } = useThemeTokens();
   const router = useRouter();
 
@@ -139,7 +140,8 @@ export default function MyFamilyScreen() {
     );
   }
 
-  const openReq = (leaveReqs || []).find((r) => !r.resolved_at && !r.cancelled_at);
+  // Leaders and admins also get other people's requests in this list.
+  const openReq = (leaveReqs || []).find((r) => r.requested_by === user?.id && !r.resolved_at && !r.cancelled_at);
 
   async function handleCreate() {
     if (!token) return;
@@ -206,14 +208,16 @@ export default function MyFamilyScreen() {
                   Waiting for approval. You can cancel while it is pending.
                 </Typography>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  <StatusBadge
-                    label={`Father ${openReq.father_approved ? 'approved' : 'pending'}`}
-                    tone={openReq.father_approved ? 'success' : 'neutral'}
-                  />
-                  <StatusBadge
-                    label={`Mother ${openReq.mother_approved ? 'approved' : 'pending'}`}
-                    tone={openReq.mother_approved ? 'success' : 'neutral'}
-                  />
+                  {(['father', 'mother'] as const).map(leader => {
+                    const answer = leaderAnswer(openReq, leader);
+                    return (
+                      <StatusBadge
+                        key={leader}
+                        label={`${leader === 'father' ? 'Father' : 'Mother'} ${answer}`}
+                        tone={answerTone(answer)}
+                      />
+                    );
+                  })}
                   <StatusBadge
                     label={`Admin ${openReq.admin_approved ? 'approved' : 'pending'}`}
                     tone={openReq.admin_approved ? 'success' : 'neutral'}

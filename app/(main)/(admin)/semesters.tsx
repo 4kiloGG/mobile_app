@@ -160,15 +160,19 @@ export default function AdminSemestersScreen() {
           <>
             <Card padded style={{ gap: 10 }}>
               <Typography variant="headingSm">Semester 1</Typography>
+              <Typography variant="bodySmMuted">Starts</Typography>
               <TextInput
-                placeholder="Start date (YYYY-MM-DD)"
+                accessibilityLabel="Start date"
+                placeholder="YYYY-MM-DD"
                 placeholderTextColor={colors.textMuted}
                 value={s1Start}
                 onChangeText={setS1Start}
                 style={inputStyle}
               />
+              <Typography variant="bodySmMuted">Ends</Typography>
               <TextInput
-                placeholder="End date (YYYY-MM-DD)"
+                accessibilityLabel="End date"
+                placeholder="YYYY-MM-DD"
                 placeholderTextColor={colors.textMuted}
                 value={s1End}
                 onChangeText={setS1End}
@@ -179,15 +183,19 @@ export default function AdminSemestersScreen() {
 
             <Card padded style={{ gap: 10 }}>
               <Typography variant="headingSm">Semester 2</Typography>
+              <Typography variant="bodySmMuted">Starts</Typography>
               <TextInput
-                placeholder="Start date (YYYY-MM-DD)"
+                accessibilityLabel="Start date"
+                placeholder="YYYY-MM-DD"
                 placeholderTextColor={colors.textMuted}
                 value={s2Start}
                 onChangeText={setS2Start}
                 style={inputStyle}
               />
+              <Typography variant="bodySmMuted">Ends</Typography>
               <TextInput
-                placeholder="End date (YYYY-MM-DD)"
+                accessibilityLabel="End date"
+                placeholder="YYYY-MM-DD"
                 placeholderTextColor={colors.textMuted}
                 value={s2End}
                 onChangeText={setS2End}

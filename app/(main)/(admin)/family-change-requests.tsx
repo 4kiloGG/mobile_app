@@ -32,6 +32,7 @@ import {
   decideFamilyChangeRequest,
   listAdminFamilyChangeRequests,
 } from '@/services/family-change-requests';
+import { familyWarning } from '@/utils/family-requests';
 
 const FILTERS: Array<{ label: string; value?: FamilyChangeRequestStatus }> = [
   { label: 'Pending', value: 'pending' },
@@ -95,12 +96,11 @@ export default function AdminFamilyChangeRequestsScreen() {
     }
     if (decision === 'approve' && !confirmed) {
       const target = families.find(f => f.id === assigned_family_id);
-      const warningText = item.warnings.length
-        ? `Warnings:\n${item.warnings.map(w => `• ${w}`).join('\n')}`
-        : 'No family leadership warnings were returned.';
+      const from = item.current_family_code ? ` from ${item.current_family_code}` : '';
+      const moves = `Move ${item.student_name || 'the student'}${from} to ${target?.code || 'the selected family'}?`;
       Alert.alert(
         'Confirm family change',
-        `This moves ${item.student_name || 'the student'} from ${item.current_family_code || 'their current family'} to ${target?.code || 'the selected family'}.\n\n${warningText}\n\nContinue?`,
+        [moves, ...item.warnings.map(familyWarning)].join('\n\n'),
         [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Approve & Assign', onPress: () => void handleDecide(item, decision, true) },
@@ -120,7 +120,7 @@ export default function AdminFamilyChangeRequestsScreen() {
       const replyWarnings = Array.isArray(result?.warnings) ? result.warnings : [];
       const baseMsg = decision === 'approve' ? 'Family change approved.' : 'Request rejected.';
       const warningSuffix = replyWarnings.length
-        ? `\n\nWarnings:\n${replyWarnings.map(w => `• ${w}`).join('\n')}`
+        ? `\n\nWarnings:\n${replyWarnings.map(w => `• ${familyWarning(w)}`).join('\n')}`
         : '';
       Alert.alert('Done', `${baseMsg}${warningSuffix}`);
     } catch (e: any) {
@@ -235,7 +235,7 @@ export default function AdminFamilyChangeRequestsScreen() {
                     </Typography>
                     {item.warnings.map((warning, index) => (
                       <Typography key={`${item.id}-warning-${index}`} variant="bodySmMuted">
-                        • {warning}
+                        • {familyWarning(warning)}
                       </Typography>
                     ))}
                   </View>

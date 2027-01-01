@@ -38,7 +38,6 @@ import {
 const targets: { value: BroadcastTargetType; label: string }[] = [
   { value: 'all_users', label: 'All users' },
   { value: 'students', label: 'Students' },
-  { value: 'teachers', label: 'Teachers' },
   { value: 'admins', label: 'Admins' },
   { value: 'active_users', label: 'Active users' },
   { value: 'specific_users', label: 'Specific users' },

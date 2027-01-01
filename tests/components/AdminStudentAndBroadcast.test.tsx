@@ -233,6 +233,10 @@ describe('AdminLeaveRequests warnings', () => {
           family_id: 'fam-1',
           member_id: 'mem-1',
           student_id: 'stu-1',
+          student_name: 'Abel Tadesse',
+          student_member_id: 'GG-2017-0015',
+          family_name: 'F01',
+          father_answered_at: '2026-12-21T10:00:00+00:00',
           requested_by: 'u-1',
           requested_at: '2026-12-20T10:00:00+00:00',
           description: 'Moving out',
@@ -264,7 +268,11 @@ describe('AdminLeaveRequests warnings', () => {
 
     const { getByText } = wrap(<AdminLeaveRequests />);
     await waitFor(() => expect(getByText('Approve')).toBeTruthy());
-    expect(getByText(/family_left_without_father/)).toBeTruthy();
+    expect(getByText('Abel Tadesse')).toBeTruthy();
+    expect(getByText(/GG-2017-0015 · Leaving F01/)).toBeTruthy();
+    expect(getByText(/The family will have no father/)).toBeTruthy();
+    expect(getByText('Father declined')).toBeTruthy();
+    expect(getByText('Mother approved')).toBeTruthy();
 
     fireEvent.press(getByText('Approve'));
     expect(adminDecideLeaveRequest).not.toHaveBeenCalled();
@@ -273,7 +281,24 @@ describe('AdminLeaveRequests warnings', () => {
 
     await waitFor(() => expect(adminDecideLeaveRequest).toHaveBeenCalledTimes(1));
     await waitFor(() =>
-      expect(alertSpy).toHaveBeenCalledWith('Decision saved with warnings', expect.stringContaining('family_left_without_father'))
+      expect(alertSpy).toHaveBeenCalledWith('Decision saved with warnings', expect.stringContaining('The family will have no father'))
+    );
+    alertSpy.mockRestore();
+  });
+
+  it('rejects only after asking, and sends no answer on behalf of the leaders', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    (adminDecideLeaveRequest as jest.Mock).mockResolvedValueOnce({ request: { warnings: [] } });
+    const { getByText, queryByText } = wrap(<AdminLeaveRequests />);
+    await waitFor(() => expect(getByText('Reject')).toBeTruthy());
+    expect(queryByText('Require leaders')).toBeNull();
+
+    fireEvent.press(getByText('Reject'));
+    expect(adminDecideLeaveRequest).not.toHaveBeenCalled();
+    (alertSpy.mock.calls[0][2] as any[])[1].onPress();
+
+    await waitFor(() =>
+      expect(adminDecideLeaveRequest).toHaveBeenCalledWith(expect.anything(), 'leave-12345678', { admin_approved: false })
     );
     alertSpy.mockRestore();
   });
