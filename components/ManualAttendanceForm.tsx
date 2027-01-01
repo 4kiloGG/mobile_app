@@ -423,7 +423,7 @@ export default function ManualAttendanceForm({
           </View>
         </LinearGradient>
 
-        <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+        <ScrollView keyboardShouldPersistTaps="handled" style={styles.content} contentContainerStyle={styles.contentContainer}>
           {results ? (
             <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
               <Text style={[styles.sectionTitle, { color: colors.primary }]}>
@@ -512,7 +512,7 @@ export default function ManualAttendanceForm({
                   {loadingCourses ? (
                     <ActivityIndicator size="small" color={colors.accent} />
                   ) : (
-                    <ScrollView style={styles.targetList} nestedScrollEnabled>
+                    <ScrollView keyboardShouldPersistTaps="handled" style={styles.targetList} nestedScrollEnabled>
                       {courses.map(course => (
                         <Pressable
                           key={course.id}
@@ -555,7 +555,7 @@ export default function ManualAttendanceForm({
                           No offerings found for this course.
                         </Text>
                       ) : (
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                           {offerings.map(o => (
                             <Pressable
                               key={o.id}
@@ -593,7 +593,7 @@ export default function ManualAttendanceForm({
                       No weeks published for this offering yet.
                     </Text>
                   ) : (
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                    <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                       {weeks.map(w => (
                         <Pressable
                           key={w.id}
@@ -622,7 +622,7 @@ export default function ManualAttendanceForm({
                   {loadingEvents ? (
                     <ActivityIndicator size="small" color={colors.accent} />
                   ) : (
-                    <ScrollView style={styles.targetList} nestedScrollEnabled>
+                    <ScrollView keyboardShouldPersistTaps="handled" style={styles.targetList} nestedScrollEnabled>
                       {events.map(event => (
                         <Pressable
                           key={event.id}
@@ -709,7 +709,7 @@ export default function ManualAttendanceForm({
                   {loadingStudents ? (
                     <ActivityIndicator size="small" color={colors.accent} />
                   ) : (
-                    <ScrollView style={styles.studentsList} nestedScrollEnabled>
+                    <ScrollView keyboardShouldPersistTaps="handled" style={styles.studentsList} nestedScrollEnabled>
                       {filteredStudents.map(student => (
                         <Pressable
                           key={student.id}

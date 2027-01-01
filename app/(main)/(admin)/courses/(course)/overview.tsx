@@ -77,6 +77,7 @@ export default function AdminCourseOverview() {
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ padding: horizontalPad, gap: 12, paddingBottom: 48 }}
       showsVerticalScrollIndicator={false}

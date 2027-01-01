@@ -194,6 +194,7 @@ export default function AdminCourseCurriculum() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: horizontalPad, gap: 12, paddingBottom: 48 }}
         showsVerticalScrollIndicator={false}
@@ -228,7 +229,7 @@ export default function AdminCourseCurriculum() {
             description="Create an offering in the Overview tab to manage curriculum."
           />
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {offerings.map(o => {
               const active = o.id === offeringId;
               return (
@@ -305,7 +306,7 @@ export default function AdminCourseCurriculum() {
             <Typography variant="body" style={{ color: colors.charcoal, fontFamily: 'Inter_600SemiBold' }}>
               Weeks
             </Typography>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {weeks.map(w => {
                 const active = w.id === selectedWeekId;
                 const published = !!w.is_published;
@@ -453,7 +454,7 @@ export default function AdminCourseCurriculum() {
               Add Session
             </Typography>
             <Typography variant="bodySmMuted">Choose Chapter</Typography>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
               {chapters.map(ch => {
                 const active = selectedChapterId === ch.id;
                 return (
@@ -640,7 +641,7 @@ export default function AdminCourseCurriculum() {
               Add Block
             </Typography>
             <Typography variant="bodySmMuted">Choose Session</Typography>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
               {(selectedWeekId ? weekSessions[selectedWeekId] || [] : []).map(s => {
                 const active = blockSheetSessionId === s.id;
                 return (

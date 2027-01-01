@@ -133,7 +133,7 @@ export default function ForumEditScreen() {
         }
       />
 
-      <ScrollView 
+      <ScrollView keyboardShouldPersistTaps="handled" 
         style={{ flex: 1 }}
         contentContainerStyle={{ 
           padding: 20,

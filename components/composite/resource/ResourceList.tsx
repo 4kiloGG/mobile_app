@@ -46,7 +46,7 @@ export function ResourceList({ type, title, path }: ResourceListProps) {
           </Pressable>
         ) : undefined}
       />
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+    <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
       <SearchBar placeholder="Search by title" accessibilityLabel={`Search ${title}`} value={query} onChangeText={setQuery} style={{ marginBottom: 12 }} />
 

@@ -204,6 +204,7 @@ export function CommentSystem({ postId, type, title, commentCount }: CommentSyst
 
       {/* Comments list - CORRECTED STRUCTURE HERE */}
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}
         contentContainerStyle={{
           padding: 20,

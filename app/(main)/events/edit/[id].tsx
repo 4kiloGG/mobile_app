@@ -135,6 +135,7 @@ export default function EditEventScreen() {
       />
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}
         contentContainerStyle={{
           padding: 20,

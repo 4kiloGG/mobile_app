@@ -178,6 +178,7 @@ export default function MyFamilyScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {header}
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={members}
         keyExtractor={(item) => `${item.student_id}:${item.role}`}
         contentContainerStyle={{ padding: horizontalPad, paddingBottom: 48 }}

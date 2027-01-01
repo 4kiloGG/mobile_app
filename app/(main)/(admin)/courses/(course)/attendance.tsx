@@ -96,6 +96,7 @@ export default function AdminCourseAttendance() {
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ padding: horizontalPad, gap: 12, paddingBottom: 48 }}
       showsVerticalScrollIndicator={false}
@@ -133,7 +134,7 @@ export default function AdminCourseAttendance() {
           }
         />
       ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {offerings.map(o => {
             const active = o.id === offeringId;
             return (
@@ -169,7 +170,7 @@ export default function AdminCourseAttendance() {
       )}
 
       {offeringId && weeks.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {weeks.map(w => {
             const active = w.id === selectedWeekId;
             return (
