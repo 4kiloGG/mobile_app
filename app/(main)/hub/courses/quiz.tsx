@@ -71,13 +71,14 @@ export default function WeekQuizScreen() {
 
   const { quiz: info, questions, remaining_attempts, max_attempts } = quiz.data;
   const answeredCount = questions.filter(q => isAnswered(answers[q.id])).length;
+  const totalPoints = questions.reduce((sum, q) => sum + q.points, 0);
   const progressPct = questions.length > 0 ? Math.round((answeredCount / questions.length) * 100) : 0;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ProfessionalHeader
         title={info.title}
-        subtitle={`Pass mark: ${info.passing_score} · Attempts left: ${remaining_attempts} of ${max_attempts}`}
+        subtitle={`Pass mark: ${info.passing_score} of ${totalPoints} points · Attempts left: ${remaining_attempts} of ${max_attempts}`}
         icon="help-circle-outline"
         onBack={backHandler}
       />

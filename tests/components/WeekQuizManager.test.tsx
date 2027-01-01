@@ -203,4 +203,20 @@ describe('WeekQuizManager', () => {
 
     alertSpy.mockRestore();
   });
+
+  it('warns when the pass mark is more points than the quiz has', async () => {
+    const question = {
+      id: 'qq1', quiz_id: 'q1', question_type: 'true_false' as const, prompt: 'Is water wet?',
+      options: ['True', 'False'], answer_key: 'True', points: 2, sequence: 1,
+    };
+    jest.mocked(getWeekQuizAdmin).mockResolvedValueOnce({ quiz: { ...baseQuiz, passing_score: 50 }, questions: [question] });
+    const view = render(<WeekQuizManager weekId="w1" weekNumber={1} />);
+    expect(await view.findByText(/Nobody can pass this quiz: it needs 50 points, but the questions add up to 2/)).toBeTruthy();
+
+    view.unmount();
+    jest.mocked(getWeekQuizAdmin).mockResolvedValueOnce({ quiz: { ...baseQuiz, passing_score: 2 }, questions: [question] });
+    const passable = render(<WeekQuizManager weekId="w1" weekNumber={1} />);
+    await passable.findByText('Publish Quiz');
+    expect(passable.queryByText(/Nobody can pass/)).toBeNull();
+  });
 });

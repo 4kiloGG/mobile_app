@@ -96,6 +96,8 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
     void loadQuiz();
   }, [loadQuiz]);
 
+  const totalPoints = data?.questions.reduce((sum, q) => sum + q.points, 0) ?? 0;
+
   const inputStyle = {
     backgroundColor: colors.surfaceAlt,
     borderColor: colors.borderSubtle,
@@ -400,33 +402,42 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
             style={inputStyle}
           />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput
-              accessibilityLabel="Passing score"
-              placeholder="Passing score"
-              keyboardType="number-pad"
-              value={passingScore}
-              onChangeText={setPassingScore}
-              placeholderTextColor={colors.textMuted}
-              style={[inputStyle, { flex: 1 }]}
-            />
-            <TextInput
-              accessibilityLabel="Max attempts"
-              placeholder="Max attempts"
-              keyboardType="number-pad"
-              value={maxAttempts}
-              onChangeText={setMaxAttempts}
-              placeholderTextColor={colors.textMuted}
-              style={[inputStyle, { flex: 1 }]}
-            />
-            <TextInput
-              accessibilityLabel="Time limit minutes"
-              placeholder="Limit (min)"
-              keyboardType="number-pad"
-              value={timeLimit}
-              onChangeText={setTimeLimit}
-              placeholderTextColor={colors.textMuted}
-              style={[inputStyle, { flex: 1 }]}
-            />
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: colors.textMuted, fontSize: 12 }}>Points to pass</Text>
+              <TextInput
+                accessibilityLabel="Passing score"
+                placeholder="Passing score"
+                keyboardType="number-pad"
+                value={passingScore}
+                onChangeText={setPassingScore}
+                placeholderTextColor={colors.textMuted}
+                style={inputStyle}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: colors.textMuted, fontSize: 12 }}>Attempts</Text>
+              <TextInput
+                accessibilityLabel="Max attempts"
+                placeholder="Max attempts"
+                keyboardType="number-pad"
+                value={maxAttempts}
+                onChangeText={setMaxAttempts}
+                placeholderTextColor={colors.textMuted}
+                style={inputStyle}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: colors.textMuted, fontSize: 12 }}>Minutes (optional)</Text>
+              <TextInput
+                accessibilityLabel="Time limit minutes"
+                placeholder="Limit (min)"
+                keyboardType="number-pad"
+                value={timeLimit}
+                onChangeText={setTimeLimit}
+                placeholderTextColor={colors.textMuted}
+                style={inputStyle}
+              />
+            </View>
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button
@@ -447,8 +458,13 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
               <Text style={{ color: colors.textMuted }}>{data.quiz.description}</Text>
             ) : null}
             <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-              {`${data.quiz.published ? 'Published' : 'Draft'} · Pass: ${data.quiz.passing_score} · Max attempts: ${data.quiz.max_attempts}${data.quiz.time_limit_minutes ? ` · ${data.quiz.time_limit_minutes} min` : ''}`}
+              {`${data.quiz.published ? 'Published' : 'Draft'} · Pass: ${data.quiz.passing_score} of ${totalPoints} points · Max attempts: ${data.quiz.max_attempts}${data.quiz.time_limit_minutes ? ` · ${data.quiz.time_limit_minutes} min` : ''}`}
             </Text>
+            {data.questions.length > 0 && data.quiz.passing_score > totalPoints ? (
+              <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 13 }}>
+                {`Nobody can pass this quiz: it needs ${data.quiz.passing_score} points, but the questions add up to ${totalPoints}.`}
+              </Text>
+            ) : null}
           </View>
 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

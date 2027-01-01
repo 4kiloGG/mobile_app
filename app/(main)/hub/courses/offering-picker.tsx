@@ -14,6 +14,7 @@ import { useCourseContext } from '@/contexts/CourseContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { getCourseOfferings } from '@/services/courses';
 import type { CourseOfferingDetail } from '@/services/courses';
+import { formatMeeting } from '@/utils/class-times';
 
 export default function OfferingPickerScreen() {
   const { courseId: courseIdParam } = useLocalSearchParams<{ courseId?: string }>();
@@ -148,7 +149,7 @@ export default function OfferingPickerScreen() {
                     {title}
                   </Typography>
                   <Typography variant="bodySmMuted">
-                    {item.meeting_day} • {item.meeting_time} ({item.timezone})
+                    {formatMeeting(item)}
                   </Typography>
                   {item.cohort ? (
                     <Typography variant="bodySmMuted">Cohort: {item.cohort}</Typography>
