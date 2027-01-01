@@ -15,16 +15,16 @@ export default function AttendedBadge({ compact = false }: { compact?: boolean }
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing[2],
-        backgroundColor: compact ? undefined : colors.accentGreen + '20',
+        backgroundColor: compact ? undefined : colors.successText + '20',
         borderRadius: spacing[3],
         padding: compact ? 0 : spacing[3],
         marginTop: compact ? spacing[2] : 0,
       }}
     >
-      <Ionicons name="checkmark-circle" size={compact ? 14 : 18} color={colors.accentGreen} />
+      <Ionicons name="checkmark-circle" size={compact ? 14 : 18} color={colors.successText} />
       <Typography
         variant={compact ? 'bodyXs' : 'bodySm'}
-        style={{ color: colors.accentGreen, fontFamily: 'Inter_600SemiBold' }}
+        style={{ color: colors.successText, fontFamily: 'Inter_600SemiBold' }}
       >
         Attended
       </Typography>

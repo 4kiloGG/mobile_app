@@ -105,7 +105,7 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
               activeOpacity={0.75}
               style={styles.tabButton}
             >
-              <View style={[styles.iconWrap, isFocused && { backgroundColor: activePillBg }]}>
+              <View style={[styles.iconWrap, { backgroundColor: isFocused ? activePillBg : 'transparent' }]}>
                 <Ionicons name={isFocused ? meta.iconFocused : meta.icon} size={22} color={tint} />
                 {route.name === 'more' ? (
                   <NotificationBadge

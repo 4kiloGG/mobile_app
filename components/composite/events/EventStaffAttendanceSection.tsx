@@ -23,7 +23,7 @@ export default function EventStaffAttendanceSection({ eventId }: EventStaffAtten
       <Typography variant="headingSm">Attendees ({rows.length})</Typography>
 
       {attendees.isLoading ? (
-        <ActivityIndicator size="small" color={colors.accent} />
+        <ActivityIndicator size="small" color={colors.primary} />
       ) : attendees.error ? (
         <View style={{ gap: spacing[1.5] }}>
           <Typography variant="bodySm" style={{ color: colors.danger }}>
@@ -35,7 +35,7 @@ export default function EventStaffAttendanceSection({ eventId }: EventStaffAtten
             onPress={() => void attendees.refetch()}
             style={{ alignSelf: 'flex-start', minHeight: spacing[11], justifyContent: 'center' }}
           >
-            <Typography variant="bodySm" style={{ color: colors.accent, fontWeight: '600' }}>Try again</Typography>
+            <Typography variant="bodySm" style={{ color: colors.primary, fontWeight: '600' }}>Try again</Typography>
           </Pressable>
         </View>
       ) : rows.length === 0 ? (

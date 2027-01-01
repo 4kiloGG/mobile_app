@@ -291,7 +291,7 @@ export default function AttendanceScreen({ onBack }: AttendanceScreenProps) {
               style={styles.successButton}
               onPress={() => setShowSuccess(false)}
             >
-              <Text style={[styles.successButtonText, { color: colors.accent }]}>
+              <Text style={[styles.successButtonText, { color: colors.primary }]}>
                 Done
               </Text>
             </TouchableOpacity>

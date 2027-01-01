@@ -228,7 +228,7 @@ export default function AllocationPreviewScreen(){
           <Typography variant="headingSm" style={{ marginBottom: spacing[2] }}>Preview Result</Typography>
           {preview.warnings?.length > 0 && (
             <Card>
-              {preview.warnings.map((w: string, i: number) => <Typography key={i} variant="bodyXs" style={{ color: colors.accent, marginBottom: 2 }}>{w}</Typography>)}
+              {preview.warnings.map((w: string, i: number) => <Typography key={i} variant="bodyXs" style={{ color: colors.primary, marginBottom: 2 }}>{w}</Typography>)}
             </Card>
           )}
           <Typography variant="bodyXs" style={{ opacity:0.7, marginTop: spacing[2] }}>Families: {preview.families_preview?.length || 0} • Seed: {preview.seed}</Typography>

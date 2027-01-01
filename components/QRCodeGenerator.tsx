@@ -264,7 +264,7 @@ export default function QRCodeGenerator({
       <View style={[styles.container, { backgroundColor: colors.bg }]}>
         <StayAwake />
         <LinearGradient
-          colors={[colors.accent, colors.primaryHover]}
+          colors={[colors.primary, colors.primaryHover]}
           style={styles.header}
         >
           <View style={styles.headerContent}>
@@ -287,11 +287,11 @@ export default function QRCodeGenerator({
         <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
           <Card style={[styles.targetCard, { backgroundColor: colors.surface }]}>
             <View style={styles.targetHeader}>
-              <View style={[styles.iconContainer, { backgroundColor: colors.accentBlue + '20' }]}>
+              <View style={[styles.iconContainer, { backgroundColor: colors.primary + '20' }]}>
                 <Ionicons
                   name={targetType === 'event' ? 'calendar' : 'calendar-outline'}
                   size={20}
-                  color={colors.accentBlue}
+                  color={colors.primary}
                 />
               </View>
               <View style={styles.targetInfo}>
@@ -353,8 +353,8 @@ export default function QRCodeGenerator({
           {liveQrData && (
             <Card style={[styles.successCard, { backgroundColor: colors.surface }]}>
               <View style={styles.successHeader}>
-                <Ionicons name="checkmark-circle" size={24} color={colors.accentGreen} />
-                <Text style={[styles.successTitle, { color: colors.accentGreen }]}>
+                <Ionicons name="checkmark-circle" size={24} color={colors.successText} />
+                <Text style={[styles.successTitle, { color: colors.successText }]}>
                   Live QR Code
                 </Text>
                 <Text style={[styles.countdownText, { color: colors.textMuted }]}>
