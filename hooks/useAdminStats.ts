@@ -4,7 +4,7 @@ import { adminKeys } from '@/services/cache/keys-admin';
 import { getAdminStats } from '@/services/admin';
 
 export function useAdminStats() {
-  const { token } = useAuth();
+  const { token, isAdmin } = useAuth();
 
   return useQuery({
     queryKey: adminKeys.stats(),
@@ -12,7 +12,7 @@ export function useAdminStats() {
       if (!token) throw new Error('You must be signed in');
       return getAdminStats(token);
     },
-    enabled: Boolean(token),
+    enabled: Boolean(token) && isAdmin,
     staleTime: 30_000,
   });
 }

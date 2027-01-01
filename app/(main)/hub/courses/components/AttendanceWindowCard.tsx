@@ -110,9 +110,9 @@ export default function AttendanceWindowCard({
         {windowIsOpen ? (
           <TouchableOpacity
             onPress={() => setShowScanner(true)}
-            style={{ alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.accent }}
+            style={{ alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.primary }}
           >
-            <Text style={{ color: colors.bg, fontWeight: '700' }}>Scan to mark attendance</Text>
+            <Text style={{ color: colors.primaryContrast, fontWeight: '700' }}>Scan to mark attendance</Text>
           </TouchableOpacity>
         ) : null}
       </View>

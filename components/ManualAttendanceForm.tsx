@@ -52,6 +52,7 @@ interface EventOption {
 }
 
 interface Student {
+  member_id?: string | null;
   id: string;
   full_name: string;
   academic_year?: string;
@@ -257,7 +258,7 @@ export default function ManualAttendanceForm({
         students.filter(
           student =>
             student.full_name.toLowerCase().includes(q) ||
-            student.id.toLowerCase().includes(q) ||
+            student.member_id?.toLowerCase().includes(q) ||
             (student.batch_year != null && String(student.batch_year).includes(q)) ||
             (student.academic_year && student.academic_year.toLowerCase().includes(q))
         )
@@ -441,9 +442,6 @@ export default function ManualAttendanceForm({
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.studentName, { color: colors.charcoal }]}>
                           {name}
-                        </Text>
-                        <Text style={[styles.studentDetails, { color: colors.textMuted }]}>
-                          {item.student_id}
                         </Text>
                       </View>
                       <View style={[styles.outcomeBadge, { backgroundColor: badgeColor + '20' }]}>
@@ -729,7 +727,8 @@ export default function ManualAttendanceForm({
                               {student.full_name}
                             </Text>
                             <Text style={[styles.studentDetails, { color: colors.textMuted }]}>
-                              {formatBatchAndYear(student.batch_year, student.year_of_study, student.academic_year) || 'No batch'} • {student.id}
+                              {formatBatchAndYear(student.batch_year, student.year_of_study, student.academic_year) || 'No batch'}
+                              {student.member_id ? ` • ${student.member_id}` : ''}
                             </Text>
                           </View>
                           <View

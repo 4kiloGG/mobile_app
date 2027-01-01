@@ -132,25 +132,25 @@ export const WelcomeHero: React.FC<WelcomeHeroProps> = ({
               width: 50,
               height: 50,
               borderRadius: 25,
-              backgroundColor: colors.charcoal + '20',
+              backgroundColor: 'rgba(255,255,255,0.16)',
               alignItems: 'center',
               justifyContent: 'center',
               marginRight: 12,
             }}>
-              <Ionicons name="person" size={24} color={colors.charcoal} />
+              <Ionicons name="person" size={24} color="#FFFFFF" />
             </View>
             
             <View style={{ flex: 1 }}>
               <Typography 
                 variant="bodySmMuted" 
-                style={{ color: colors.charcoal + 'CC', marginBottom: 2 }}
+                style={{ color: 'rgba(255,255,255,0.85)', marginBottom: 2 }}
               >
                 {getGreeting()}
               </Typography>
               <Typography 
                 variant="headingMd" 
                 style={{ 
-                  color: colors.charcoal, 
+                  color: '#FFFFFF', 
                   fontFamily: 'Inter_700Bold',
                   fontSize: 20,
                 }}
@@ -163,7 +163,7 @@ export const WelcomeHero: React.FC<WelcomeHeroProps> = ({
           {attendance && (
             <View style={{
               flexDirection: 'row',
-              backgroundColor: colors.charcoal + '15',
+              backgroundColor: 'rgba(255,255,255,0.12)',
               borderRadius: 16,
               padding: 16,
             }}>
@@ -175,11 +175,11 @@ export const WelcomeHero: React.FC<WelcomeHeroProps> = ({
                 <View key={label} style={{ alignItems: 'center', flex: 1 }}>
                   <Typography
                     variant="headingSm"
-                    style={{ color: colors.charcoal, fontFamily: 'Inter_700Bold', fontSize: 18 }}
+                    style={{ color: '#FFFFFF', fontFamily: 'Inter_700Bold', fontSize: 18 }}
                   >
                     {value}
                   </Typography>
-                  <Typography variant="bodyXs" style={{ color: colors.charcoal + 'AA', marginTop: 2 }}>
+                  <Typography variant="bodyXs" style={{ color: 'rgba(255,255,255,0.8)', marginTop: 2 }}>
                     {label}
                   </Typography>
                 </View>

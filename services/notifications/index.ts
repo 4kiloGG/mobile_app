@@ -40,20 +40,17 @@ class NotificationService {
 
       const searchParams = new URLSearchParams();
       if (params?.since) {
-        console.log('Original since parameter:', params.since);
         let timestamp = params.since.trim();
         if (/^\d+$/.test(timestamp)) {
           // Normalize seconds-based values to milliseconds
           if (timestamp.length <= 10) {
             const msValue = Number.parseInt(timestamp, 10) * 1000;
             timestamp = msValue.toString();
-            console.log('Converted seconds to milliseconds:', params.since, '->', timestamp);
           }
         } else {
           const msValue = new Date(params.since).getTime();
           if (!Number.isNaN(msValue)) {
             timestamp = Math.floor(msValue).toString();
-            console.log('Converted ISO to milliseconds:', params.since, '->', timestamp);
           } else {
             console.warn('Invalid since parameter, skipping:', params.since);
             timestamp = '';
@@ -72,7 +69,6 @@ class NotificationService {
         token,
       });
 
-      console.log('Backend notification response:', JSON.stringify(response, null, 2));
 
       // Add fallback values for missing fields
       const normalizedResponse = {
@@ -84,7 +80,6 @@ class NotificationService {
         ...response,
       };
 
-      console.log('Normalized response:', JSON.stringify(normalizedResponse, null, 2));
       return NotificationPollResponseSchema.parse(normalizedResponse);
     } catch (error) {
       console.error('Failed to poll notifications:', error);

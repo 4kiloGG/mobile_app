@@ -21,14 +21,17 @@ const baseVariantMap: Record<NonNullable<TypoProps['variant']> | 'headingMd' | '
   bodyXs: 'text-xs font-inter',
 };
 
+// A colour class such as text-white has to win over the default colour, which is an inline style.
+const COLOR_CLASS = /(^|\s)text-(white|black|[a-z]+-\d{2,3})(\/\d+)?(?=\s|$)/;
+
 export const Typography: React.FC<TypoProps> = ({ variant = 'body', className, children, style, ...rest }) => {
   // Could dynamically apply fontSize from typography.sizes if we decouple from Tailwind
-  const { colors, mode } = useThemeTokens();
+  const { colors } = useThemeTokens();
   const isMuted = variant === 'bodySmMuted' || variant === 'bodyXs';
-  const color = isMuted ? (mode === 'dark' ? colors.textMuted : colors.textMuted) : colors.charcoal;
+  const color = isMuted ? colors.textMuted : colors.charcoal;
   const classes = baseVariantMap[variant];
   return (
-    <Text className={clsx(classes, className)} style={[{ color }, style]} {...rest}>
+    <Text className={clsx(classes, className)} style={[className && COLOR_CLASS.test(className) ? undefined : { color }, style]} {...rest}>
       {children}
     </Text>
   );

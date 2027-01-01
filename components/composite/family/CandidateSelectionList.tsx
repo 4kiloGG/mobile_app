@@ -54,7 +54,7 @@ export const CandidateSelectionList: React.FC<Props> = ({ students, selected, ac
   if (!loading && data.length === 0) {
     return (
       <Card>
-        <Typography variant="bodySmMuted">No students found.</Typography>
+        <Typography variant="bodySmMuted">No students found. Try another year, or choose All.</Typography>
       </Card>
     );
   }

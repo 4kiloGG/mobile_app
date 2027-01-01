@@ -247,6 +247,8 @@ export default function AnnouncementDetailScreen() {
             This announcement may have been removed or doesn't exist.
           </Typography>
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
             onPress={handleBack}
             style={{
               backgroundColor: colors.primary,
@@ -361,6 +363,8 @@ export default function AnnouncementDetailScreen() {
                 zIndex: 10,
               }}>
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Go back"
                   onPress={handleBack}
                   style={{
                     width: 40,
@@ -490,6 +494,8 @@ export default function AnnouncementDetailScreen() {
               marginBottom: 20,
             }}>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
                 onPress={handleBack}
                 style={{
                   width: 40,

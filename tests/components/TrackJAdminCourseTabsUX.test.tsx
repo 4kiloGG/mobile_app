@@ -19,7 +19,7 @@ jest.mock('@expo/vector-icons', () => ({
 }));
 
 jest.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({ token: 'admin-tok', isAdmin: true }),
+  useAuth: () => ({ token: 'admin-tok', isAdmin: true, user: { role: 'admin' } }),
 }));
 
 jest.mock('@/contexts/AdminCourseContext', () => ({

@@ -91,6 +91,8 @@ export default function AnnouncementCreateScreen() {
           marginBottom: 20,
         }}>
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
             onPress={handleBack}
             style={{
               width: 40,

@@ -150,7 +150,7 @@ export default function FamiliesListScreen() {
               accessibilityRole="button"
               accessibilityLabel={item.name ? `${item.code} ${item.name}` : item.code}
               android_ripple={{ color: colors.surfacePressed }}
-              onPress={() => router.push({ pathname: '/(admin)/families/[id]', params: { id: item.id } })}
+              onPress={() => router.push({ pathname: '/(main)/(admin)/families/[id]', params: { id: item.id } })}
               style={({ pressed }) => ({
                 flexDirection: 'row',
                 alignItems: 'center',

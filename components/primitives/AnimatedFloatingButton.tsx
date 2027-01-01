@@ -1,7 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { Pressable, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface AnimatedFloatingButtonProps {
   onPress: () => void;
@@ -13,7 +12,6 @@ interface AnimatedFloatingButtonProps {
 }
 
 export default function AnimatedFloatingButton({ onPress, icon, colors }: AnimatedFloatingButtonProps) {
-  const insets = useSafeAreaInsets();
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
@@ -69,7 +67,7 @@ export default function AnimatedFloatingButton({ onPress, icon, colors }: Animat
       style={{
         position: 'absolute',
         right: 24,
-        bottom: insets.bottom + 90, // Position above bottom tab bar
+        bottom: 20,
         transform: [
           { scale: Animated.multiply(scaleAnim, pulseAnim) }
         ],

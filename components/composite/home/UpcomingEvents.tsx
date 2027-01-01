@@ -6,14 +6,14 @@ import EventPill from './EventPill';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { EventSummary } from '@/services/events/events';
 
-interface TodaysEventsProps {
+interface UpcomingEventsProps {
   events: EventSummary[];
   loading: boolean;
   onEventPress: (id: string) => void;
   onViewAllPress: () => void;
 }
 
-export const TodaysEvents: React.FC<TodaysEventsProps> = ({
+export const UpcomingEvents: React.FC<UpcomingEventsProps> = ({
   events,
   loading,
   onEventPress,
@@ -48,7 +48,7 @@ export const TodaysEvents: React.FC<TodaysEventsProps> = ({
             flex: 1,
           }}
         >
-          Today's Events
+          Upcoming Events
         </Typography>
         <Pressable 
           onPress={onViewAllPress}
@@ -122,7 +122,7 @@ export const TodaysEvents: React.FC<TodaysEventsProps> = ({
                   fontFamily: 'Inter_500Medium',
                 }}
               >
-                No events today
+                No upcoming events
               </Typography>
             </View>
           ) :
@@ -187,4 +187,4 @@ export const TodaysEvents: React.FC<TodaysEventsProps> = ({
   );
 };
 
-export default TodaysEvents;
+export default UpcomingEvents;

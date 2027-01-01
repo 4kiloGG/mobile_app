@@ -33,12 +33,13 @@ import {
   listChapters,
 } from '@/services/courses/curriculum-admin';
 import { errorMessage } from '@/utils/error-message';
+import { canManageCourses } from '@/utils/staff-access';
 
 export default function AdminCourseCurriculum() {
   const insets = useSafeAreaInsets();
   const { colors, spacing } = useThemeTokens();
-  const { token, isAdmin, user } = useAuth();
-  const canManage = isAdmin || user?.role === 'course_manager';
+  const { token, user } = useAuth();
+  const canManage = canManageCourses(user?.role);
   const { courseId } = useAdminCourse();
 
   const [offerings, setOfferings] = useState<any[]>([]);
@@ -176,6 +177,7 @@ export default function AdminCourseCurriculum() {
   };
 
   const selectedWeek = weeks.find(w => w.id === selectedWeekId);
+  const selectedOffering = offerings.find(o => o.id === offeringId);
 
   const sheetContainerStyle = {
     width: '100%' as const,
@@ -259,7 +261,7 @@ export default function AdminCourseCurriculum() {
           </ScrollView>
         )}
 
-        {offeringId ? <OfferingSummaryCard offering={{ id: offeringId } as any} /> : null}
+        {selectedOffering ? <OfferingSummaryCard offering={selectedOffering} /> : null}
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Button title="+ Chapter" onPress={() => setShowChapterSheet(true)} variant="outline" />

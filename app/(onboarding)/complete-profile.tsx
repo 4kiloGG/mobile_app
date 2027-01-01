@@ -216,15 +216,15 @@ export default function CompleteProfileScreen() {
       <ModalNotice
         open={showDone}
         title="Profile Complete!"
-        message="Your profile is now complete and pending admin approval. You'll receive access once approved."
+        message="You're all set. Welcome to the fellowship app."
         confirmLabel="Continue"
         onConfirm={() => {
           setShowDone(false);
-          router.replace('/(auth)/login');
+          router.replace('/(main)');
         }}
         onClose={() => {
           setShowDone(false);
-          router.replace('/(auth)/login');
+          router.replace('/(main)');
         }}
       />
     </KeyboardAvoidingView>

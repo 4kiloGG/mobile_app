@@ -16,6 +16,7 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "globalSetup": "<rootDir>/tests/global-setup.js",
     "setupFilesAfterEnv": [
       "<rootDir>/tests/setup.ts"
     ]

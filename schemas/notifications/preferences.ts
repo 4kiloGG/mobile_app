@@ -1,44 +1,45 @@
 import { z } from 'zod';
 
-// Notification Preferences Settings for each channel
-export const NotificationChannelSettingsSchema = z.object({
-  in_app: z.boolean().optional(),
-  push: z.boolean().optional(),
-  email: z.boolean().optional(),
-});
+export const NOTIFICATION_TYPES = [
+  'announcements',
+  'event_reminders',
+  'course_updates',
+  'account_updates',
+  'security_alerts',
+  'blog_updates',
+  'blog_comments',
+  'forum_comments',
+] as const;
 
-// Notification Preferences Update (partial)
-export const NotificationPreferencesUpdateSchema = z.object({
-  account_updates: NotificationChannelSettingsSchema.optional(),
-  announcements: NotificationChannelSettingsSchema.optional(),
-  course_updates: NotificationChannelSettingsSchema.optional(),
-  security_alerts: NotificationChannelSettingsSchema.optional(),
-  blog_updates: NotificationChannelSettingsSchema.optional(),
-  blog_comments: NotificationChannelSettingsSchema.optional(),
-  forum_comments: NotificationChannelSettingsSchema.optional(),
-  event_reminders: NotificationChannelSettingsSchema.optional(),
-});
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+export type NotificationChannel = 'in_app' | 'push' | 'email';
+export type ChannelSettings = Record<NotificationChannel, boolean>;
+export type NotificationPreferences = Partial<Record<NotificationType, ChannelSettings>>;
 
-// Notification Preferences Response
-export const NotificationPreferencesResponseSchema = z.object({
-  account_updates: NotificationChannelSettingsSchema,
-  announcements: NotificationChannelSettingsSchema,
-  course_updates: NotificationChannelSettingsSchema,
-  security_alerts: NotificationChannelSettingsSchema,
-  blog_updates: NotificationChannelSettingsSchema,
-  blog_comments: NotificationChannelSettingsSchema,
-  forum_comments: NotificationChannelSettingsSchema,
-  event_reminders: NotificationChannelSettingsSchema,
-});
+const isKnownType = (type: string): type is NotificationType =>
+  (NOTIFICATION_TYPES as readonly string[]).includes(type);
 
-// User Notification Summary
-export const UserNotificationSummarySchema = z.object({
-  in_app: z.number().int().min(0),
-  push: z.number().int().min(0),
-  email: z.number().int().min(0),
-});
-
-export type NotificationChannelSettings = z.infer<typeof NotificationChannelSettingsSchema>;
-export type NotificationPreferencesUpdate = z.infer<typeof NotificationPreferencesUpdateSchema>;
-export type NotificationPreferencesResponse = z.infer<typeof NotificationPreferencesResponseSchema>;
-export type UserNotificationSummary = z.infer<typeof UserNotificationSummarySchema>;
+/** The API sends one row per notification type; the app reads them by type. Types it doesn't know are skipped. */
+export const NotificationPreferencesSchema = z
+  .object({
+    preferences: z.array(
+      z.object({
+        notification_type: z.string(),
+        in_app_enabled: z.boolean(),
+        push_enabled: z.boolean(),
+        email_enabled: z.boolean(),
+      }),
+    ),
+  })
+  .transform(({ preferences }) => {
+    const byType: NotificationPreferences = {};
+    for (const row of preferences) {
+      if (!isKnownType(row.notification_type)) continue;
+      byType[row.notification_type] = {
+        in_app: row.in_app_enabled,
+        push: row.push_enabled,
+        email: row.email_enabled,
+      };
+    }
+    return byType;
+  });

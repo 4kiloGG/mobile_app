@@ -9,7 +9,7 @@ import WelcomeHero from '@/components/composite/home/WelcomeHero';
 import AttendanceProgressCard from '@/components/composite/home/AttendanceProgressCard';
 import FeaturedAnnouncement from '@/components/composite/home/FeaturedAnnouncement';
 import RecentAnnouncements from '@/components/composite/home/RecentAnnouncements';
-import TodaysEvents from '@/components/composite/home/TodaysEvents';
+import UpcomingEvents from '@/components/composite/home/UpcomingEvents';
 import DailyInspiration from '@/components/composite/home/DailyInspiration';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useRouter } from 'expo-router';
@@ -163,7 +163,7 @@ export default function HomeDashboard() {
           {events.error && !events.data ? (
             <LoadError message={errorMessage(events.error, 'Failed to load events.')} onRetry={() => events.refetch()} />
           ) : (
-            <TodaysEvents
+            <UpcomingEvents
               events={events.data ?? []}
               loading={events.isLoading}
               onEventPress={(id) => router.push({ pathname: '/events/[id]', params: { id } } as any)}

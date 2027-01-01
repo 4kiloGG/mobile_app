@@ -71,12 +71,12 @@ export const profileUpdateSchema = z
 
 export const completeProfileSchema = z.object({
   phone: z.string().min(7, 'Phone too short').regex(/^\+?[0-9\-\s()]{7,20}$/, 'Invalid phone'),
-  batch_year: z.number().int().min(1990).max(2200),
+  batch_year: z.number({ error: 'Choose your batch year' }).int().min(1990).max(2200),
   academic_year: z.string().optional(),
-  department: departmentEnum,
-  gender: genderEnum,
-  language: languageEnum,
-  profile_image_path: z.string().min(1, 'Profile photo required'),
+  department: z.enum(departmentEnum.options, { error: 'Choose your department' }),
+  gender: z.enum(genderEnum.options, { error: 'Choose your gender' }),
+  language: z.enum(languageEnum.options, { error: 'Choose your language' }),
+  profile_image_path: z.string({ error: 'Add a profile photo' }).min(1, 'Add a profile photo'),
 });
 
 export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;

@@ -236,10 +236,11 @@ export default function EventEditor({ initial, eventTypes: eventTypesProp, loadi
         title: title.trim(),
         description: description.trim(),
         event_type_id: eventTypeId,
-        starts_at: startsAt.trim(),
-        ends_at: endsAt.trim(),
-        qr_opens_at: qrOpensAt.trim() || null,
-        qr_closes_at: qrClosesAt.trim() || null,
+        // Picked times have no offset and stored ones are UTC, so send every time as UTC.
+        starts_at: startDate.toISOString(),
+        ends_at: endDate.toISOString(),
+        qr_opens_at: qrOpensAt.trim() ? effectiveQrOpens.toISOString() : null,
+        qr_closes_at: qrClosesAt.trim() ? effectiveQrCloses.toISOString() : null,
         location: location.trim() || null,
         reminder_offsets_minutes: reminderOffsets,
         image_path: image?.path,
@@ -493,6 +494,7 @@ export default function EventEditor({ initial, eventTypes: eventTypesProp, loadi
           </Pressable>
         )}
         <Pressable
+          accessibilityRole="button"
           onPress={handleSubmit}
           disabled={submitting}
           style={{ paddingHorizontal: 26, paddingVertical: 14, borderRadius: 16, backgroundColor: primaryColor, opacity: submitting ? 0.75 : 1 }}

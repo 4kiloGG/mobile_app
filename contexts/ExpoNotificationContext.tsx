@@ -134,12 +134,10 @@ export function ExpoNotificationProvider({ children }: ExpoNotificationProviderP
    * Handle incoming notification (foreground)
    */
   const handleNotificationReceived = useCallback((notification: Notifications.Notification) => {
-    console.log('📱 Notification received (foreground):', notification);
     
     // Parse notification data
     try {
       const data = ExpoPushNotificationDataSchema.parse(notification.request.content.data || {});
-      console.log('Parsed notification data:', data);
       
       // You can trigger additional actions here, like:
       // - Update in-app notification list
@@ -155,11 +153,9 @@ export function ExpoNotificationProvider({ children }: ExpoNotificationProviderP
    * Handle notification interaction (user tapped)
    */
   const handleNotificationResponse = useCallback((response: Notifications.NotificationResponse) => {
-    console.log('📱 Notification response received:', response);
     
     try {
       const data = ExpoPushNotificationDataSchema.parse(response.notification.request.content.data || {});
-      console.log('Parsed notification response data:', data);
       
       // Handle navigation based on action_url or type
       if (data.action_url) {
@@ -247,7 +243,6 @@ export function ExpoNotificationProvider({ children }: ExpoNotificationProviderP
       // Check if app was opened by a notification
       const lastNotificationResponse = await expoPushService.getLastNotificationResponse();
       if (lastNotificationResponse) {
-        console.log('App opened via notification:', lastNotificationResponse);
         handleNotificationResponse(lastNotificationResponse);
       }
 

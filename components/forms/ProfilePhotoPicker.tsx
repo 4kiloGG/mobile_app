@@ -66,11 +66,9 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
           : undefined;
 
         if (path && url) {
-          console.log('Profile photo uploaded successfully. Public URL:', url);
           try {
             const signedResponse = await getProfilePhotoSignedUrl(token!, 3600);
             if (signedResponse.url) {
-              console.log('✅ Using signed URL (more reliable):', signedResponse.url);
               onChange({ path, url: signedResponse.url });
             } else {
               onChange({ path, url });
@@ -141,7 +139,6 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
         setError('Unable to read selected image');
         return;
       }
-      console.log('✅ Image selected:', { uri: asset.uri.substring(0, 50) + '...', fileName: asset.fileName, fileSize: asset.fileSize });
       if (asset.fileSize && asset.fileSize > maxSizeMB * 1024 * 1024) {
         setError(`File exceeds ${maxSizeMB}MB limit`);
         return;
@@ -167,13 +164,11 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
 
         // Update with the final URL from server
         if (path && url) {
-          console.log('Profile photo uploaded successfully. Public URL:', url);
           // Try to get signed URL immediately and use it (public URLs often fail if bucket isn't public)
           // This ensures the image loads even if the bucket isn't configured as public
           try {
             const signedResponse = await getProfilePhotoSignedUrl(token, 3600);
             if (signedResponse.url) {
-              console.log('✅ Using signed URL (more reliable):', signedResponse.url);
               onChange({ path, url: signedResponse.url });
             } else {
               console.warn('Signed URL response missing URL, falling back to public URL');
@@ -244,7 +239,6 @@ export const ProfilePhotoPicker: React.FC<Props> = ({ value, onChange, maxSizeMB
                   console.log('Attempting to fetch signed URL as fallback...');
                   const signedResponse = await getProfilePhotoSignedUrl(token, 3600);
                   if (signedResponse.url) {
-                    console.log('✅ Using signed URL as fallback:', signedResponse.url);
                     onChange({ ...value, url: signedResponse.url });
                     setError(null);
                     return;

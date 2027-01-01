@@ -164,6 +164,6 @@ describe('Track D admin UX', () => {
     fireEvent.changeText(view.getByLabelText('Search families'), 'hope');
     expect(view.queryByText('Faith')).toBeNull();
     fireEvent.press(view.getByLabelText('F02 Hope'));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/(admin)/families/[id]', params: { id: 'f2' } });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/(main)/(admin)/families/[id]', params: { id: 'f2' } });
   });
 });

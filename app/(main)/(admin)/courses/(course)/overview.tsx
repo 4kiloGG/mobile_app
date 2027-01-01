@@ -18,10 +18,11 @@ import {
   getCourseOfferings,
   updateCourseOffering,
 } from '@/services/courses';
+import { canManageCourses } from '@/utils/staff-access';
 
 export default function AdminCourseOverview() {
   const { colors, spacing } = useThemeTokens();
-  const { token, isAdmin } = useAuth();
+  const { token, user } = useAuth();
   const { courseId } = useAdminCourse();
 
   const [offerings, setOfferings] = useState<CourseOfferingDetail[]>([]);
@@ -52,13 +53,13 @@ export default function AdminCourseOverview() {
     void load();
   }, [load]);
 
-  if (!isAdmin) {
+  if (!canManageCourses(user?.role)) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', padding: horizontalPad, backgroundColor: colors.bg }}>
         <EmptyState
           icon="lock-closed-outline"
-          title="Admin only"
-          description="Only administrators can manage course offerings."
+          title="Restricted"
+          description="Only admins and course managers can manage offerings."
         />
       </View>
     );
@@ -81,8 +82,6 @@ export default function AdminCourseOverview() {
       <Typography variant="headingSm" style={{ color: colors.charcoal }}>
         Course Overview
       </Typography>
-      <Typography variant="bodySmMuted">Course ID: {courseId}</Typography>
-
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
         <Typography variant="body" style={{ color: colors.charcoal, fontFamily: 'Inter_600SemiBold' }}>
           Offerings
@@ -134,12 +133,9 @@ export default function AdminCourseOverview() {
                     <Typography variant="body" style={{ color: colors.charcoal, fontFamily: 'Inter_700Bold', flex: 1 }}>
                       {name}
                     </Typography>
-                    <Typography variant="bodySmMuted">
-                      {o.meeting_day.slice(0, 3).toUpperCase()} • {o.meeting_time} ({o.timezone})
-                    </Typography>
                   </View>
                   <View style={{ marginTop: 8 }}>
-                    <OfferingSummaryCard offering={{ id: o.id } as any} />
+                    <OfferingSummaryCard offering={o} />
                   </View>
                 </Pressable>
               </Card>
@@ -177,9 +173,6 @@ export default function AdminCourseOverview() {
         }}
       />
 
-      <Typography variant="bodySmMuted" style={{ marginTop: 8 }}>
-        Use the tabs to manage Curriculum, Resources, Attendance, Enrollments, and Settings.
-      </Typography>
     </ScrollView>
   );
 }
