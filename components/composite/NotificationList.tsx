@@ -184,7 +184,7 @@ export function NotificationList({
     }
 
     return (
-      <View style={{ paddingVertical: spacing[8] }}>
+      <View style={{ flex: 1, paddingVertical: spacing[8] }}>
         <EmptyState
           icon="notifications-outline"
           title="No notifications"

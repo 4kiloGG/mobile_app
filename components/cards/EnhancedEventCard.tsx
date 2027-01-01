@@ -210,7 +210,7 @@ export const EnhancedEventCard: React.FC<Props> = ({
               <Typography
                 variant="bodyXs"
                 style={{
-                  color: gradientColor[0],
+                  color: colors.textMuted,
                   fontFamily: 'Inter_600SemiBold',
                   flex: 1,
                 }}
@@ -220,7 +220,7 @@ export const EnhancedEventCard: React.FC<Props> = ({
               <Ionicons 
                 name="chevron-forward" 
                 size={16} 
-                color={gradientColor[0]} 
+                color={colors.textMuted} 
               />
             </View>
           </View>

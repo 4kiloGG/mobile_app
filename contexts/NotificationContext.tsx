@@ -5,8 +5,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
   Notification,
   NotificationPollResponse,
-  UnreadCountResponse,
 } from '@/schemas/notifications/notification';
+
+/** Hundreds of phones share one small server, and push already brings urgent news at once. */
+const MIN_POLL_MS = 60_000;
+const MAX_POLL_MS = 5 * 60_000;
 
 interface NotificationContextType {
   // State
@@ -20,11 +23,6 @@ interface NotificationContextType {
   markAsRead: (notificationId: string) => Promise<void>;
   markAllAsRead: () => Promise<void>;
   deleteNotification: (notificationId: string) => Promise<void>;
-  
-  // Polling control
-  startPolling: () => void;
-  stopPolling: () => void;
-  isPolling: boolean;
   
   // Push notification integration
   setBadgeCount: (count: number) => Promise<void>;
@@ -45,118 +43,83 @@ export function NotificationProvider({ children, enablePolling = true }: Notific
   const [unreadCount, setUnreadCount] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isPolling, setIsPolling] = useState(false);
-  
-  // Refs for polling control
-  const pollingIntervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const currentIntervalMs = useRef<number>(15000); // Default 15 seconds
+
+  /** Whose notifications these are. A reply for an earlier sign-in is dropped. */
+  const account = isAuthenticated && token ? user?.id ?? 'signed-in' : null;
+  const accountRef = useRef<string | null>(null);
+  const intervalMs = useRef(MIN_POLL_MS);
   const lastPollTimeRef = useRef<string | null>(null);
-  const appStateRef = useRef<AppStateStatus>(AppState.currentState);
 
   // Set up auth token provider
   useEffect(() => {
     setAuthTokenProvider(() => token);
   }, [token]);
 
-  /**
-   * Smart polling function with adaptive intervals
-   */
-  const pollNotifications = useCallback(async (isInitialLoad = false) => {
+  /** `full` reloads the list; otherwise only what arrived since the last poll is added. Returns false to stop polling. */
+  const pollNotifications = useCallback(async (full: boolean): Promise<boolean> => {
+    const forAccount = accountRef.current;
+    if (!forAccount) return false;
+    const since = full ? null : lastPollTimeRef.current;
+    if (full) setIsLoading(true);
     try {
-      setError(null);
-      if (isInitialLoad) setIsLoading(true);
+      const response: NotificationPollResponse = await notificationService.poll({ since: since ?? undefined, limit: 20 });
+      if (accountRef.current !== forAccount) return false;
 
-      // Use incremental polling with 'since' parameter
-      const since = lastPollTimeRef.current;
-      console.log('Polling with since parameter:', since);
-      
-      const response: NotificationPollResponse = await notificationService.poll({
-        since: since || undefined,
-        limit: 20,
+      setNotifications(prev => {
+        if (!since) return response.notifications;
+        const known = new Set(prev.map(n => n.id));
+        return [...response.notifications.filter(n => !known.has(n.id)), ...prev];
       });
-
-      const currentTime = new Date().toISOString();
-
-      if (isInitialLoad || !since) {
-        // Initial load - replace all notifications
-        setNotifications(response.notifications);
-      } else {
-        // Incremental update - merge new notifications
-        setNotifications(prev => {
-          const existingIds = new Set(prev.map(n => n.id));
-          const newNotifications = response.notifications.filter(n => !existingIds.has(n.id));
-          return [...newNotifications, ...prev];
-        });
-      }
-
-      // Update state
       setUnreadCount(response.unread_count);
-      
-      // Update polling interval based on server suggestion
-      currentIntervalMs.current = response.suggested_interval ?? 15000;
-          
-          // Store last poll time for next incremental update (as Unix timestamp)
-      const serverTimestamp = Math.floor(response.server_time ?? Date.now());
-      const timestampString = serverTimestamp.toString();
-      lastPollTimeRef.current = timestampString;
-      notificationService.setLastPollTime(timestampString);
-
+      setError(null);
+      intervalMs.current = Math.max(response.suggested_interval ?? 0, MIN_POLL_MS);
+      lastPollTimeRef.current = Math.floor(response.server_time ?? Date.now()).toString();
+      return true;
     } catch (err) {
-      console.error('Failed to poll notifications:', err);
-      setError(err instanceof Error ? err.message : 'Failed to fetch notifications');
-      
-      // On auth error, stop polling to prevent infinite recursion
-      if (err instanceof Error && (err.message.includes('401') || err.message.includes('Authentication'))) {
-        console.warn('Authentication error in notifications - stopping polling');
-        stopPolling();
-        return;
-      }
-      
-      // On other errors, increase polling interval to avoid hammering the server
-      currentIntervalMs.current = Math.min(currentIntervalMs.current * 2, 60000); // Double the interval, max 60s
+      if (accountRef.current !== forAccount) return false;
+      const message = err instanceof Error ? err.message : 'Failed to fetch notifications';
+      // A failed background check keeps the list on screen; only a load the person is waiting for shows the error.
+      if (full) setError(message);
+      intervalMs.current = Math.min(intervalMs.current * 2, MAX_POLL_MS);
+      return !(message.includes('401') || message.includes('Authentication'));
     } finally {
-      setIsLoading(false);
+      if (full && accountRef.current === forAccount) setIsLoading(false);
     }
   }, []);
 
-  /**
-   * Start smart polling with adaptive intervals
-   */
-  const startPolling = useCallback(() => {
-    if (!enablePolling || isPolling || !isAuthenticated || !token) {
-      console.log('Not starting polling:', { enablePolling, isPolling, isAuthenticated, hasToken: !!token });
-      return;
-    }
-    
-    setIsPolling(true);
-    
-    // Initial poll
-    pollNotifications(true);
-    
-    // Set up recurring polling
-    const scheduleNextPoll = () => {
-      pollingIntervalRef.current = setTimeout(() => {
-        pollNotifications().finally(() => {
-          if (isPolling) {
-            scheduleNextPoll(); // Schedule next poll with updated interval
-          }
-        });
-      }, currentIntervalMs.current);
+  /** Load on sign-in, then check for new ones while the app is open. */
+  useEffect(() => {
+    accountRef.current = account;
+    lastPollTimeRef.current = null;
+    intervalMs.current = MIN_POLL_MS;
+    setNotifications([]);
+    setUnreadCount(0);
+    setError(null);
+    setIsLoading(false);
+    if (!enablePolling || !account) return;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    const poll = async (full: boolean) => {
+      clearTimeout(timer);
+      const goOn = await pollNotifications(full);
+      clearTimeout(timer);
+      if (goOn && !stopped) timer = setTimeout(() => { if (AppState.currentState !== 'background') void poll(false); }, intervalMs.current);
     };
-    
-    scheduleNextPoll();
-  }, [enablePolling, isPolling, pollNotifications]);
+    void poll(true);
 
-  /**
-   * Stop polling
-   */
-  const stopPolling = useCallback(() => {
-    setIsPolling(false);
-    if (pollingIntervalRef.current) {
-      clearTimeout(pollingIntervalRef.current);
-      pollingIntervalRef.current = null;
-    }
-  }, []);
+    let previous: AppStateStatus = AppState.currentState;
+    const subscription = AppState.addEventListener('change', next => {
+      if (previous === 'background' && next === 'active') void poll(false);
+      previous = next;
+    });
+    return () => {
+      stopped = true;
+      accountRef.current = null;
+      clearTimeout(timer);
+      subscription?.remove();
+    };
+  }, [account, enablePolling, pollNotifications]);
 
   /**
    * Refresh notifications manually
@@ -231,62 +194,6 @@ export function NotificationProvider({ children, enablePolling = true }: Notific
   }, [notifications]);
 
   /**
-   * Handle app state changes for background refresh
-   */
-  useEffect(() => {
-    const handleAppStateChange = (nextAppState: AppStateStatus) => {
-      const wasBackground = appStateRef.current === 'background';
-      const isActive = nextAppState === 'active';
-      
-      if (wasBackground && isActive && enablePolling) {
-        // App came to foreground - refresh notifications
-        console.log('App came to foreground, refreshing notifications');
-        pollNotifications();
-      }
-      
-      appStateRef.current = nextAppState;
-    };
-
-    const subscription = AppState.addEventListener('change', handleAppStateChange);
-    
-    return () => {
-      subscription?.remove();
-    };
-  }, [enablePolling, pollNotifications]);
-
-  /**
-   * Start/stop polling based on enablePolling prop and authentication
-   */
-  useEffect(() => {
-    if (enablePolling && isAuthenticated && token) {
-      startPolling();
-    } else {
-      stopPolling();
-    }
-    if (!isAuthenticated || !token) {
-      setNotifications([]);
-      setUnreadCount(0);
-      setError(null);
-      lastPollTimeRef.current = null;
-      notificationService.clearLastPollTime();
-    }
-    
-    return () => {
-      stopPolling();
-    };
-  }, [enablePolling, isAuthenticated, token, user?.id, startPolling, stopPolling]);
-
-  /**
-   * Initialize last poll time from storage
-   */
-  useEffect(() => {
-    // Clear any bad data first
-    notificationService.clearLastPollTime();
-    lastPollTimeRef.current = null;
-    console.log('Reset notification polling state');
-  }, []);
-
-  /**
    * Set badge count (integrates with Expo Push notifications)
    */
   const setBadgeCount = useCallback(async (count: number): Promise<void> => {
@@ -319,11 +226,6 @@ export function NotificationProvider({ children, enablePolling = true }: Notific
     markAsRead,
     markAllAsRead,
     deleteNotification,
-    
-    // Polling control
-    startPolling,
-    stopPolling,
-    isPolling,
     
     // Push notification integration
     setBadgeCount,

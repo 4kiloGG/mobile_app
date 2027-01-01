@@ -568,6 +568,7 @@ export default function EventDetailScreen() {
                 color: 'white',
                 fontFamily: 'Inter_700Bold',
                 fontSize: 24,
+                lineHeight: 32,
                 marginBottom: 8,
                 textShadowColor: 'rgba(0,0,0,0.3)',
                 textShadowOffset: { width: 0, height: 1 },
