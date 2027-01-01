@@ -466,7 +466,7 @@ export default function EventEditor({ initial, eventTypes: eventTypesProp, loadi
       </View>
       {preview ? (
         <View style={{ borderWidth: 1, borderColor, backgroundColor: bgSurfaceAlt, padding: 16, borderRadius: 18, marginBottom: 16, maxHeight: 420 }}>
-          <ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled">
             <MarkdownRenderer content={description || '*Nothing to preview*'} />
           </ScrollView>
         </View>

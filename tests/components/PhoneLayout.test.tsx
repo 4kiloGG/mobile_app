@@ -77,3 +77,37 @@ it('uses white status bar icons only while its screen is in front', () => {
   act(() => listeners.focus());
   expect(UNSAFE_queryAllByType(StatusBar)).toHaveLength(1);
 });
+
+// Without this, a list or page takes the first tap while the keyboard is open just to close it, so the
+// button or day the person pressed is silently ignored. It also happens to a form opened from the page.
+it('every scroll area around a text field lets the first tap through', () => {
+  const files = ['app', 'components'].flatMap(dir => screens(path.join(ROOT, dir)));
+  const text = new Map(files.map(file => [file, fs.readFileSync(file, 'utf8')]));
+  const imports = (file: string) => [...text.get(file)!.matchAll(/from '([@.][^']+)'/g)].flatMap(([, from]) => {
+    const base = from.startsWith('@/') ? path.join(ROOT, from.slice(2)) : path.resolve(path.dirname(file), from);
+    return [`${base}.tsx`, path.join(base, 'index.tsx')].filter(f => text.has(f));
+  });
+  const typing = new Set(files.filter(file => /<TextInput\b/.test(text.get(file)!)));
+  for (let before = -1; before !== typing.size;) {
+    before = typing.size;
+    files.filter(file => imports(file).some(f => typing.has(f))).forEach(file => typing.add(file));
+  }
+
+  const broken: string[] = [];
+  for (const file of typing) {
+    const source = ts.createSourceFile(file, text.get(file)!, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const visit = (node: ts.Node) => {
+      if (
+        (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+        /(^|\.)(ScrollView|FlatList|SectionList)$/.test(node.tagName.getText()) &&
+        !node.attributes.properties.some(p => ts.isJsxAttribute(p) && p.name.getText() === 'keyboardShouldPersistTaps')
+      ) {
+        const { line } = source.getLineAndCharacterOfPosition(node.getStart());
+        broken.push(`${path.relative(ROOT, file)}:${line + 1}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  expect(broken).toEqual([]);
+});

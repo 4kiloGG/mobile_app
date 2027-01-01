@@ -313,6 +313,7 @@ export default function AnnouncementDetailScreen() {
         </View>
         
         <ScrollView
+          keyboardShouldPersistTaps="handled"
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
         >
@@ -618,6 +619,7 @@ export default function AnnouncementDetailScreen() {
 
       {/* Content */}
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}

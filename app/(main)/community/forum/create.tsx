@@ -40,7 +40,7 @@ export default function ForumCreateScreen() {
         onBack={handleBack}
       />
 
-      <ScrollView 
+      <ScrollView keyboardShouldPersistTaps="handled" 
         style={{ flex: 1 }}
         contentContainerStyle={{ 
           padding: 20,

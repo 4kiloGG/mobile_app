@@ -394,7 +394,7 @@ export default function AdminCourseRunsScreen() {
                         {telegramCounts?.failed ?? 0} · Skipped {telegramCounts?.skipped ?? 0}
                       </Typography>
                       {invitationItems.length ? (
-                        <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled>
+                        <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 180 }} nestedScrollEnabled>
                           {invitationItems.map(invitation => (
                             <View
                               key={invitation.id}

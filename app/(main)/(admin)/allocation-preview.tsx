@@ -159,7 +159,7 @@ export default function AllocationPreviewScreen(){
                 <ListSkeleton count={3} />
               </View>
             ) : (
-              <ScrollView style={{ maxHeight: 240 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 240 }}>
                 {students.map(f => {
                   const sel = studentsSelected.has(f.id);
                   return (
@@ -234,7 +234,7 @@ export default function AllocationPreviewScreen(){
           <Typography variant="bodyXs" style={{ opacity:0.7, marginTop: spacing[2] }}>Families: {preview.families_preview?.length || 0} • Seed: {preview.seed}</Typography>
           <Typography variant="bodyXs" style={{ opacity:0.5 }}>Hash: {preview.hash}</Typography>
           <Card>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false}>
               <View style={{ paddingVertical: 4 }}>
                 <View style={{ flexDirection:'row', paddingVertical: 6 }}>
                   <HeaderCell label="Code" />

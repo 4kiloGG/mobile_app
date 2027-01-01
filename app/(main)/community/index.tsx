@@ -119,6 +119,7 @@ export default function CommunityScreen() {
 
     return (
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={filteredBlog}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
@@ -179,6 +180,7 @@ export default function CommunityScreen() {
 
     return (
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={filteredForum}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (

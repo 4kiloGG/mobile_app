@@ -379,6 +379,7 @@ export default function EventDetailScreen() {
         </View>
         
         <ScrollView
+          keyboardShouldPersistTaps="handled"
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
         >
@@ -611,6 +612,7 @@ export default function EventDetailScreen() {
 
       {/* Content */}
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}

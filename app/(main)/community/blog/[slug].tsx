@@ -93,6 +93,7 @@ export default function BlogDetailScreen() {
 
       {/* Content */}
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}
