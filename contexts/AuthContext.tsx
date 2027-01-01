@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { login } from '../services/auth';
 import { getMyProfile } from '../services/profile';
-import { _bindAuthAccess, type InactiveAccountStatus } from '../services/api/client';
+import { _bindAuthAccess, isCurrentSession, sessionOf, startSession, type InactiveAccountStatus } from '../services/api/client';
 import { LoginResponse, AccountStatus } from '../schemas/auth';
 import { getQueryClient } from '../services/cache/queryClient';
 import { expoPushService } from '../services/expo-push';
@@ -83,20 +83,22 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileRetrySeq, setProfileRetrySeq] = useState(0);
   const profileAttemptedRef = useRef(false);
-  const tokenRef = useRef<string | null>(token);
-
-  useEffect(() => {
-    tokenRef.current = token;
-  }, [token]);
+  // The API client reads these, so it sees a new account at once, before React re-renders.
+  const tokenRef = useRef<string | null>(null);
+  const refreshTokenRef = useRef<string | null>(null);
+  // Saves run one after another, so two accounts' tokens never end up mixed on the phone.
+  const storageQueue = useRef<Promise<void>>(Promise.resolve());
 
   // ── token persistence ──────────────────────────────────────────────────────
 
   const persistToken = useCallback(
     async (newAccess: string | null, newRefresh?: string | null) => {
+      if (!newAccess) startSession(null);
       tokenRef.current = newAccess;
       setToken(newAccess);
       if (newRefresh !== undefined) {
         // explicit refresh token supplied (login or token-refresh response)
+        refreshTokenRef.current = newRefresh ?? null;
         setRefreshTokenState(newRefresh ?? null);
       }
       try {
@@ -109,13 +111,17 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
             removeLocalStorage('refreshToken');
           }
         } else {
-          if (newAccess) {
-            await SecureStore.setItemAsync('authToken', newAccess);
-            if (newRefresh) await SecureStore.setItemAsync('refreshToken', newRefresh);
-          } else {
-            await SecureStore.deleteItemAsync('authToken');
-            await SecureStore.deleteItemAsync('refreshToken').catch(() => {});
-          }
+          const save = storageQueue.current.then(async () => {
+            if (newAccess) {
+              await SecureStore.setItemAsync('authToken', newAccess);
+              if (newRefresh) await SecureStore.setItemAsync('refreshToken', newRefresh);
+            } else {
+              await SecureStore.deleteItemAsync('authToken');
+              await SecureStore.deleteItemAsync('refreshToken').catch(() => {});
+            }
+          });
+          storageQueue.current = save.catch(() => {});
+          await save;
         }
       } catch (err) {
         console.warn('[AuthContext] Token persistence failed:', err);
@@ -141,7 +147,9 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       }
 
       if (storedAccess) {
+        startSession(storedAccess);
         tokenRef.current = storedAccess;
+        refreshTokenRef.current = storedRefresh;
         setToken(storedAccess);
         if (storedRefresh) setRefreshTokenState(storedRefresh);
       } else {
@@ -169,8 +177,10 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       profileAttemptedRef.current = true;
       setProfileLoading(true);
       setProfileError(null);
+      const session = sessionOf(token);
       try {
         const res = await getMyProfile(token);
+        if (!isCurrentSession(session)) return;
         if (!res?.profile?.user_id) {
           // Invalid or empty profile — clear session
           await persistToken(null, null);
@@ -189,6 +199,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
         setProfileError(null);
         setStatus('authenticated');
       } catch (e: any) {
+        if (!isCurrentSession(session)) return;
         if (e?.status === 401) {
           // Invalid token — sign out
           await persistToken(null, null);
@@ -244,8 +255,8 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
 
   useEffect(() => {
     _bindAuthAccess(() => ({
-      token,
-      refreshToken,
+      token: tokenRef.current,
+      refreshToken: refreshTokenRef.current,
       onTokens: async (newAccess: string, newRefresh?: string) => {
         // Called by the client after a successful silent refresh
         await persistToken(newAccess, newRefresh);
@@ -258,7 +269,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       onInvalid: () => { handleSessionLost(); },
       onAccountNotActive: (s?: InactiveAccountStatus) => { handleAccountNotActive(s); },
     }));
-  }, [token, refreshToken, persistToken, handleAccountNotActive]);
+  }, [persistToken, handleAccountNotActive]);
 
   // ── sign-in ────────────────────────────────────────────────────────────────
 
@@ -270,8 +281,8 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       await persistToken(null, null);
       throw new Error('Invalid authentication response');
     }
+    startSession(accessToken);
     await persistToken(accessToken, res.refresh_token ?? null);
-    setRefreshTokenState(res.refresh_token ?? null);
     setUser({
       id: res.user_id,
       token: accessToken,
@@ -284,6 +295,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     // Fire-and-forget full profile sync
     getMyProfile(accessToken)
       .then(p => {
+        if (!isCurrentSession(sessionOf(accessToken))) return;
         setUser(prev =>
           prev
             ? {

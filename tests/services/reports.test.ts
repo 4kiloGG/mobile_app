@@ -20,6 +20,7 @@ jest.mock('@/services/api/client', () => ({
   apiDelete: jest.fn(),
   apiRequest: jest.fn(),
   attemptRefreshOnce: jest.fn(),
+  sessionOf: () => 1,
   buildUrl: (path: string) => `http://localhost:8000${path.startsWith('/') ? '' : '/'}${path}`,
 }));
 
