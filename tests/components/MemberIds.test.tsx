@@ -6,9 +6,11 @@ import YearlyWrapScreen from '@/app/(main)/hub/yearly-wrap';
 import { getMyProfile } from '@/services/profile';
 import { listStudents } from '@/services/families';
 import { getMyYearlyWrap } from '@/services/graduation';
+import { queryWrapper } from '../helpers/query';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  useFocusEffect: () => {},
 }));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: () => {},
@@ -122,7 +124,7 @@ describe('Member ID display alignment', () => {
       next_cursor: null,
     });
 
-    const { findByText, getByPlaceholderText } = render(<AdminStudentsScreen />);
+    const { findByText, getByPlaceholderText } = render(<AdminStudentsScreen />, { wrapper: queryWrapper().wrapper });
     expect(getByPlaceholderText('Search name or member ID')).toBeTruthy();
     expect(await findByText(/GG-2016-0042 · Batch 2017 · Year 4/)).toBeTruthy();
   });

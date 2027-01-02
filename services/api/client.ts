@@ -116,6 +116,10 @@ function normalizeError(input: any, status?: number): ApiErrorShape {
       already_in_target_family: 'Student is already a member of that family.',
       student_graduated: 'Graduated students cannot be assigned to a family.',
       already_in_family: 'Student already belongs to an active family.',
+      cannot_change_own_account: 'You cannot change your own account. Ask another admin.',
+      role_needs_active_account: 'Only a person with an active account can get another role.',
+      account_not_approved_yet: 'This account was never approved. Approve it first.',
+      account_already_decided: 'This account was already decided. Refresh to see it.',
       quiz_needs_points: 'A published quiz needs at least one question worth 1 point or more.',
     };
     if (FRIENDLY_DETAIL_CODES[lower]) {

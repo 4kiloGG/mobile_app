@@ -1,6 +1,7 @@
 import { apiGet, apiPost, apiRequest } from './api/client';
 import { z } from 'zod';
 import { BatchHistoryEntry, batchHistoryEntrySchema } from '../schemas/profile';
+import { AccountRole, adminAccountSchema, AdminAccount } from '../schemas/admin-account';
 import { adminStatsSchema, AdminStats } from '../schemas/admin-stats';
 import { AdminStudentCreatePayload, adminStudentCreateResponseSchema } from '../schemas/admin-student';
 
@@ -58,6 +59,30 @@ export async function createAdminStudent(payload: AdminStudentCreatePayload, tok
   const parsed = adminStudentCreateResponseSchema.safeParse(raw);
   if (!parsed.success) throw new Error('Malformed student creation response');
   return parsed.data;
+}
+
+function parseAccount(raw: unknown): AdminAccount {
+  const parsed = adminAccountSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Malformed account response');
+  return parsed.data;
+}
+
+/** A person's role, account status and the log of changes to them. */
+export async function getAccount(studentId: string, token: string): Promise<AdminAccount> {
+  return parseAccount(await apiGet(`/admin/students/${studentId}/account`, token));
+}
+
+export async function changeRole(studentId: string, role: AccountRole, reason: string, token: string): Promise<AdminAccount> {
+  return parseAccount(await apiRequest(`/admin/students/${studentId}/role`, {
+    method: 'PATCH',
+    body: JSON.stringify({ role, reason: reason || undefined }),
+    token,
+  }));
+}
+
+export async function setAccountEnabled(studentId: string, enabled: boolean, reason: string, token: string): Promise<AdminAccount> {
+  const path = `/admin/students/${studentId}/${enabled ? 'enable' : 'disable'}`;
+  return parseAccount(await apiPost(path, { reason: reason || undefined }, token));
 }
 
 export async function getPendingUsers(token: string): Promise<PendingUser[]> {

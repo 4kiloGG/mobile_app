@@ -49,6 +49,7 @@ export async function listStudents(
     academic_year?: string;
     batch_year?: number;
     account_status?: string;
+    role?: string;
     unassigned_only?: boolean;
     limit?: number;
     cursor?: string;
@@ -60,6 +61,7 @@ export async function listStudents(
   if (params.academic_year) q.push(`academic_year=${encodeURIComponent(params.academic_year)}`);
   if (params.batch_year != null) q.push(`batch_year=${encodeURIComponent(String(params.batch_year))}`);
   if (params.account_status) q.push(`account_status=${encodeURIComponent(params.account_status)}`);
+  if (params.role) q.push(`role=${encodeURIComponent(params.role)}`);
   if (params.unassigned_only) q.push('unassigned_only=true');
   if (params.limit) q.push(`limit=${params.limit}`);
   if (params.cursor) q.push(`cursor=${encodeURIComponent(params.cursor)}`);
