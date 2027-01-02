@@ -39,7 +39,7 @@ describe('RegistrationForm', () => {
       </ThemeProvider>
     );
     fireEvent.changeText(getByPlaceholderText('Enter your full name'), 'John Doe');
-    fireEvent.changeText(getByPlaceholderText('name@aau.edu.et'), 'john@aau.edu.et');
+    fireEvent.changeText(getByPlaceholderText('name.ugr-1234-16@aau.edu.et'), 'john.ugr-1326-16@aau.edu.et');
     fireEvent.changeText(getByPlaceholderText('Create a strong password'), 'Secret123!');
     fireEvent.press(getByText('Create Account'));
     await waitFor(() => expect(registerStudent).toHaveBeenCalled());

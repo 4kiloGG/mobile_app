@@ -126,8 +126,8 @@ export default function RegistrationForm({
       {/* Email Input */}
       <View style={{ marginBottom: 24 }}>
         <TextField 
-          label="AAU Email Address"
-          placeholder="name@aau.edu.et"
+          label="AAU Student Email"
+          placeholder="name.ugr-1234-16@aau.edu.et"
           value={email} 
           onChangeText={setEmail} 
           autoCapitalize="none" 
