@@ -10,7 +10,7 @@ export interface ForumComment {
   created_at: string;
   updated_at: string;
   reply_count: number;
-  author_name?: string;
+  author_name?: string | null;
 }
 
 export interface ForumCommentListResponse {

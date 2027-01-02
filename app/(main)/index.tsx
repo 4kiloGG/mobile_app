@@ -10,6 +10,7 @@ import AttendanceProgressCard from '@/components/composite/home/AttendanceProgre
 import FeaturedAnnouncement from '@/components/composite/home/FeaturedAnnouncement';
 import RecentAnnouncements from '@/components/composite/home/RecentAnnouncements';
 import UpcomingEvents from '@/components/composite/home/UpcomingEvents';
+import { UpdateNotice } from '@/components/composite/home/UpdateNotice';
 import DailyInspiration from '@/components/composite/home/DailyInspiration';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useRouter } from 'expo-router';
@@ -70,6 +71,8 @@ export default function HomeDashboard() {
           attendance={attendance.data ?? null}
           animationValue={heroAnim}
         />
+
+        <UpdateNotice />
 
         {/* Quick Actions */}
         <View

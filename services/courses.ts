@@ -112,8 +112,12 @@ export async function getCurrentSessionWindow(offeringId: string, token: string)
   return fetchCurrentSessionWindow(offeringId, token);
 }
 
-export async function getCourseOfferings(courseId: string, token: string): Promise<CourseOfferingDetail[]> {
-  return fetchCourseOfferings(courseId, token);
+export async function getCourseOfferings(
+  courseId: string,
+  token: string,
+  options: { mine?: boolean } = {},
+): Promise<CourseOfferingDetail[]> {
+  return fetchCourseOfferings(courseId, token, options);
 }
 
 export async function createCourseOffering(

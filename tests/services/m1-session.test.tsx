@@ -486,7 +486,7 @@ describe('request that outlives its session', () => {
 
 describe('refresh that gets no real answer', () => {
   const noAnswer: [string, () => Promise<Response>, object][] = [
-    ['the connection drops', async () => { throw new TypeError('Network request failed'); }, { message: 'Network request failed' }],
+    ['the connection drops', async () => { throw new TypeError('Network request failed'); }, { message: 'No connection. Check your internet and try again.' }],
     ['the server has a problem', async () => jsonResponse({ detail: 'down' }, 503), { code: 'auth_unavailable', status: 503 }],
     ['there are too many requests', async () => jsonResponse({ detail: 'slow down' }, 429), { code: 'auth_unavailable', status: 429 }],
     ['something else answers', async () => jsonResponse('<html>Wi-Fi login</html>' as any), { code: 'auth_unavailable' }],

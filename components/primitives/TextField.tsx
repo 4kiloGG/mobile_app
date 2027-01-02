@@ -232,6 +232,7 @@ export const TextField: React.FC<TextFieldProps> = ({
             zIndex: 1,
             backgroundColor: variant === 'filled' ? 'transparent' : colors.surface,
             paddingHorizontal: variant === 'floating' ? 8 : (variant === 'outline' ? 4 : 0),
+            transformOrigin: 'left',
             transform: [
               { scale: animatedLabelScale },
               { translateY: variant === 'floating' ? 0 : animatedLabelY },

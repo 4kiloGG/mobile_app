@@ -9,17 +9,18 @@ import {
   RefreshControl,
   ScrollView,
   Switch,
-  TextInput,
   View,
 } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { LoadError } from '@/components/composite/LoadError';
+import { DateTimeField } from '@/components/forms/DateTimeField';
 import Button from '@/components/primitives/Button';
 import Card from '@/components/primitives/Card';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { ListSkeleton } from '@/components/primitives/Skeleton';
 import { StatusBadge } from '@/components/primitives/StatusBadge';
+import { TextField } from '@/components/primitives/TextField';
 import { Typography } from '@/components/primitives/Typography';
 import { useAdminCourse } from '@/contexts/AdminCourseContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -43,6 +44,15 @@ function runStatusTone(status: string): 'success' | 'neutral' | 'info' {
   if (status === 'active' || status === 'open') return 'success';
   if (status === 'completed') return 'neutral';
   return 'info';
+}
+
+const TELEGRAM_REASONS: Record<string, string> = {
+  telegram_not_configured: 'Telegram messages are not set up on the server. The student still sees the invitation in the app.',
+  telegram_chat_not_linked: 'This student has not linked Telegram. They still see the invitation in the app.',
+};
+
+function telegramReason(code: string): string {
+  return TELEGRAM_REASONS[code] ?? `Telegram could not deliver it (${code}).`;
 }
 
 export default function AdminCourseRunsScreen() {
@@ -121,7 +131,7 @@ export default function AdminCourseRunsScreen() {
     if (!token) return;
     const extended_until = (extendInputs[runId] || '').trim();
     if (!extended_until) {
-      Alert.alert('Date required', 'Enter an extension date (YYYY-MM-DD).');
+      Alert.alert('Date required', 'Choose the new last day first.');
       return;
     }
     setBusy(true);
@@ -135,6 +145,36 @@ export default function AdminCourseRunsScreen() {
       setBusy(false);
     }
   };
+
+  const handleStatus = async (runId: string, status: 'open' | 'closed' | 'completed') => {
+    if (!token) return;
+    setBusy(true);
+    try {
+      await updateCourseRun(token, runId, { status });
+      if (status === 'completed') setRegistrationQr(null);
+      await load();
+    } catch (e: any) {
+      Alert.alert('Error', e?.message || 'Could not change the run');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmComplete = (run: CourseRun) =>
+    Alert.alert('Complete this run?', `${runLabel(run)} will be finished for good. It can't be opened again.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Complete', style: 'destructive', onPress: () => void handleStatus(run.id, 'completed') },
+    ]);
+
+  const confirmAutoRegister = (run: CourseRun) =>
+    Alert.alert(
+      run.batch_year != null ? `Register all of Batch ${run.batch_year}?` : 'Register every active student?',
+      'They are registered right away, without being asked.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Register', onPress: () => void handleDispatch(run.id, 'auto_register_batch') },
+      ],
+    );
 
   const handleToggleQr = async (runId: string) => {
     if (!token) return;
@@ -159,7 +199,12 @@ export default function AdminCourseRunsScreen() {
       .map(s => s.trim())
       .filter(Boolean);
     if (mode === 'request_students' && rawIds.length === 0) {
-      Alert.alert('Students required', 'Enter one or more student IDs.');
+      Alert.alert('Students required', 'Enter one or more member IDs.');
+      return;
+    }
+    const wrongIds = rawIds.filter(id => !/^GG-\d{4}-\d+$/i.test(id));
+    if (mode === 'request_students' && wrongIds.length > 0) {
+      Alert.alert('Check the member IDs', `These are not member IDs: ${wrongIds.join(', ')}. They look like GG-2018-0013.`);
       return;
     }
     setBusy(true);
@@ -173,7 +218,9 @@ export default function AdminCourseRunsScreen() {
         'Done',
         mode === 'auto_register_batch'
           ? `Enrolled ${res.enrolled_count} student(s).`
-          : `Sent ${res.invited_count} registration request(s).`,
+          : `Sent ${res.invited_count} registration request(s).${
+              res.skipped_count ? ` Skipped ${res.skipped_count}: another batch, or not an active account.` : ''
+            }`,
       );
       await queryClient.invalidateQueries({ queryKey: courseRunKeys.registrationRequestsPrefix() });
       await load();
@@ -182,15 +229,6 @@ export default function AdminCourseRunsScreen() {
     } finally {
       setBusy(false);
     }
-  };
-
-  const inputStyle = {
-    borderColor: colors.borderSubtle,
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 10,
-    backgroundColor: colors.surfaceAlt,
-    color: colors.charcoal,
   };
 
   return (
@@ -214,23 +252,19 @@ export default function AdminCourseRunsScreen() {
       >
         <Card padded style={{ gap: 10 }}>
           <Typography variant="headingSm">Create Course Run</Typography>
-          <TextInput
-            accessibilityLabel="E.C. year"
-            placeholder="E.C. year (e.g. 2019)"
-            placeholderTextColor={colors.textMuted}
+          <TextField
+            variant="floating"
+            label="Year it is taught (E.C.)"
             value={ecYearInput}
             onChangeText={setEcYearInput}
             keyboardType="number-pad"
-            style={inputStyle}
           />
-          <TextInput
-            accessibilityLabel="Batch year"
-            placeholder="Batch year (optional, blank = everyone)"
-            placeholderTextColor={colors.textMuted}
+          <TextField
+            variant="floating"
+            label="Batch (empty = every batch)"
             value={batchInput}
             onChangeText={setBatchInput}
             keyboardType="number-pad"
-            style={inputStyle}
           />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Typography variant="bodySm">Spans full year (both semesters)</Typography>
@@ -309,13 +343,13 @@ export default function AdminCourseRunsScreen() {
                 ) : null}
                 {run.status !== 'completed' ? (
                   <View style={{ gap: 8, marginTop: 4 }}>
-                    <Button
+                    {run.status === 'open' ? <Button
                       title={registrationQr?.run_id === run.id ? 'Hide registration QR' : 'Show registration QR'}
                       variant="outline"
                       disabled={busy}
                       onPress={() => void handleToggleQr(run.id)}
-                    />
-                    {registrationQr?.run_id === run.id ? (
+                    /> : null}
+                    {run.status === 'open' && registrationQr?.run_id === run.id ? (
                       <Image
                         accessibilityLabel="Registration QR code"
                         source={{ uri: `data:image/png;base64,${registrationQr.qr_code}` }}
@@ -323,56 +357,65 @@ export default function AdminCourseRunsScreen() {
                         resizeMode="contain"
                       />
                     ) : null}
-                    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                      <TextInput
-                        placeholder="Extend until (YYYY-MM-DD)"
-                        placeholderTextColor={colors.textMuted}
-                        value={extendInputs[run.id] || ''}
-                        onChangeText={t => setExtendInputs(prev => ({ ...prev, [run.id]: t }))}
-                        style={[inputStyle, { flex: 1 }]}
-                      />
-                      <Button
-                        title="Extend"
-                        variant="outline"
-                        disabled={busy}
-                        onPress={() => void handleExtend(run.id)}
-                      />
-                    </View>
-                    <TextInput
-                      placeholder="Optional note for invitations"
-                      placeholderTextColor={colors.textMuted}
-                      value={noteInputs[run.id] || ''}
-                      onChangeText={t => setNoteInputs(prev => ({ ...prev, [run.id]: t }))}
-                      style={inputStyle}
-                    />
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                       <Button
-                        title="Auto-register batch"
-                        disabled={busy}
-                        onPress={() => void handleDispatch(run.id, 'auto_register_batch')}
-                      />
-                      <Button
-                        title="Request whole batch"
+                        title={run.status === 'open' ? 'Close registration' : 'Reopen registration'}
                         variant="outline"
                         disabled={busy}
-                        onPress={() => void handleDispatch(run.id, 'request_batch')}
+                        onPress={() => void handleStatus(run.id, run.status === 'open' ? 'closed' : 'open')}
                       />
+                      <Button title="Complete run" variant="outline" disabled={busy} onPress={() => confirmComplete(run)} />
                     </View>
-                    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                      <TextInput
-                        placeholder="Student IDs (comma/space)"
-                        placeholderTextColor={colors.textMuted}
-                        value={studentIdsInputs[run.id] || ''}
-                        onChangeText={t => setStudentIdsInputs(prev => ({ ...prev, [run.id]: t }))}
-                        style={[inputStyle, { flex: 1 }]}
-                      />
-                      <Button
-                        title="Invite Selected"
-                        variant="outline"
-                        disabled={busy}
-                        onPress={() => void handleDispatch(run.id, 'request_students')}
-                      />
-                    </View>
+
+                    <DateTimeField
+                      mode="date"
+                      label="Extend until"
+                      value={extendInputs[run.id] || ''}
+                      minimumDate={run.ends_on ? new Date(`${run.ends_on}T00:00`) : undefined}
+                      onChange={iso => setExtendInputs(prev => ({ ...prev, [run.id]: iso.slice(0, 10) }))}
+                    />
+                    <Button
+                      title="Extend"
+                      variant="outline"
+                      disabled={busy || !extendInputs[run.id]}
+                      onPress={() => void handleExtend(run.id)}
+                    />
+
+                    {run.status === 'open' ? (
+                      <>
+                        <Typography variant="body" style={{ marginTop: 8 }}>Add students</Typography>
+                        <Button title="Register the whole batch now" disabled={busy} onPress={() => confirmAutoRegister(run)} />
+                        <Typography variant="bodySmMuted">Or invite them, so each student can accept or decline:</Typography>
+                        <TextField
+                          variant="floating"
+                          label="Note in the invitation (optional)"
+                          value={noteInputs[run.id] || ''}
+                          onChangeText={t => setNoteInputs(prev => ({ ...prev, [run.id]: t }))}
+                        />
+                        <Button
+                          title="Invite the whole batch"
+                          variant="outline"
+                          disabled={busy}
+                          onPress={() => void handleDispatch(run.id, 'request_batch')}
+                        />
+                        <TextField
+                          variant="floating"
+                          label="Member IDs (GG-2018-0013, ...)"
+                          value={studentIdsInputs[run.id] || ''}
+                          onChangeText={t => setStudentIdsInputs(prev => ({ ...prev, [run.id]: t }))}
+                          autoCapitalize="characters"
+                          autoCorrect={false}
+                        />
+                        <Button
+                          title="Invite these students"
+                          variant="outline"
+                          disabled={busy}
+                          onPress={() => void handleDispatch(run.id, 'request_students')}
+                        />
+                      </>
+                    ) : (
+                      <Typography variant="bodySmMuted">Registration is closed. Reopen it to add students.</Typography>
+                    )}
                   </View>
                 ) : null}
                 <Card padded style={{ gap: 6, backgroundColor: colors.surfaceAlt }}>
@@ -413,8 +456,8 @@ export default function AdminCourseRunsScreen() {
                                 Request {invitation.status} · Telegram {invitation.telegram_status || 'not requested'}
                               </Typography>
                               {invitation.telegram_error ? (
-                                <Typography variant="bodyXs" style={{ color: colors.statusError }}>
-                                  {invitation.telegram_error}
+                                <Typography variant="bodyXs" style={{ color: invitation.telegram_status === 'failed' ? colors.statusError : colors.textMuted }}>
+                                  {telegramReason(invitation.telegram_error)}
                                 </Typography>
                               ) : null}
                             </View>

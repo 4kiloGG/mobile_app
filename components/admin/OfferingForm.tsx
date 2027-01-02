@@ -38,8 +38,8 @@ export default function OfferingForm({ initial, runs, onClose, onSubmit }: Offer
   const [runId, setRunId] = useState(runs.length === 1 ? runs[0].id : undefined);
   const [label, setLabel] = useState(initial?.label ?? '');
   const [cohort, setCohort] = useState(initial?.cohort ?? '');
-  const [day, setDay] = useState(initial?.meeting_day ?? 'monday');
-  const [time, setTime] = useState((initial?.meeting_time ?? '09:00').slice(0, 5));
+  const [day, setDay] = useState(initial?.meeting_day);
+  const [time, setTime] = useState((initial?.meeting_time ?? '').slice(0, 5));
   const [timezone, setTimezone] = useState(initial?.timezone ?? 'Africa/Addis_Ababa');
   const [windowMinutes, setWindowMinutes] = useState(String(initial?.attendance_window_minutes ?? 30));
   const [releaseMinutes, setReleaseMinutes] = useState(String(initial?.release_offset_minutes ?? 0));
@@ -50,6 +50,7 @@ export default function OfferingForm({ initial, runs, onClose, onSubmit }: Offer
     const attendanceWindow = Number(windowMinutes);
     const releaseOffset = Number(releaseMinutes);
     if (!initial && runs.length > 0 && !runId) return setError('Choose who this offering is for.');
+    if (!day) return setError('Choose the meeting day.');
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return setError('Write the time as HH:MM, for example 14:00.');
     if (!Number.isInteger(attendanceWindow) || attendanceWindow < 0 || attendanceWindow > 180) {
       return setError('Check-in can stay open for 0 to 180 minutes.');

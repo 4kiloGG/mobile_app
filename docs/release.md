@@ -42,6 +42,11 @@ Install it on two real Android phones, over the previous version if there is one
 
 Post the file in the Telegram group with the version, what changed, and the [student guide](https://github.com/4kiloGG/backend_service/blob/dev-main/docs/guides/student-guide.md). People install it over the old version and keep their account. Android asks them to allow installing from Telegram the first time.
 
+Then set two values on the live backend in Render, so older copies of the app show "A new version is out" on the home page:
+
+- `APP_LATEST_VERSION`: the version you just shared, such as `1.1.0`. It must match `version` in `app.config.js`.
+- `APP_DOWNLOAD_URL`: the link to the Telegram post.
+
 Share files only in the official group, and tell people not to install copies from anywhere else.
 
 ## If a release is bad

@@ -40,6 +40,7 @@ describe('post card comment counts', () => {
           images: [],
           tags: [],
           author_user_id: 'u1',
+          author_name: 'Sara Ali',
           locked: false,
           comment_count: 7,
           created_at: new Date().toISOString(),
@@ -48,6 +49,7 @@ describe('post card comment counts', () => {
       />
     );
     expect(getByText('7')).toBeTruthy();
+    expect(getByText(/^Sara Ali · /)).toBeTruthy();
   });
 
   it('renders comment_count on BlogPostCard', () => {

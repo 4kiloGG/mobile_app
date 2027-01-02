@@ -85,7 +85,7 @@ export function ForumPostContent({
                 fontSize: 11,
               }}
             >
-              by User {post.author_user_id.slice(0, 6)}
+              by {post.author_name || 'Unknown member'}
             </Typography>
           </View>
         </View>

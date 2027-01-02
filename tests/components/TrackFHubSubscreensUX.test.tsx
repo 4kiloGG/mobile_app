@@ -7,7 +7,7 @@ import YearlyWrapScreen from '@/app/(main)/hub/yearly-wrap';
 import RepeatRequestScreen from '@/app/(main)/more/settings/repeat-request';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { getMyScorecard } from '@/services/attendance-analytics';
-import { getMyFamily, listLeaveRequests } from '@/services/families';
+import { getMyFamily, leaderDecideLeaveRequest, listLeaveRequests } from '@/services/families';
 import { getMyYearlyWrap } from '@/services/graduation';
 import { getMyProfile } from '@/services/profile';
 import { listMyRepeatRequests } from '@/services/repeat-requests';
@@ -40,6 +40,7 @@ jest.mock('@/services/families', () => ({
   listLeaveRequests: jest.fn(),
   createLeaveRequest: jest.fn(),
   cancelLeaveRequest: jest.fn(),
+  leaderDecideLeaveRequest: jest.fn(),
 }));
 
 jest.mock('@/services/attendance-analytics', () => ({
@@ -67,6 +68,35 @@ function wrap(node: React.ReactElement) {
 describe('Track F hub sub-screens UX', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  const leaveFrom = (over: object) => ({
+    id: 'r1', family_id: 'fam-1', requested_by: 'sara', student_name: 'Sara Ali', description: 'Moving',
+    father_approved: false, mother_approved: false, admin_approved: false, ...over,
+  });
+
+  it('a mother answers a leave request from her family', async () => {
+    jest.mocked(getMyFamily).mockResolvedValue({ family: { id: 'fam-1', code: 'F-01' }, members: [], my_role: 'mother' } as any);
+    jest.mocked(listLeaveRequests)
+      .mockResolvedValueOnce({ items: [leaveFrom({}), leaveFrom({ id: 'r2', family_id: 'other', student_name: 'Abel Bekele' })] } as any)
+      .mockResolvedValue({ items: [leaveFrom({ mother_answered_at: '2027-01-02T09:00:00Z' })] } as any);
+    const screen = wrap(<MyFamilyScreen />);
+
+    fireEvent.press(await screen.findByLabelText('Decline Sara Ali leaving'));
+
+    await screen.findByText('You declined');
+    expect(leaderDecideLeaveRequest).toHaveBeenCalledWith('tok', 'r1', { approve: false });
+    expect(screen.queryByText(/Abel Bekele/)).toBeNull();
+    expect(screen.queryByLabelText('Decline Sara Ali leaving')).toBeNull();
+  });
+
+  it('a member who is not a father or mother gets no requests to answer', async () => {
+    jest.mocked(getMyFamily).mockResolvedValue({ family: { id: 'fam-1', code: 'F-01' }, members: [], my_role: 'child' } as any);
+    jest.mocked(listLeaveRequests).mockResolvedValue({ items: [leaveFrom({})] } as any);
+    const screen = wrap(<MyFamilyScreen />);
+
+    await screen.findByText('Request to leave');
+    expect(screen.queryByText(/asks to leave/)).toBeNull();
   });
 
   it('a family leader sees only their own leave request as theirs', async () => {

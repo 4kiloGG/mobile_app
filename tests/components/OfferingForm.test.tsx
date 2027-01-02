@@ -30,6 +30,11 @@ const evening = {
   attendance_window_minutes: 45, release_offset_minutes: 15, total_weeks: 3,
 };
 
+function chooseTuesdayAtTwo(view: ReturnType<typeof render>) {
+  fireEvent.press(view.getByText('Tue'));
+  fireEvent.changeText(view.getByLabelText('Time, 24-hour clock (HH:MM)'), '14:00');
+}
+
 async function overview(offerings: any[], runs: any[]) {
   jest.mocked(getCourseOfferings).mockResolvedValue(offerings as any);
   jest.mocked(listCourseRuns).mockResolvedValue(runs as any);
@@ -55,6 +60,7 @@ describe('course offerings', () => {
     expect(createCourseOffering).not.toHaveBeenCalled();
 
     fireEvent.press(view.getByText('2019 E.C. · Batch 2018'));
+    chooseTuesdayAtTwo(view);
     fireEvent.press(view.getByText('Create offering'));
     await waitFor(() => expect(createCourseOffering).toHaveBeenCalledWith('tok', expect.objectContaining({ run_id: 'r-2018' })));
   });
@@ -62,8 +68,21 @@ describe('course offerings', () => {
   it('uses the only run without asking', async () => {
     const view = await overview([], [run('r-2018', 2018)]);
     fireEvent.press(view.getByText('+ New Offering'));
+    chooseTuesdayAtTwo(view);
     fireEvent.press(view.getByText('Create offering'));
     await waitFor(() => expect(createCourseOffering).toHaveBeenCalledWith('tok', expect.objectContaining({ run_id: 'r-2018' })));
+  });
+
+  it('asks for the day and the time instead of assuming them', async () => {
+    const view = await overview([], [run('r-2018', 2018)]);
+    fireEvent.press(view.getByText('+ New Offering'));
+    fireEvent.press(view.getByText('Create offering'));
+    expect(view.getByText('Choose the meeting day.')).toBeTruthy();
+
+    fireEvent.press(view.getByText('Tue'));
+    fireEvent.press(view.getByText('Create offering'));
+    expect(view.getByText(/Write the time as HH:MM/)).toBeTruthy();
+    expect(createCourseOffering).not.toHaveBeenCalled();
   });
 
   it('says that without a run the offering is for every batch', async () => {
@@ -90,6 +109,7 @@ describe('course offerings', () => {
     jest.mocked(createCourseOffering).mockRejectedValue(new Error('Server says no'));
     const view = await overview([], [run('r-2018', 2018)]);
     fireEvent.press(view.getByText('+ New Offering'));
+    chooseTuesdayAtTwo(view);
     fireEvent.press(view.getByText('Create offering'));
     await waitFor(() => expect(view.getByText('Server says no')).toBeTruthy());
   });

@@ -1,5 +1,5 @@
 import { apiPost } from '@/services/api/client';
-import { AAU_EMAIL_ERROR, isAauEmail, registrationSchema } from '@/schemas/registration';
+import { STUDENT_EMAIL_ERROR, isStudentEmail, registrationSchema } from '@/schemas/registration';
 import { registerStudent } from '@/services/registration';
 import { formatCourseContentError, NOT_REGISTERED_MESSAGE } from '@/utils/course-errors';
 
@@ -12,10 +12,10 @@ describe('AAU email registration validation', () => {
     jest.clearAllMocks();
   });
 
-  it.each(['student@aau.edu.et', 'STUDENT@AAU.EDU.ET', 'abebe@aait.aau.edu.et', '  abebe@cns.aau.edu.et  '])(
-    'accepts valid AAU email: %s',
+  it.each(['abebe.ugr-1326-16@aau.edu.et', 'ABEBE.UGR-1326-16@AAU.EDU.ET', '  abebe.k.ugr-25364-14@aau.edu.et  '])(
+    'accepts an AAU student email: %s',
     (email) => {
-      expect(isAauEmail(email)).toBe(true);
+      expect(isStudentEmail(email)).toBe(true);
       const parsed = registrationSchema.safeParse({
         first_name: 'Abebe',
         last_name: 'Kebede',
@@ -29,10 +29,18 @@ describe('AAU email registration validation', () => {
     }
   );
 
-  it.each(['student@gmail.com', 'student@example.com', 'student@fakeaau.edu.et', 'student@aau.edu.et.evil.com'])(
-    'rejects non-AAU email: %s',
+  it.each([
+    'student@gmail.com',
+    'student@aau.edu.et',
+    'abebe.ugr-1326-16@aait.aau.edu.et',
+    'abebe.ugr-1326-16+second@aau.edu.et',
+    'abebe.ugr-1326@aau.edu.et',
+    'abebe.ugr-1326-16@fakeaau.edu.et',
+    'abebe.ugr-1326-16@aau.edu.et.evil.com',
+  ])(
+    'rejects any other email: %s',
     async (email) => {
-      expect(isAauEmail(email)).toBe(false);
+      expect(isStudentEmail(email)).toBe(false);
       const parsed = registrationSchema.safeParse({
         first_name: 'Abebe',
         last_name: 'Kebede',
@@ -43,7 +51,7 @@ describe('AAU email registration validation', () => {
 
       await expect(
         registerStudent({ first_name: 'Abebe', last_name: 'Kebede', email, password: 'password123' })
-      ).rejects.toThrow(AAU_EMAIL_ERROR);
+      ).rejects.toThrow(STUDENT_EMAIL_ERROR);
       expect(apiPost).not.toHaveBeenCalled();
     }
   );
@@ -58,14 +66,14 @@ describe('AAU email registration validation', () => {
     const res = await registerStudent({
       first_name: 'Abebe',
       last_name: 'Kebede',
-      email: '  Abebe@AAU.EDU.ET ',
+      email: '  Abebe.UGR-1326-16@AAU.EDU.ET ',
       password: 'password123',
     });
     expect(res.status).toBe('pending');
     expect(apiPost).toHaveBeenCalledWith('/registration/student', {
       first_name: 'Abebe',
       last_name: 'Kebede',
-      email: 'abebe@aau.edu.et',
+      email: 'abebe.ugr-1326-16@aau.edu.et',
       password: 'password123',
     });
   });
