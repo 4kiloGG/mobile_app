@@ -25,8 +25,10 @@ import {
   cancelLeaveRequest,
   createLeaveRequest,
   getMyFamily,
+  leaderDecideLeaveRequest,
   listLeaveRequests,
 } from '@/services/families';
+import type { LeaveRequest } from '@/schemas/leave';
 import { answerTone, leaderAnswer } from '@/utils/family-requests';
 
 export default function MyFamilyScreen() {
@@ -44,6 +46,7 @@ export default function MyFamilyScreen() {
   const [desc, setDesc] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [canceling, setCanceling] = useState<string | null>(null);
+  const [answering, setAnswering] = useState<string | null>(null);
 
   const horizontalPad = spacing?.[4] ?? 16;
 
@@ -142,6 +145,32 @@ export default function MyFamilyScreen() {
 
   // Leaders and admins also get other people's requests in this list.
   const openReq = (leaveReqs || []).find((r) => r.requested_by === user?.id && !r.resolved_at && !r.cancelled_at);
+
+  const myRole: 'father' | 'mother' | null =
+    data?.my_role === 'father' || data?.my_role === 'mother' ? data.my_role : null;
+  const toAnswer: LeaveRequest[] = myRole && !isGraduated
+    ? (leaveReqs || []).filter(
+        (r) => r.family_id === family.id && r.requested_by !== user?.id && !r.resolved_at && !r.cancelled_at,
+      )
+    : [];
+
+  async function handleAnswer(id: string, approve: boolean) {
+    if (!token) return;
+    try {
+      setAnswering(id);
+      await leaderDecideLeaveRequest(token, id, { approve });
+    } catch (e: any) {
+      Alert.alert('Answer not saved', e?.message || 'Please try again.');
+    }
+    try {
+      const res: any = await listLeaveRequests(token);
+      setLeaveReqs(res?.items || []);
+    } catch {
+      // The list on screen stays; pulling down loads it again.
+    } finally {
+      setAnswering(null);
+    }
+  }
 
   async function handleCreate() {
     if (!token) return;
@@ -246,6 +275,55 @@ export default function MyFamilyScreen() {
                 />
               </Card>
             )}
+
+            {myRole && toAnswer.length ? (
+              <>
+                <Typography variant="bodySm" style={{ fontWeight: '600', color: colors.textMuted, marginTop: 4 }}>
+                  Waiting for your answer or the admin
+                </Typography>
+                {toAnswer.map((request) => {
+                  const answer = leaderAnswer(request, myRole);
+                  const name = request.student_name || 'This member';
+                  return (
+                    <Card key={request.id} padded style={{ gap: 10, borderColor: colors.borderSubtle, borderWidth: 1 }}>
+                      <Typography variant="headingSm" style={{ color: colors.charcoal }}>
+                        {name} asks to leave
+                      </Typography>
+                      <Typography variant="bodySmMuted">{request.description || 'No reason given'}</Typography>
+                      <View style={{ flexDirection: 'row' }}>
+                        <StatusBadge
+                          label={answer === 'pending' ? 'You have not answered' : `You ${answer}`}
+                          tone={answerTone(answer)}
+                        />
+                      </View>
+                      <Typography variant="bodySmMuted">
+                        An admin makes the final decision. You can change your answer until then.
+                      </Typography>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                        {answer !== 'approved' ? (
+                          <Button
+                            title="Approve"
+                            accessibilityLabel={`Approve ${name} leaving`}
+                            disabled={answering !== null}
+                            loading={answering === request.id}
+                            onPress={() => void handleAnswer(request.id, true)}
+                          />
+                        ) : null}
+                        {answer !== 'declined' ? (
+                          <Button
+                            title="Decline"
+                            accessibilityLabel={`Decline ${name} leaving`}
+                            variant="outline"
+                            disabled={answering !== null}
+                            onPress={() => void handleAnswer(request.id, false)}
+                          />
+                        ) : null}
+                      </View>
+                    </Card>
+                  );
+                })}
+              </>
+            ) : null}
 
             <Typography variant="bodySm" style={{ fontWeight: '600', color: colors.textMuted, marginTop: 4 }}>
               Members

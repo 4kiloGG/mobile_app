@@ -14,6 +14,7 @@ export const forumPostSchema = z.object({
   images: z.array(forumImageItemSchema).default([]),
   tags: z.array(z.string()).default([]),
   author_user_id: z.string(),
+  author_name: z.string().nullish(),
   locked: z.boolean().default(false),
   comment_count: z.number().int().nonnegative().default(0),
   created_at: z.string().datetime(),
@@ -27,6 +28,7 @@ export const forumCommentSchema = z.object({
   depth: z.number().int(),
   body_markdown: z.string(),
   author_user_id: z.string(),
+  author_name: z.string().nullish(),
   created_at: z.string().datetime(),
   updated_at: z.string().datetime()
 });

@@ -96,7 +96,7 @@ export function CommentItem({ comment, postId, type, onReply, canModerate = fals
                 fontSize: 14,
               }}
             >
-              {(comment.author_name || comment.author_user_id).charAt(0).toUpperCase()}
+              {(comment.author_name || '?').charAt(0).toUpperCase()}
             </Typography>
           </View>
           
@@ -108,7 +108,7 @@ export function CommentItem({ comment, postId, type, onReply, canModerate = fals
                 fontFamily: 'Inter_600SemiBold',
               }}
             >
-              {comment.author_name || 'Anonymous'}
+              {comment.author_name || 'Unknown member'}
             </Typography>
             <Typography
               variant="bodyXs"
