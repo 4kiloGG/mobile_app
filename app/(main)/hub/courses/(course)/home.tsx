@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -61,28 +61,31 @@ export default function CourseHomeTab() {
     }
   }, [activeOfferingId, resolvedOfferingId, setOffering]);
 
-  const handleRefreshSchedule = useCallback(() => {
-    void refreshSchedule();
-  }, [refreshSchedule]);
+  const [hasNoOfferings, setHasNoOfferings] = useState(false);
 
-  // Auto-select offering if there is exactly one for the course and none is selected
+  // With exactly one schedule there is nothing to choose, so it is selected for the student.
+  const findOffering = useCallback(async () => {
+    if (!token || !resolvedCourseId || resolvedOfferingId) return;
+    try {
+      const list = await getCourseOfferings(resolvedCourseId, token);
+      setHasNoOfferings(list.length === 0);
+      if (list.length === 1) setOffering(list[0].id);
+    } catch (e) {
+      console.warn('[CourseHomeTab] auto-select offering failed:', (e as any)?.message ?? e);
+    }
+  }, [resolvedCourseId, resolvedOfferingId, setOffering, token]);
+
   const triedAutoSelectRef = useRef(false);
   useEffect(() => {
-    const attemptAutoSelect = async () => {
-      if (triedAutoSelectRef.current) return;
-      if (!token || !resolvedCourseId || resolvedOfferingId) return;
-      triedAutoSelectRef.current = true;
-      try {
-        const list = await getCourseOfferings(resolvedCourseId, token);
-        if (Array.isArray(list) && list.length === 1) {
-          setOffering(list[0].id);
-        }
-      } catch (e) {
-        console.warn('[CourseHomeTab] auto-select offering failed:', (e as any)?.message ?? e);
-      }
-    };
-    void attemptAutoSelect();
-  }, [resolvedCourseId, resolvedOfferingId, setOffering, token]);
+    if (triedAutoSelectRef.current || !token || !resolvedCourseId || resolvedOfferingId) return;
+    triedAutoSelectRef.current = true;
+    void findOffering();
+  }, [findOffering, resolvedCourseId, resolvedOfferingId, token]);
+
+  const handleRefreshSchedule = useCallback(() => {
+    void refreshSchedule();
+    void findOffering();
+  }, [findOffering, refreshSchedule]);
 
   const handleSessionPress = useCallback((sessionId: string) => {
     if (!resolvedOfferingId) return;
@@ -163,23 +166,27 @@ export default function CourseHomeTab() {
           {!resolvedOfferingId ? (
             <Card padded style={{ borderColor: colors.borderSubtle, borderWidth: 1, gap: 10 }}>
               <Typography variant="headingSm" style={{ color: colors.charcoal }}>
-                No schedule selected
+                {hasNoOfferings ? 'No class times yet' : 'Choose your class time'}
               </Typography>
               <Typography variant="bodySmMuted">
-                This course doesn't have an active schedule selected in the new weekly flow. Select one to view weekly modules.
+                {hasNoOfferings
+                  ? 'The staff have not added class times for this course yet. Pull down to check again.'
+                  : 'This course is taught at more than one time. Choose yours to see its weeks.'}
               </Typography>
-              <View style={{ alignSelf: 'flex-start' }}>
-                <Button
-                  title="Select schedule"
-                  size="sm"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/(main)/hub/courses/offering-picker',
-                      params: { courseId: resolvedCourseId ?? undefined },
-                    })
-                  }
-                />
-              </View>
+              {hasNoOfferings ? null : (
+                <View style={{ alignSelf: 'flex-start' }}>
+                  <Button
+                    title="Choose class time"
+                    size="sm"
+                    onPress={() =>
+                      router.push({
+                        pathname: '/(main)/hub/courses/offering-picker',
+                        params: { courseId: resolvedCourseId ?? undefined },
+                      })
+                    }
+                  />
+                </View>
+              )}
             </Card>
           ) : null}
 

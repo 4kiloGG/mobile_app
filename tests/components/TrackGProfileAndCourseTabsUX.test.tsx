@@ -1,23 +1,29 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { RefreshControl } from 'react-native';
 
 import CourseHomeTab from '@/app/(main)/hub/courses/(course)/home';
+import CoursesIndexRedirect from '@/app/(main)/hub/courses/index';
 import CourseResourcesTab from '@/app/(main)/hub/courses/(course)/resources';
 import EditProfileScreen from '@/app/(main)/more/settings/profile';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { useCourseRecordings } from '@/hooks/useRecordings';
+import { getCourseOfferings } from '@/services/courses';
 import { getMyProfile } from '@/services/profile';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockReplace = jest.fn();
 const mockRefreshSchedule = jest.fn(() => Promise.resolve());
 const mockRefetchRecordings = jest.fn(() => Promise.resolve());
 let mockCourseContext: any;
 let mockRecordingsQuery: any;
 
+let mockParams: Record<string, string>;
+
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, back: mockBack }),
-  useLocalSearchParams: () => ({ courseId: 'c1', offeringId: 'o1', title: 'Apologetics' }),
+  useRouter: () => ({ push: mockPush, back: mockBack, replace: mockReplace }),
+  useLocalSearchParams: () => mockParams,
 }));
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -90,6 +96,7 @@ function wrap(node: React.ReactElement) {
 describe('Track G profile & student course tabs UX', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockParams = { courseId: 'c1', offeringId: 'o1', title: 'Apologetics' };
     mockCourseContext = {
       courseId: 'c1',
       offeringId: 'o1',
@@ -117,6 +124,39 @@ describe('Track G profile & student course tabs UX', () => {
       refetch: mockRefetchRecordings,
     };
     jest.mocked(useCourseRecordings).mockImplementation(() => mockRecordingsQuery);
+  });
+
+  it('says there are no class times yet, and finds one after a refresh', async () => {
+    mockParams = { courseId: 'c1', title: 'Apologetics' };
+    mockCourseContext.offeringId = null;
+    const view = wrap(<CourseHomeTab />);
+    expect(await view.findByText('No class times yet')).toBeTruthy();
+    expect(view.queryByText('Choose class time')).toBeNull();
+
+    jest.mocked(getCourseOfferings).mockResolvedValueOnce([{ id: 'o9' }] as any);
+    fireEvent(view.UNSAFE_getByType(RefreshControl), 'refresh');
+    await waitFor(() => expect(mockCourseContext.setOffering).toHaveBeenCalledWith('o9'));
+  });
+
+  it('lets the student choose when a course has several class times', async () => {
+    mockParams = { courseId: 'c1', title: 'Apologetics' };
+    mockCourseContext.offeringId = null;
+    jest.mocked(getCourseOfferings).mockResolvedValueOnce([{ id: 'o1' }, { id: 'o2' }] as any);
+    const view = wrap(<CourseHomeTab />);
+    fireEvent.press(await view.findByText('Choose class time'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(main)/hub/courses/offering-picker',
+      params: { courseId: 'c1' },
+    });
+  });
+
+  it('keeps the course and its name when opening the course page', () => {
+    mockParams = { courseId: 'c1', title: 'Apologetics' };
+    wrap(<CoursesIndexRedirect />);
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/(main)/hub/courses/(course)/home',
+      params: { courseId: 'c1', title: 'Apologetics' },
+    });
   });
 
   it('CourseHomeTab shows skeleton while loading, LoadError on error, and clean Attendance History card', () => {
