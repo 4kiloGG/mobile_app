@@ -47,12 +47,6 @@ export default function RootLayout() {
     if (error) throw error;
   }, [error]);
 
-  useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [loaded]);
-
   if (!loaded) {
     return null;
   }
@@ -106,6 +100,14 @@ function RootLayoutNav() {
     }
     return false;
   }, [loading, group, status, isAuthenticated]);
+
+  // The splash stays until we know where the person belongs, or the welcome screen shows first to people
+  // who are signed in. On a slow connection the loader takes over after a few seconds.
+  const readyToShow = !shouldGate || Boolean(profileError);
+  React.useEffect(() => {
+    const timer = setTimeout(() => void SplashScreen.hideAsync(), readyToShow ? 0 : 3000);
+    return () => clearTimeout(timer);
+  }, [readyToShow]);
   
   React.useEffect(() => {
     if (shouldGate) {
