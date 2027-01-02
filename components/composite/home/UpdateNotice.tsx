@@ -24,7 +24,7 @@ export function UpdateNotice() {
   if (!current || !latest || !isNewerVersion(latest, current)) return null;
 
   return (
-    <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>
+    <View style={{ paddingHorizontal: 20, paddingBottom: 16 }}>
       <Card padded style={{ gap: 8, borderWidth: 1, borderColor: colors.primary }}>
         <Typography variant="headingSm">A new version is out</Typography>
         <Typography variant="bodySmMuted">
