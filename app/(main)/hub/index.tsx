@@ -5,6 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 
 import ProfileHeader from '@/components/composite/ProfileHeader';
+import { roleLabel } from '@/utils/account-labels';
 import Button from '@/components/primitives/Button';
 import Card from '@/components/primitives/Card';
 import { ProfessionalHeader } from '@/components/primitives/ProfessionalHeader';
@@ -251,7 +252,7 @@ export default function HubScreen() {
                 <View style={{ flex: 1 }}>
                   <Typography variant="bodySmMuted" style={{ marginBottom: 2 }}>Role</Typography>
                   <Typography variant="body">
-                    {profile.role.charAt(0).toUpperCase() + profile.role.slice(1)}
+                    {roleLabel(profile.role)}
                   </Typography>
                 </View>
               </View>
