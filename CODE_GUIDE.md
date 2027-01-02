@@ -1,6 +1,6 @@
 # Mobile Code Structure & Quality Guide
 
-Authoritative reference for building and maintaining the React Native (Expo) application with modular, scalable architecture.
+Conventions for writing code in this app. How the app works is in [Architecture](docs/architecture.md), and how it looks is in [Design system](docs/design-system.md).
 
 ## 1. Directory Layout & Purpose (Top Level)
 ```
@@ -58,27 +58,7 @@ assets/               # Fonts, images, static resources
 - Use semantic font utilities: `font-display`, `font-inter`, not raw family names in multiple places.
 - Gradients & elevations defined in `theme/` (e.g. `gradients.ts`).
 
-### 4.1 Design System Phases (Current Focus)
-
-We operate a lean 2-phase plan to keep velocity on core product features (courses, grades, attendance) while ensuring UI scalability:
-
-Phase 1 – Foundation (in progress)
-- Centralized tokens: colors, spacing (4-based scale), radii, motion placeholders, elevation.
-- Primitive API standardization: Button, Card, Surface, Typography, Input, Badge/Tag use `variant`, `size`, `tone` where applicable.
-- No raw hex or ad-hoc spacing numbers (enforced by token audit script).
-- Introduce `Surface` primitive for container consistency to reduce duplicated shadows/background styling.
-- Keep visuals minimal—function over polish.
-
-Phase 2 – Advanced Polish (deferred)
-- Radiant backdrop & navigation light transitions.
-- Glass surfaces, refined shadow & elevation spec, gradient centralization.
-- Contrast + accessibility audits, motion refinement, visual regression tests.
-- Only executed after core domain feature set stabilizes.
-
-Rules Right Now:
-- New UI must consume tokens (no literals except temporary 1px borders).
-- Add variants before duplicating a primitive pattern.
-- Defer animation/visual flair unless it unblocks UX clarity.
+Colours, components and the rules for screens are in the [design system](docs/design-system.md).
 
 ## 5. Forms & Validation
 - Define a Zod schema per form in `schemas/` (e.g. `schemas/registration.ts`).
@@ -86,24 +66,17 @@ Rules Right Now:
 - Never store plaintext passwords after submission.
 
 ## 6. State Management
-- React Context: only for global cross-cutting concerns (auth, theme, feature flags).
-- Server state (announcements, profiles): prefer a lightweight fetch wrapper; consider TanStack Query when complexity grows.
-- Derived UI state kept local to components.
+- Server data goes through React Query, in a hook. Keys are in `services/cache/`.
+- React Context is only for what the whole app needs: sign-in, theme, notifications.
+- Everything else stays local to the component.
 
 ## 7. Services & API Layer
-- Single exported fetch-based client in `services/api/client.ts` handling:
-	- Base URL (from `EXPO_PUBLIC_API_BASE_URL`)
-	- JSON serialization
-	- Auth header injection (from AuthContext token)
-	- Error normalization -> `{ code, message, status }`
-- Only introduce axios if we later require request cancellation tokens, upload/download progress, or advanced interceptors.
-- Feature service modules (e.g. `services/auth.ts`) expose typed functions returning domain shapes.
-- All network errors normalized to a standard `{ code, message }` object.
+- One file per feature in `services/`, with one typed function per endpoint.
+- All calls go through `services/api/client.ts`, which adds the token, renews it and turns errors into `{ code, message, status }`.
 
 ## 8. Auth
-- Auth token stored securely (e.g., SecureStore on device) & loaded once at bootstrap.
-- Refresh / sign-out logic centralized (no scattered token mutations).
-- Never embed service role keys in mobile code.
+- Only `contexts/AuthContext.tsx` stores or removes tokens.
+- Only `hooks/useAuthGate.ts` decides where a signed-in or signed-out person is sent.
 
 ## 9. Error Handling & UX
 - Show non-blocking toast/snackbar for recoverable errors; inline for form validation.
@@ -142,10 +115,8 @@ Minimum bar for a new form: validation error test + successful submit test.
 - All new dependencies require justification (size, maintenance, security).
 
 ## 16. Secrets & Configuration
-- Only public (anon) Supabase key in mobile `.env` (prefixed `EXPO_PUBLIC_`).
-- No service role, API secrets, or private keys in mobile bundle.
-- `EXPO_PUBLIC_API_BASE_URL` defines backend base; fallback is baked default (update for each environment).
-- Avoid editing generated `expo-env.d.ts`; it's ignored and not committed.
+- The only setting is `EXPO_PUBLIC_API_BASE_URL`. There is no default: the app reports an error without it.
+- No keys of any kind in the app. It doesn't use Supabase directly.
 
 ## 17. Logging & Analytics (future)
 - Wrap analytics calls in a single module; never scatter vendor SDK calls.
