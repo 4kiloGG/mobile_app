@@ -10,6 +10,7 @@ import {
   listRunRegistrationRequests,
   listMyRegistrationRequests,
   respondToRegistrationRequest,
+  updateCourseRun,
 } from '@/services/course-runs';
 import { listSemesters, upsertSemester } from '@/services/semesters';
 import { queryWrapper } from '../helpers/query';
@@ -46,6 +47,13 @@ jest.mock('@/contexts/ThemeContext', () => ({
     },
     spacing: { 4: 16 },
   }),
+}));
+jest.mock('@/components/forms/DateTimeField', () => ({ DateTimeField: () => null }));
+jest.mock('@/components/primitives/TextField', () => ({
+  TextField: ({ label, value, onChangeText }: any) => {
+    const { TextInput } = require('react-native');
+    return <TextInput accessibilityLabel={label} value={value} onChangeText={onChangeText} />;
+  },
 }));
 jest.mock('@/components/primitives/Card', () => ({ children }: any) => children);
 jest.mock('@/components/primitives/Typography', () => ({
@@ -161,7 +169,7 @@ describe('Q29 & Q32 screens', () => {
 
     const { findByText, getByText } = render(<AdminCourseRunsScreen />, queryWrapper());
     expect(await findByText('2019 E.C. · Batch 2016')).toBeTruthy();
-    fireEvent.press(getByText('Request whole batch'));
+    fireEvent.press(getByText('Invite the whole batch'));
 
     await waitFor(() => {
       expect(dispatchCourseRun).toHaveBeenCalledWith('tok', 'r-1', {
@@ -170,6 +178,62 @@ describe('Q29 & Q32 screens', () => {
         note: undefined,
       });
     });
+    alertSpy.mockRestore();
+  });
+
+  const openRun = { id: 'r-1', course_id: 'c-1', ec_year: 2019, batch_year: 2016, status: 'open' };
+  const show = (run: object) => {
+    (listCourseRuns as jest.Mock).mockResolvedValue([run]);
+    (listSemesters as jest.Mock).mockResolvedValue([]);
+    return render(<AdminCourseRunsScreen />, queryWrapper());
+  };
+
+  it('closes registration, and a closed run only offers to reopen it', async () => {
+    const view = show(openRun);
+    const close = await view.findByText('Close registration');
+    (listCourseRuns as jest.Mock).mockResolvedValue([{ ...openRun, status: 'closed' }]);
+    fireEvent.press(close);
+
+    fireEvent.press(await view.findByText('Reopen registration'));
+    await waitFor(() => expect(updateCourseRun).toHaveBeenLastCalledWith('tok', 'r-1', { status: 'open' }));
+    expect(updateCourseRun).toHaveBeenCalledWith('tok', 'r-1', { status: 'closed' });
+    expect(view.queryByText('Invite the whole batch')).toBeNull();
+    expect(view.queryByText('Show registration QR')).toBeNull();
+  });
+
+  it.each([
+    ['Complete run', () => expect(updateCourseRun).toHaveBeenCalledWith('tok', 'r-1', { status: 'completed' })],
+    ['Register the whole batch now', () =>
+      expect(dispatchCourseRun).toHaveBeenCalledWith('tok', 'r-1', expect.objectContaining({ mode: 'auto_register_batch' }))],
+  ])('%s asks first', async (title, sent) => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    (dispatchCourseRun as jest.Mock).mockResolvedValue({ run_id: 'r-1', mode: 'auto_register_batch', enrolled_count: 3 });
+    const view = show(openRun);
+    fireEvent.press(await view.findByText(title));
+
+    expect(updateCourseRun).not.toHaveBeenCalled();
+    expect(dispatchCourseRun).not.toHaveBeenCalled();
+    const buttons = alertSpy.mock.calls[0][2]!;
+    buttons[1].onPress!();
+    await waitFor(sent);
+    alertSpy.mockRestore();
+  });
+
+  it('invites students by member ID and stops anything else', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    (dispatchCourseRun as jest.Mock).mockResolvedValue({ run_id: 'r-1', mode: 'request_students', invited_count: 1, skipped_count: 1 });
+    const view = show(openRun);
+    const field = await view.findByLabelText('Member IDs (GG-2018-0013, ...)');
+
+    fireEvent.changeText(field, 'GG-2016-0001, abel');
+    fireEvent.press(view.getByText('Invite these students'));
+    expect(alertSpy).toHaveBeenLastCalledWith('Check the member IDs', expect.stringContaining('abel'));
+    expect(dispatchCourseRun).not.toHaveBeenCalled();
+
+    fireEvent.changeText(field, 'GG-2016-0001 GG-2017-0002');
+    fireEvent.press(view.getByText('Invite these students'));
+    await waitFor(() => expect(alertSpy).toHaveBeenLastCalledWith('Done', expect.stringContaining('Skipped 1')));
+    expect(dispatchCourseRun).toHaveBeenCalledWith('tok', 'r-1', expect.objectContaining({ student_ids: ['GG-2016-0001', 'GG-2017-0002'] }));
     alertSpy.mockRestore();
   });
 });

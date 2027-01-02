@@ -1,17 +1,18 @@
 // Gradient utilities for consistent visual theming across detail pages
 
+// White text sits on these, so both ends keep a contrast of at least 4.5:1 with white.
 export const blogGradients = [
-  ['#667eea', '#764ba2'],
-  ['#f093fb', '#f5576c'],
-  ['#4facfe', '#00f2fe'],
-  ['#43e97b', '#38f9d7'],
+  ['#4c5fc4', '#6b4596'],
+  ['#a3359c', '#b8324a'],
+  ['#1f6fb5', '#0b7285'],
+  ['#14713f', '#0f766e'],
 ] as const;
 
 export const forumGradients = [
-  ['#11998e', '#38ef7d'],
-  ['#fdc830', '#f37335'],
-  ['#a8edea', '#fed6e3'],
-  ['#667eea', '#764ba2'],
+  ['#0f766e', '#14713f'],
+  ['#8f5a0a', '#b0450f'],
+  ['#0b7285', '#8a3d63'],
+  ['#4c5fc4', '#6b4596'],
 ] as const;
 
 export const categoryIcons: Record<string, string> = {
