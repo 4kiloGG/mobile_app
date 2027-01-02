@@ -14,6 +14,7 @@ import { useThemeTokens } from '@/contexts/ThemeContext';
 import { useWeekQuiz } from '@/hooks/useWeekQuiz';
 import type { QuizAnswer, QuizQuestion } from '@/schemas/quizzes';
 import { errorMessage } from '@/utils/error-message';
+import { formatPassMark, formatScore } from '@/utils/quiz-score';
 
 const LOAD_ERRORS: Record<string, string> = {
   week_not_released: "This week isn't released yet.",
@@ -41,7 +42,7 @@ export default function WeekQuizScreen() {
     try {
       const attempt = await submit();
       if (!attempt) return;
-      Alert.alert(attempt.passed ? 'Passed' : 'Not passed', `You scored ${attempt.score} of ${attempt.max_score}.`);
+      Alert.alert(attempt.passed ? 'Passed' : 'Not passed', `You scored ${formatScore(attempt.score, attempt.max_score)}.`);
     } catch (e) {
       const message = errorMessage(e, 'Please try again.');
       Alert.alert('Not submitted', SUBMIT_ERRORS[message] ?? `${message}\n\nYour answers are still here.`);
@@ -71,13 +72,14 @@ export default function WeekQuizScreen() {
 
   const { quiz: info, questions, remaining_attempts, max_attempts } = quiz.data;
   const answeredCount = questions.filter(q => isAnswered(answers[q.id])).length;
+  const totalPoints = questions.reduce((sum, q) => sum + q.points, 0);
   const progressPct = questions.length > 0 ? Math.round((answeredCount / questions.length) * 100) : 0;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ProfessionalHeader
         title={info.title}
-        subtitle={`Pass mark: ${info.passing_score} · Attempts left: ${remaining_attempts} of ${max_attempts}`}
+        subtitle={`${formatPassMark(info.passing_score, totalPoints)} · Attempts left: ${remaining_attempts} of ${max_attempts}`}
         icon="help-circle-outline"
         onBack={backHandler}
       />
@@ -166,7 +168,7 @@ export default function WeekQuizScreen() {
                 }}
               >
                 <Typography variant="bodySm" style={{ flex: 1 }}>
-                  {`Attempt ${attempt.attempt_number}: ${attempt.score} of ${attempt.max_score} (${attempt.passed ? 'passed' : 'not passed'})`}
+                  {`Attempt ${attempt.attempt_number}: ${formatScore(attempt.score, attempt.max_score)}`}
                 </Typography>
                 <StatusBadge
                   label={attempt.passed ? 'Passed' : 'Not passed'}

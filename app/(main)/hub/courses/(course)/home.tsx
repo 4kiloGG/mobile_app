@@ -216,6 +216,7 @@ export default function CourseHomeTab() {
       {resolvedOfferingId ? (
         <Card padded={false} style={{ overflow: 'hidden', borderColor: colors.borderSubtle, borderWidth: 1 }}>
           <Pressable
+            cssInterop={false}
             accessibilityRole="button"
             accessibilityLabel="Open attendance history"
             android_ripple={{ color: colors.surfacePressed }}

@@ -114,7 +114,7 @@ export default function PushTestScreen() {
       <Card className="mb-4" padded>
         <Typography variant="body" className="mb-3">System Status</Typography>
         
-        <View className="space-y-2">
+        <View className="gap-y-2">
           <View className="flex-row justify-between items-center">
             <Typography>Initialized</Typography>
             <Typography style={{ color: getStatusColor(isInitialized) }}>
@@ -149,7 +149,7 @@ export default function PushTestScreen() {
       <Card className="mb-4" padded>
         <Typography variant="body" className="mb-3">User Info</Typography>
         
-        <View className="space-y-2">
+        <View className="gap-y-2">
           <View className="flex-row justify-between items-center">
             <Typography>User ID</Typography>
             <Typography variant="bodySmMuted" numberOfLines={1} className="flex-1 text-right ml-2">
@@ -184,7 +184,7 @@ export default function PushTestScreen() {
       )}
 
       {/* Action Buttons */}
-      <View className="space-y-3">
+      <View className="gap-y-3">
         <Button
           title="Initialize Push Notifications"
           onPress={handleInitialize}

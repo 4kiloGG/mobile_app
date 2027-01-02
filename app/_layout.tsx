@@ -7,7 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 import { AuthContext, AuthProvider } from '../contexts/AuthContext';
-import { ThemeProvider as AppThemeProvider } from '../contexts/ThemeContext';
+import { ThemeProvider as AppThemeProvider, useThemeTokens } from '../contexts/ThemeContext';
 import { NotificationProvider } from '../contexts/NotificationContext';
 import { ExpoNotificationProvider } from '../contexts/ExpoNotificationContext';
 import { ToastProvider } from '../components/primitives/Toast';
@@ -79,7 +79,7 @@ export default function RootLayout() {
 
 
 import { useAuth } from '@/contexts/AuthContext';
-import { Animated, Easing, Pressable, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import AppLoader from '@/components/primitives/AppLoader';
 
 function RootLayoutNav() {
@@ -88,6 +88,7 @@ function RootLayoutNav() {
   const { loading, status, isAuthenticated, profileError, retryProfile, signOut } = useAuth();
   // Paths drop group names, so Home and the welcome screen are both '/'. Segments tell them apart.
   const [group] = useSegments() as string[];
+  const { colors, mode } = useThemeTokens();
   const fade = React.useRef(new Animated.Value(0)).current;
 
   const shouldGate = React.useMemo(() => {
@@ -126,28 +127,31 @@ function RootLayoutNav() {
   
   return (
     <ThemeProvider value={DefaultTheme}>
+      {/* Icons that show on the theme's background. Screens with a dark top render LightStatusBar. */}
+      <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} />
       {shouldGate && (
         <Animated.View
           pointerEvents="auto"
-          style={{ opacity: fade }}
+          // Covers the screen behind it. With no size, the welcome screen shows through instead.
+          style={[StyleSheet.absoluteFill, { zIndex: 50, opacity: fade }]}
         >
           {profileError && status === 'initializing' ? (
-            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12, backgroundColor: '#ffffff' }}>
-              <Text style={{ fontSize: 18, fontWeight: '700', color: '#0f172a', textAlign: 'center' }}>
+            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12, backgroundColor: colors.bg }}>
+              <Text style={{ fontSize: 18, fontWeight: '700', color: colors.charcoal, textAlign: 'center' }}>
                 Couldn&apos;t load your profile
               </Text>
-              <Text style={{ fontSize: 14, color: '#475569', textAlign: 'center' }}>{profileError}</Text>
+              <Text style={{ fontSize: 14, color: colors.textMuted, textAlign: 'center' }}>{profileError}</Text>
               <Pressable
                 onPress={() => void retryProfile()}
-                style={{ paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10, backgroundColor: '#0a5d47' }}
+                style={{ paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.primary }}
               >
-                <Text style={{ color: '#ffffff', fontWeight: '600' }}>Retry</Text>
+                <Text style={{ color: colors.primaryContrast, fontWeight: '600' }}>Retry</Text>
               </Pressable>
               <Pressable
                 onPress={() => void signOut()}
                 style={{ paddingHorizontal: 20, paddingVertical: 10 }}
               >
-                <Text style={{ color: '#475569', fontWeight: '600' }}>Sign Out</Text>
+                <Text style={{ color: colors.textMuted, fontWeight: '600' }}>Sign Out</Text>
               </Pressable>
             </View>
           ) : (

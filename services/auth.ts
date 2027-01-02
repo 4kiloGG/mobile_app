@@ -1,5 +1,5 @@
 import { apiPost, ApiErrorShape } from './api/client';
-import { LoginInput, loginResponseSchema, LoginResponse } from '../schemas/auth';
+import { LoginInput, loginResponseSchema, LoginResponse, PasswordResetConfirmInput } from '../schemas/auth';
 
 export class EmailNotVerifiedError extends Error {
   constructor(message: string = 'Email not verified. Please check your inbox.') {
@@ -68,4 +68,14 @@ export async function refresh(refresh_token: string): Promise<LoginResponse> {
   const parsed = loginResponseSchema.safeParse(raw);
   if (!parsed.success) throw new Error('Malformed refresh response');
   return parsed.data;
+}
+
+/** Emails a code if the account exists. The server answers the same either way. */
+export async function requestPasswordReset(email: string): Promise<void> {
+  await apiPost('/auth/password-reset', { email: email.trim() });
+}
+
+/** Sets a new password with the emailed code. Every device is signed out. */
+export async function confirmPasswordReset(input: PasswordResetConfirmInput): Promise<void> {
+  await apiPost('/auth/password-reset/confirm', input);
 }

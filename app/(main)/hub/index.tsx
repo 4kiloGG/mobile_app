@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 
-import AttendanceScreen from '@/components/AttendanceScreen';
 import ProfileHeader from '@/components/composite/ProfileHeader';
 import Button from '@/components/primitives/Button';
 import Card from '@/components/primitives/Card';
@@ -42,7 +41,6 @@ export default function HubScreen() {
   const { user, token, signOut, isGraduated: authGraduated } = useAuth();
   const { colors, spacing } = useThemeTokens();
   const router = useRouter();
-  const [showAttendance, setShowAttendance] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -91,9 +89,6 @@ export default function HubScreen() {
     }
   }, [loadProfile]);
 
-  if (showAttendance) {
-    return <AttendanceScreen onBack={() => setShowAttendance(false)} />;
-  }
 
   const hubLinks: HubLink[] = [
     {
@@ -155,7 +150,7 @@ export default function HubScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open QR scanner"
-              onPress={() => setShowAttendance(true)}
+              onPress={() => router.push('/(main)/hub/attendance' as any)}
               style={{
                 width: 44,
                 height: 44,
@@ -297,6 +292,7 @@ export default function HubScreen() {
         {hubLinks.map(link => (
           <Card key={link.key} padded={false} style={{ overflow: 'hidden' }}>
             <Pressable
+              cssInterop={false}
               accessibilityRole="button"
               accessibilityLabel={`${link.title}. ${link.subtitle}`}
               android_ripple={{ color: colors.surfacePressed }}

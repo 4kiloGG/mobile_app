@@ -116,6 +116,7 @@ function normalizeError(input: any, status?: number): ApiErrorShape {
       already_in_target_family: 'Student is already a member of that family.',
       student_graduated: 'Graduated students cannot be assigned to a family.',
       already_in_family: 'Student already belongs to an active family.',
+      quiz_needs_points: 'A published quiz needs at least one question worth 1 point or more.',
     };
     if (FRIENDLY_DETAIL_CODES[lower]) {
       return {

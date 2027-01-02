@@ -4,6 +4,7 @@ import { View, Text } from 'react-native';
 import Card from '@/components/primitives/Card';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import type { CourseOfferingDetail } from '@/services/courses';
+import { formatCheckInRule, formatMeeting } from '@/utils/class-times';
 
 interface OfferingSummaryCardProps {
   offering: CourseOfferingDetail;
@@ -19,13 +20,13 @@ export default function OfferingSummaryCard({ offering }: OfferingSummaryCardPro
           {offering.label ?? 'Course Schedule'}
         </Text>
         <Text style={{ color: colors.textMuted }}>
-          {offering.meeting_day} • {offering.meeting_time} ({offering.timezone})
+          {formatMeeting(offering)}
         </Text>
         {offering.cohort ? (
           <Text style={{ color: colors.textMuted }}>Cohort: {offering.cohort}</Text>
         ) : null}
         <Text style={{ color: colors.textMuted }}>
-          Attendance window: {offering.attendance_window_minutes} min • Release offset: {offering.release_offset_minutes} min
+          {formatCheckInRule(offering.release_offset_minutes, offering.attendance_window_minutes)}
         </Text>
         {typeof offering.upcoming_week_number === 'number' ? (
           <Text style={{ color: colors.textMuted }}>

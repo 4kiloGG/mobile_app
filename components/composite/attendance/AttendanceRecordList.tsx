@@ -61,7 +61,7 @@ export default function AttendanceRecordList({
       <Typography variant="headingSm">{title}</Typography>
 
       {list.loading && list.items.length === 0 ? (
-        <ActivityIndicator size="small" color={colors.accent} />
+        <ActivityIndicator size="small" color={colors.primary} />
       ) : null}
 
       {list.error && list.items.length === 0 ? (
@@ -73,7 +73,7 @@ export default function AttendanceRecordList({
             onPress={() => void list.refresh()}
             style={{ alignSelf: 'flex-start', minHeight: spacing[11], justifyContent: 'center', paddingHorizontal: spacing[2.5] }}
           >
-            <Typography variant="bodySm" style={{ color: colors.accent, fontWeight: '600' }}>Try again</Typography>
+            <Typography variant="bodySm" style={{ color: colors.primary, fontWeight: '600' }}>Try again</Typography>
           </Pressable>
         </View>
       ) : null}
@@ -124,7 +124,7 @@ export default function AttendanceRecordList({
           disabled={list.loadingMore}
           style={{ alignSelf: 'flex-start', minHeight: spacing[11], justifyContent: 'center' }}
         >
-          <Typography variant="bodySm" style={{ color: colors.accent, fontWeight: '600' }}>
+          <Typography variant="bodySm" style={{ color: colors.primary, fontWeight: '600' }}>
             {list.loadingMore ? 'Loading more…' : 'Load more'}
           </Typography>
         </Pressable>

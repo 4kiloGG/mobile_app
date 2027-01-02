@@ -75,15 +75,15 @@ describe('UI cleanup & dead-control fixes', () => {
     }
   });
 
-  it('LoginScreen hides dead social buttons and shows Password Reset notice on Forgot Password?', () => {
+  it('LoginScreen hides dead social buttons and opens the password reset with the typed email', () => {
     const view = wrap(<LoginScreen />);
     expect(view.queryByText(/google/i)).toBeNull();
     expect(view.queryByText(/facebook/i)).toBeNull();
     expect(view.queryByText(/or continue with email/i)).toBeNull();
 
+    fireEvent.changeText(view.getByLabelText('Email Address'), 'abel@aau.edu.et');
     fireEvent.press(view.getByLabelText('Forgot Password?'));
-    expect(view.getByText('Password Reset')).toBeTruthy();
-    expect(view.getByText(/@aau\.edu\.et/)).toBeTruthy();
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/(auth)/forgot-password', params: { email: 'abel@aau.edu.et' } });
   });
 
   it('SettingsScreen exposes Profile, Dark Mode, Notification Preferences (fixed route), and Sign Out', async () => {

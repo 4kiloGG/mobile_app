@@ -5,20 +5,18 @@ import {
   Modal,
   ScrollView,
   Pressable,
-  Alert,
-  Share,
   Image,
   StyleSheet,
   AppState,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import * as FileSystem from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
-import * as MediaLibrary from 'expo-media-library';
+import { useKeepAwake } from 'expo-keep-awake';
+import { useQueryClient } from '@tanstack/react-query';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 import Button from '@/components/primitives/Button';
 import Card from '@/components/primitives/Card';
+import { invalidateAttendanceCaches } from '@/services/cache/invalidate-attendance';
 import { generateEventQR, generateOfferingQR } from '@/services/attendance';
 import type { QRCodeResponse } from '@/schemas/attendance';
 
@@ -35,6 +33,12 @@ interface QRCodeGeneratorProps {
   token: string;
 }
 
+/** The phone must not go to sleep while students are scanning its screen. */
+function StayAwake() {
+  useKeepAwake();
+  return null;
+}
+
 export default function QRCodeGenerator({
   visible,
   onClose,
@@ -44,6 +48,7 @@ export default function QRCodeGenerator({
   token,
 }: QRCodeGeneratorProps) {
   const { colors } = useThemeTokens();
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [qrData, setQrData] = useState<QRCodeResponse | null>(null);
@@ -243,87 +248,23 @@ export default function QRCodeGenerator({
   const liveQrData =
     qrData && Number.isFinite(expiresMs) && expiresMs > Date.now() ? qrData : null;
 
-  const shareQR = async () => {
-    if (!liveQrData) return;
-
-    try {
-      const base64Data = liveQrData.qr_code;
-      const fileUri = `${FileSystem.documentDirectory}qr_code_${targetType}_${targetId}.png`;
-
-      await FileSystem.writeAsStringAsync(fileUri, base64Data, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(fileUri, {
-          mimeType: 'image/png',
-          dialogTitle: `${targetTitle} - Attendance QR Code`,
-        });
-      } else {
-        await Share.share({
-          message: `QR Code for ${targetTitle}\n\nScan this code to mark attendance!\nPayload: ${liveQrData.payload}`,
-          title: `${targetTitle} - Attendance QR Code`,
-        });
-      }
-    } catch (err) {
-      console.log('Share failed:', err);
-      Alert.alert('Share Failed', 'Could not share the QR code. Please try again.');
-    }
-  };
-
-  const downloadQR = async () => {
-    if (!liveQrData) return;
-
-    try {
-      const { status } = await MediaLibrary.requestPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert(
-          'Permission Required',
-          'We need permission to save images to your photo library.',
-          [{ text: 'OK' }]
-        );
-        return;
-      }
-
-      const base64Data = liveQrData.qr_code;
-      const fileUri = `${FileSystem.documentDirectory}qr_code_${targetType}_${targetId}_${Date.now()}.png`;
-
-      await FileSystem.writeAsStringAsync(fileUri, base64Data, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-
-      const asset = await MediaLibrary.createAssetAsync(fileUri);
-      await MediaLibrary.createAlbumAsync('QR Codes', asset, false);
-
-      Alert.alert(
-        'Saved Successfully!',
-        'QR code has been saved to your photo library.',
-        [{ text: 'OK' }]
-      );
-    } catch (err) {
-      console.log('Save failed:', err);
-      Alert.alert(
-        'Save Failed',
-        'Could not save the QR code to your photo library. Please try again.',
-        [{ text: 'OK' }]
-      );
-    }
-  };
-
   const handleClose = () => {
     requestIdRef.current += 1;
     clearTimers();
     setCurrentQR(null);
     setError(null);
     setSecondsLeft(null);
+    // Students checked in from their own phones while the code was showing.
+    void invalidateAttendanceCaches(queryClient);
     onClose();
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
       <View style={[styles.container, { backgroundColor: colors.bg }]}>
+        <StayAwake />
         <LinearGradient
-          colors={[colors.accent, colors.primaryHover]}
+          colors={[colors.primary, colors.primaryHover]}
           style={styles.header}
         >
           <View style={styles.headerContent}>
@@ -334,10 +275,10 @@ export default function QRCodeGenerator({
                 color={colors.surface}
               />
               <Text style={[styles.headerTitle, { color: colors.surface }]}>
-                QR Generator
+                Check-in QR code
               </Text>
             </View>
-            <Pressable onPress={handleClose} style={styles.closeButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={handleClose} style={styles.closeButton}>
               <Ionicons name="close" size={24} color={colors.surface} />
             </Pressable>
           </View>
@@ -346,11 +287,11 @@ export default function QRCodeGenerator({
         <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
           <Card style={[styles.targetCard, { backgroundColor: colors.surface }]}>
             <View style={styles.targetHeader}>
-              <View style={[styles.iconContainer, { backgroundColor: colors.accentBlue + '20' }]}>
+              <View style={[styles.iconContainer, { backgroundColor: colors.primary + '20' }]}>
                 <Ionicons
                   name={targetType === 'event' ? 'calendar' : 'calendar-outline'}
                   size={20}
-                  color={colors.accentBlue}
+                  color={colors.primary}
                 />
               </View>
               <View style={styles.targetInfo}>
@@ -359,9 +300,6 @@ export default function QRCodeGenerator({
                 </Text>
                 <Text style={[styles.targetTitle, { color: colors.charcoal }]}>
                   {targetTitle}
-                </Text>
-                <Text style={[styles.targetId, { color: colors.textMuted }]}>
-                  ID: {targetId}
                 </Text>
               </View>
             </View>
@@ -415,8 +353,8 @@ export default function QRCodeGenerator({
           {liveQrData && (
             <Card style={[styles.successCard, { backgroundColor: colors.surface }]}>
               <View style={styles.successHeader}>
-                <Ionicons name="checkmark-circle" size={24} color={colors.accentGreen} />
-                <Text style={[styles.successTitle, { color: colors.accentGreen }]}>
+                <Ionicons name="checkmark-circle" size={24} color={colors.successText} />
+                <Text style={[styles.successTitle, { color: colors.successText }]}>
                   Live QR Code
                 </Text>
                 <Text style={[styles.countdownText, { color: colors.textMuted }]}>
@@ -432,41 +370,19 @@ export default function QRCodeGenerator({
 
               <View style={[styles.qrContainer, { backgroundColor: colors.bg }]}>
                 <Image
+                  accessibilityLabel="Check-in QR code"
                   source={{ uri: `data:image/png;base64,${liveQrData.qr_code}` }}
                   style={styles.qrImage}
                   resizeMode="contain"
                 />
               </View>
 
-              <View style={styles.qrInfo}>
-                <Text style={[styles.payloadLabel, { color: colors.textMuted }]}>
-                  Payload:
-                </Text>
-                <Text style={[styles.payloadValue, { color: colors.charcoal }]}>
-                  {liveQrData.payload}
-                </Text>
-              </View>
-
-              <View style={styles.actionButtons}>
-                <Button
-                  title={refreshing ? 'Refreshing…' : 'Refresh Now'}
-                  onPress={() => void fetchQR({ silent: true })}
-                  variant="outline"
-                  disabled={refreshing}
-                  style={styles.actionButton}
-                />
-                <Button
-                  title="Share QR Code"
-                  onPress={shareQR}
-                  variant="outline"
-                  style={styles.actionButton}
-                />
-              </View>
-
               <Button
-                title="Save Image"
-                onPress={downloadQR}
-                style={styles.saveButton}
+                title={refreshing ? 'Refreshing…' : 'Refresh Now'}
+                onPress={() => void fetchQR({ silent: true })}
+                variant="outline"
+                disabled={refreshing}
+                style={styles.refreshButton}
               />
 
               <View style={[styles.instructions, { backgroundColor: colors.surfaceAlt }]}>
@@ -475,8 +391,8 @@ export default function QRCodeGenerator({
                 </Text>
                 <Text style={[styles.instructionsText, { color: colors.textMuted }]}>
                   1. Keep this screen open while students check in{'\n'}
-                  2. The QR code automatically refreshes before it expires{'\n'}
-                  3. Students scan the live code from My Hub{'\n'}
+                  2. The code changes every few seconds, so a photo or copy of it will not work{'\n'}
+                  3. Students scan it with the scan button in My Hub{'\n'}
                   4. Attendance is automatically marked!
                 </Text>
               </View>
@@ -493,7 +409,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    paddingTop: 60,
+    paddingTop: 20,
     paddingBottom: 20,
     paddingHorizontal: 20,
   },
@@ -551,10 +467,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
     marginTop: 4,
-  },
-  targetId: {
-    fontSize: 12,
-    marginTop: 2,
   },
   generateCard: {
     padding: 24,
@@ -638,33 +550,11 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   qrImage: {
-    width: 250,
-    height: 250,
+    width: '100%',
+    maxWidth: 360,
+    aspectRatio: 1,
   },
-  qrInfo: {
-    marginBottom: 20,
-  },
-  payloadLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    marginBottom: 4,
-  },
-  payloadValue: {
-    fontSize: 16,
-    fontFamily: 'monospace',
-    padding: 12,
-    backgroundColor: '#f5f5f5',
-    borderRadius: 8,
-  },
-  actionButtons: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 12,
-  },
-  actionButton: {
-    flex: 1,
-  },
-  saveButton: {
+  refreshButton: {
     marginBottom: 20,
   },
   instructions: {

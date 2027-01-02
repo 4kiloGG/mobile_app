@@ -9,7 +9,7 @@ import { loginSchema } from '@/schemas/auth';
 
 interface LoginFormProps {
   onSubmit: (email: string, password: string) => Promise<void>;
-  onForgotPassword: () => void;
+  onForgotPassword: (email: string) => void;
   loading: boolean;
   animationValue: Animated.Value;
 }
@@ -120,6 +120,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
 
       {/* Forgot Password - 40px bottom margin before CTA for professional spacing */}
       <Pressable
+        cssInterop={false}
         accessibilityRole="button"
         accessibilityLabel="Forgot Password?"
         hitSlop={8}
@@ -128,7 +129,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           marginBottom: 40,
           transform: [{ scale: pressed ? 0.98 : 1 }],
         })} 
-        onPress={onForgotPassword}
+        onPress={() => onForgotPassword(email.trim())}
       >
         <Typography 
           variant="bodySmMuted" 

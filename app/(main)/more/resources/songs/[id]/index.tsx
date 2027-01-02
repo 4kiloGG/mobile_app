@@ -137,6 +137,7 @@ export default function SongDetailIndex() {
                       style={{ overflow: 'hidden', borderWidth: 1, borderColor: colors.borderSubtle }}
                     >
                       <Pressable
+                        cssInterop={false}
                         accessibilityRole="button"
                         accessibilityLabel={`Open ${label}`}
                         android_ripple={{ color: colors.surfacePressed }}

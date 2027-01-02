@@ -19,7 +19,7 @@ export function useAuthGate() {
     const primary = visible[0] || 'index';
 
     // Define route sets (first segment based)
-    const authRoutes = new Set(['login', 'registration', 'pending-approval']);
+    const authRoutes = new Set(['login', 'registration', 'pending-approval', 'forgot-password']);
     const onboardingRoutes = new Set(['complete-profile']);
 
     const isAuthRoute = authRoutes.has(primary);

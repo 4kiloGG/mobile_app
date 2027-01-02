@@ -7,6 +7,14 @@ export const loginSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
+export const passwordResetConfirmSchema = z.object({
+  email: z.string().trim().pipe(z.email('Invalid email')),
+  code: z.string().transform(v => v.replace(/\s/g, '')).pipe(z.string().regex(/^\d{6,10}$/, 'Enter the code from the email')),
+  new_password: z.string().min(6, 'Min 6 characters').max(72, 'Max 72 characters'),
+});
+
+export type PasswordResetConfirmInput = z.infer<typeof passwordResetConfirmSchema>;
+
 // Account status enum for approval and graduation lifecycle
 export const accountStatusSchema = z.enum(['active', 'pending', 'rejected', 'disabled', 'inactive', 'graduated']);
 export type AccountStatus = z.infer<typeof accountStatusSchema>;

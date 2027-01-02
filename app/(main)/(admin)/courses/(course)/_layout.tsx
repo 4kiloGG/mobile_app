@@ -22,7 +22,7 @@ export default function AdminCourseTabsLayout() {
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <ProfessionalHeader
           title="Manage Course"
-          subtitle={canManageCourses(user?.role) ? 'Schedule, runs, curriculum & resources' : 'Attendance QR codes'}
+          subtitle={canManageCourses(user?.role) ? 'Schedule, runs, curriculum & resources' : 'Attendance'}
           icon="school-outline"
           onBack={() => router.back()}
         />

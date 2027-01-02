@@ -32,7 +32,7 @@ export default function ForumCreateScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+    <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
       <ProfessionalHeader
         title="Start Discussion"
         subtitle="Ask questions and share experiences"
@@ -40,7 +40,7 @@ export default function ForumCreateScreen() {
         onBack={handleBack}
       />
 
-      <ScrollView 
+      <ScrollView keyboardShouldPersistTaps="handled" 
         style={{ flex: 1 }}
         contentContainerStyle={{ 
           padding: 20,

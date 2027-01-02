@@ -71,4 +71,24 @@ describe('CompleteProfileForm', () => {
       expect(onSubmit).toHaveBeenCalledTimes(1);
     });
   });
+
+  test('keeps the batch chosen at sign-up instead of asking again', async () => {
+    const { getByText, queryByText, getByPlaceholderText } = render(
+      <ThemeProvider>
+        <CompleteProfileForm onSubmit={onSubmit} animationValue={new Animated.Value(1)} assignedBatchYear={2017} />
+      </ThemeProvider>
+    );
+    expect(getByText(/^Batch 2017/)).toBeTruthy();
+    expect(queryByText('Select your batch year')).toBeNull();
+
+    fireEvent.press(getByText('Mock Pick Photo'));
+    fireEvent.changeText(getByPlaceholderText('Enter your phone number'), '+251911111111');
+    fireEvent.press(getByText('Select your department'));
+    fireEvent.press(getByText('Select your gender'));
+    fireEvent.press(getByText('Select your language'));
+    fireEvent.press(getByText('Complete Profile'));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ batch_year: 2017 }));
+    });
+  });
 });

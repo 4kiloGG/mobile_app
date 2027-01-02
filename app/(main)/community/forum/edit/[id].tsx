@@ -69,7 +69,7 @@ export default function ForumEditScreen() {
 
   if (!isAuthenticated) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+      <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
         <ProfessionalHeader
           title="Authentication Required"
           subtitle="Please log in to edit forum posts"
@@ -82,7 +82,7 @@ export default function ForumEditScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+      <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
         <ProfessionalHeader
           title="Loading..."
           subtitle="Please wait while we load the forum post"
@@ -95,7 +95,7 @@ export default function ForumEditScreen() {
 
   if (error || !post) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+      <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
         <ProfessionalHeader
           title="Error"
           subtitle={error || "Forum post not found"}
@@ -107,7 +107,7 @@ export default function ForumEditScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+    <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
       <ProfessionalHeader
         title="Edit Discussion"
         subtitle={`Editing: ${post.title}`}
@@ -133,7 +133,7 @@ export default function ForumEditScreen() {
         }
       />
 
-      <ScrollView 
+      <ScrollView keyboardShouldPersistTaps="handled" 
         style={{ flex: 1 }}
         contentContainerStyle={{ 
           padding: 20,

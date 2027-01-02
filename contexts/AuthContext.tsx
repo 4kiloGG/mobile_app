@@ -19,6 +19,8 @@ export interface User {
   profileComplete: boolean;
   refreshToken?: string;
   accountStatus: AccountStatus;
+  /** Set once the profile has loaded. Only an admin or a repeat request can change it. */
+  batchYear?: number | null;
 }
 
 type AuthStatus = 'initializing' | 'authenticated' | 'unauthenticated';
@@ -195,6 +197,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
           profileComplete: !!res.profile_complete,
           refreshToken: refreshToken ?? undefined,
           accountStatus: (res.profile.account_verified as AccountStatus) || 'active',
+          batchYear: res.profile.batch_year,
         });
         setProfileError(null);
         setStatus('authenticated');

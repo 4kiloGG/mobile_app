@@ -11,10 +11,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MarkdownRenderer from '@/components/primitives/MarkdownRenderer';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { eventGradient as gradientFor } from '@/utils/event-colors';
 import EventEditor from '@/components/composite/EventEditor';
 import { updateEvent, deleteEvent } from '@/services/events/eventsAdmin';
 import { emitEventUpdated, emitEventDeleted } from '@/services/events/eventsLive';
-import { formatRelativeTime } from '@/utils/relative-time';
+import { formatEventStatus } from '@/utils/relative-time';
+import { formatEventTime } from '@/utils/datetime';
 import QRCodeGenerator from '@/components/QRCodeGenerator';
 import ManualAttendanceForm from '@/components/ManualAttendanceForm';
 import EventStaffAttendanceSection from '@/components/composite/events/EventStaffAttendanceSection';
@@ -25,15 +27,6 @@ import { invalidateEventDeleteInClient, invalidateEventsInClient } from '@/servi
 import { isEventStaff } from '@/utils/attendance-permissions';
 import { errorMessage } from '@/utils/error-message';
 import { canShowEventQr } from '@/utils/staff-access';
-
-const gradientColors = [
-  ['#667eea', '#764ba2'] as const,
-  ['#11998e', '#38ef7d'] as const,
-  ['#fdc830', '#f37335'] as const,
-  ['#a8edea', '#fed6e3'] as const,
-  ['#4facfe', '#00f2fe'] as const,
-  ['#43e97b', '#38f9d7'] as const,
-];
 
 export default function EventDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -147,8 +140,7 @@ export default function EventDetailScreen() {
   }
 
   // Get consistent gradient color based on event title
-  const colorIndex = eventData ? Math.abs(eventData.title.charCodeAt(0) + eventData.title.length) % gradientColors.length : 0;
-  const eventGradient = gradientColors[colorIndex];
+  const eventGradient = gradientFor(eventData?.title ?? '');
 
   // Loading State
   if (loading) {
@@ -379,6 +371,7 @@ export default function EventDetailScreen() {
         </View>
         
         <ScrollView
+          keyboardShouldPersistTaps="handled"
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
         >
@@ -439,7 +432,7 @@ export default function EventDetailScreen() {
           </Pressable>
           
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityLabel="Share"
               onPress={handleShare}
               style={{
                 width: 40,
@@ -471,25 +464,27 @@ export default function EventDetailScreen() {
               </Pressable>
             ) : null}
 
+            {showStaffAttendance ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Mark attendance by hand"
+                onPress={() => setShowManualAttendance(true)}
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  backgroundColor: 'rgba(59,130,246,0.8)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="people-outline" size={20} color="white" />
+              </Pressable>
+            ) : null}
+
             {isAdmin && (
               <>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Mark attendance by hand"
-                  onPress={() => setShowManualAttendance(true)}
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 20,
-                    backgroundColor: 'rgba(59,130,246,0.8)',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Ionicons name="people-outline" size={20} color="white" />
-                </Pressable>
-                
-                <Pressable
+                <Pressable accessibilityRole="button" accessibilityLabel="Edit"
                   onPress={() => router.push({ pathname: '/(main)/events/edit/[id]', params: { id: String(id) } } as any)}
                   style={{
                     width: 40,
@@ -503,7 +498,7 @@ export default function EventDetailScreen() {
                   <Ionicons name="create-outline" size={20} color="white" />
                 </Pressable>
                 
-                <Pressable
+                <Pressable accessibilityRole="button" accessibilityLabel="Delete"
                   onPress={onDelete}
                   style={{
                     width: 40,
@@ -575,6 +570,7 @@ export default function EventDetailScreen() {
                 color: 'white',
                 fontFamily: 'Inter_700Bold',
                 fontSize: 24,
+                lineHeight: 32,
                 marginBottom: 8,
                 textShadowColor: 'rgba(0,0,0,0.3)',
                 textShadowOffset: { width: 0, height: 1 },
@@ -602,7 +598,7 @@ export default function EventDetailScreen() {
                   fontFamily: 'Inter_500Medium',
                 }}
               >
-                {time} • {formatRelativeTime(eventData.starts_at)}
+                {time} • {formatEventStatus(eventData.starts_at, eventData.ends_at)}
               </Typography>
             </View>
           </View>
@@ -611,6 +607,7 @@ export default function EventDetailScreen() {
 
       {/* Content */}
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}
@@ -783,7 +780,7 @@ export default function EventDetailScreen() {
                     fontFamily: 'Inter_500Medium',
                   }}
                 >
-                  {eventDate.toLocaleDateString()} at {time}
+                  {formatEventTime(eventData.starts_at, eventData.ends_at)}
                 </Typography>
               </View>
             </View>
@@ -813,7 +810,7 @@ export default function EventDetailScreen() {
           visible={showManualAttendance}
           onClose={() => setShowManualAttendance(false)}
           token={token}
-          forcedTarget={eventData ? { type: 'event', id: eventData.id } : undefined}
+          forcedTarget={eventData ? { type: 'event', id: eventData.id, title: eventData.title } : undefined}
         />
       )}
     </View>

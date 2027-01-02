@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -24,7 +25,7 @@ import { Typography } from '@/components/primitives/Typography';
 import { useAdminCourse } from '@/contexts/AdminCourseContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeTokens } from '@/contexts/ThemeContext';
-import { getCourseOfferings, getOfferingSchedule, setWeekPublish } from '@/services/courses';
+import { getCourseOfferings, getOfferingSchedule, setWeekPublish, type CourseWeekWithSessions } from '@/services/courses';
 import {
   createBlock,
   createChapter,
@@ -50,6 +51,7 @@ export default function AdminCourseCurriculum() {
 
   const [weeks, setWeeks] = useState<Array<{ id: string; week_number: number; title?: string | null; is_published?: boolean }>>([]);
   const [chapters, setChapters] = useState<Array<{ id: string; title: string; sequence?: number }>>([]);
+  const [modules, setModules] = useState<CourseWeekWithSessions[]>([]);
   const [weekSessions, setWeekSessions] = useState<Record<string, Array<{ id: string; title: string; sequence_in_week: number }>>>({});
 
   const [showChapterSheet, setShowChapterSheet] = useState(false);
@@ -110,6 +112,7 @@ export default function AdminCourseCurriculum() {
     setScheduleError(null);
     try {
       const resp = await getOfferingSchedule(targetOfferingId, token);
+      setModules(resp.weeks || []);
       const wk = (resp.weeks || []).map(w => ({
         id: w.week.id,
         week_number: w.week.week_number,
@@ -145,15 +148,16 @@ export default function AdminCourseCurriculum() {
     }
   }, [token]);
 
-  useEffect(() => {
+  // The tabs stay open side by side, so each one reloads when opened: another tab may have changed this.
+  useFocusEffect(useCallback(() => {
     void loadChapters();
     void loadOfferings();
-  }, [loadChapters, loadOfferings]);
+  }, [loadChapters, loadOfferings]));
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!offeringId) return;
     void loadSchedule(offeringId);
-  }, [offeringId, loadSchedule]);
+  }, [offeringId, loadSchedule]));
 
   if (!canManage) {
     return (
@@ -192,6 +196,7 @@ export default function AdminCourseCurriculum() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: horizontalPad, gap: 12, paddingBottom: 48 }}
         showsVerticalScrollIndicator={false}
@@ -226,7 +231,7 @@ export default function AdminCourseCurriculum() {
             description="Create an offering in the Overview tab to manage curriculum."
           />
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {offerings.map(o => {
               const active = o.id === offeringId;
               return (
@@ -303,7 +308,7 @@ export default function AdminCourseCurriculum() {
             <Typography variant="body" style={{ color: colors.charcoal, fontFamily: 'Inter_600SemiBold' }}>
               Weeks
             </Typography>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {weeks.map(w => {
                 const active = w.id === selectedWeekId;
                 const published = !!w.is_published;
@@ -386,7 +391,7 @@ export default function AdminCourseCurriculum() {
                 <Button
                   title="+ Block"
                   onPress={() => {
-                    setBlockSheetSessionId(null);
+                    setBlockSheetSessionId(weekSessions[selectedWeek.id]?.[0]?.id ?? null);
                     setShowBlockSheet(true);
                   }}
                   variant="outline"
@@ -402,23 +407,8 @@ export default function AdminCourseCurriculum() {
           <LoadError message={scheduleError} onRetry={() => void loadSchedule(offeringId)} />
         ) : (
           <WeekBrowser
-            modules={
-              (weeks.length
-                ? weeks.map(w => ({
-                    week: {
-                      id: w.id,
-                      offering_id: offeringId!,
-                      week_number: w.week_number,
-                      title: w.title,
-                      is_published: !!w.is_published,
-                      released_at: null,
-                      notes: null,
-                      created_at: new Date(),
-                    },
-                    sessions: [],
-                  }))
-                : []) as any
-            }
+            modules={modules.filter(m => m.week.id === selectedWeekId)}
+            showWeekSwitcher={false}
             emptyMessage="No weeks yet. Tap + Week above to add one."
             isolateActiveWeek
           />
@@ -451,7 +441,7 @@ export default function AdminCourseCurriculum() {
               Add Session
             </Typography>
             <Typography variant="bodySmMuted">Choose Chapter</Typography>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
               {chapters.map(ch => {
                 const active = selectedChapterId === ch.id;
                 return (
@@ -638,7 +628,7 @@ export default function AdminCourseCurriculum() {
               Add Block
             </Typography>
             <Typography variant="bodySmMuted">Choose Session</Typography>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
               {(selectedWeekId ? weekSessions[selectedWeekId] || [] : []).map(s => {
                 const active = blockSheetSessionId === s.id;
                 return (
@@ -681,13 +671,18 @@ export default function AdminCourseCurriculum() {
               <Button
                 title="Save"
                 onPress={async () => {
-                  if (!token || !blockSheetSessionId) return;
+                  if (!token) return;
+                  if (!blockSheetSessionId) {
+                    Alert.alert('Validation', 'Add or choose a session first.');
+                    return;
+                  }
                   try {
                     await createBlock(
                       blockSheetSessionId,
                       { block_type: 'summary', heading: blockHeading || undefined },
                       token,
                     );
+                    if (offeringId) await loadSchedule(offeringId);
                     setShowBlockSheet(false);
                     setBlockHeading('');
                   } catch (err) {

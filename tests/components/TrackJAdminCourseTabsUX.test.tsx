@@ -1,30 +1,42 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render as renderNode, waitFor } from '@testing-library/react-native';
 
 import AdminCourseAttendance from '@/app/(main)/(admin)/courses/(course)/attendance';
 import AdminCourseEnrollments from '@/app/(main)/(admin)/courses/(course)/enrollments';
 import AdminCourseOverview from '@/app/(main)/(admin)/courses/(course)/overview';
 import AdminCourseSettings from '@/app/(main)/(admin)/courses/(course)/settings';
 import { ThemeProvider } from '@/contexts/ThemeContext';
+import { getMarkingRoster } from '@/services/attendance';
 import {
   getCourseDetail,
   getCourseOfferings,
-  getOfferingSchedule,
   listEnrollments,
   updateCourse,
 } from '@/services/courses';
 
+const render = (node: React.ReactElement) =>
+  renderNode(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
+}));
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: () => null,
 }));
 
+let mockRole = 'admin';
 jest.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({ token: 'admin-tok', isAdmin: true, user: { role: 'admin' } }),
+  useAuth: () => ({ token: 'admin-tok', isAdmin: mockRole === 'admin', user: { role: mockRole } }),
 }));
+jest.mock('@/services/attendance', () => ({ getMarkingRoster: jest.fn() }));
 
 jest.mock('@/contexts/AdminCourseContext', () => ({
   useAdminCourse: () => ({ courseId: 'c-1' }),
 }));
+
+jest.mock('@/services/course-runs', () => ({ listCourseRuns: jest.fn(async () => []) }));
 
 jest.mock('@/services/courses', () => ({
   getCourseOfferings: jest.fn(),
@@ -70,6 +82,7 @@ function wrap(node: React.ReactElement) {
 describe('Track J admin course inner tabs UX', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockRole = 'admin';
   });
 
   it('AdminCourseOverview shows skeleton, LoadError retry, and EmptyState', async () => {
@@ -123,13 +136,14 @@ describe('Track J admin course inner tabs UX', () => {
     jest.mocked(getCourseOfferings).mockResolvedValueOnce([
       { id: 'off-1', code: 'OFF-1', label: 'Morning Cohort' },
     ] as any);
-    jest.mocked(getOfferingSchedule).mockResolvedValueOnce({
-      weeks: [{ week: { id: 'w1', week_number: 1 } }],
-    } as any);
+    jest.mocked(getMarkingRoster).mockResolvedValueOnce({ students: [], weeks: [{ id: 'w1', week_number: 1 }] });
 
+    // A QR moderator sees the weeks and may mark by hand, like the other staff.
+    mockRole = 'qr-moderator';
     const loadedView = wrap(<AdminCourseAttendance />);
     await waitFor(() => expect(loadedView.getByText('Week 1')).toBeTruthy());
     expect(loadedView.getAllByRole('tab')).toHaveLength(2);
+    expect(loadedView.getByText('Manual Attendance')).toBeTruthy();
   });
 
   it('AdminCourseSettings shows LoadError retry and saves updated course title', async () => {

@@ -38,7 +38,7 @@ const baseQuiz = {
   week_id: 'w1',
   title: 'Week 1 Quiz',
   description: 'Review',
-  passing_score: 1,
+  passing_score: 60,
   time_limit_minutes: null,
   max_attempts: 2,
   published: false,
@@ -59,14 +59,17 @@ describe('WeekQuizManager', () => {
     jest.mocked(createWeekQuiz).mockResolvedValueOnce({ quiz: baseQuiz, questions: [] });
     jest.mocked(updateWeekQuiz).mockResolvedValueOnce({
       quiz: { ...baseQuiz, published: true },
-      questions: [],
+      questions: [{
+        id: 'qq1', quiz_id: 'q1', question_type: 'multiple_choice', prompt: 'Who led Israel?',
+        options: ['Moses', 'Aaron, his brother'], answer_key: 'Moses', points: 1, sequence: 1,
+      }],
     });
     jest.mocked(createQuizQuestion).mockResolvedValueOnce({
       id: 'qq1',
       quiz_id: 'q1',
       question_type: 'multiple_choice',
       prompt: 'Who led Israel?',
-      options: ['Moses', 'Aaron'],
+      options: ['Moses', 'Aaron, his brother'],
       answer_key: 'Moses',
       points: 1,
       sequence: 1,
@@ -86,7 +89,7 @@ describe('WeekQuizManager', () => {
       quiz_id: 'q1',
       question_type: 'multiple_choice',
       prompt: 'Who led the Exodus?',
-      options: ['Moses', 'Aaron'],
+      options: ['Moses', 'Aaron, his brother'],
       answer_key: 'Moses',
       points: 2,
       sequence: 1,
@@ -109,7 +112,7 @@ describe('WeekQuizManager', () => {
 
     // Create quiz from empty state
     fireEvent.changeText(await view.findByLabelText('Quiz title'), 'Week 1 Quiz');
-    fireEvent.changeText(view.getByLabelText('Passing score'), '1');
+    fireEvent.changeText(view.getByLabelText('Pass mark in percent'), '60%');
     fireEvent.changeText(view.getByLabelText('Max attempts'), '2');
     await act(async () => {
       fireEvent.press(view.getByText('Create Quiz'));
@@ -117,12 +120,35 @@ describe('WeekQuizManager', () => {
     expect(createWeekQuiz).toHaveBeenCalledWith('tok', 'w1', {
       title: 'Week 1 Quiz',
       description: null,
-      passing_score: 1,
+      passing_score: 60,
       max_attempts: 2,
       time_limit_minutes: null,
     });
     await view.findByText('Publish Quiz');
     expect(view.getAllByText('Week 1 Quiz')).toHaveLength(2);
+
+    // An empty quiz stays a draft
+    await act(async () => {
+      fireEvent.press(view.getByText('Publish Quiz'));
+    });
+    expect(updateWeekQuiz).not.toHaveBeenCalled();
+
+    // Add multiple choice question
+    fireEvent.press(view.getByText('+ Add Question'));
+    fireEvent.changeText(view.getByLabelText('Question prompt'), 'Who led Israel?');
+    fireEvent.changeText(view.getByLabelText('Question options'), 'Moses\nAaron, his brother');
+    fireEvent.press(view.getByLabelText('Correct answer: Moses'));
+    await act(async () => {
+      fireEvent.press(view.getByText('Save Question'));
+    });
+    expect(createQuizQuestion).toHaveBeenCalledWith('tok', 'q1', {
+      question_type: 'multiple_choice',
+      prompt: 'Who led Israel?',
+      options: ['Moses', 'Aaron, his brother'],
+      answer_key: 'Moses',
+      points: 1,
+    });
+    await view.findByText('1. Who led Israel?');
 
     // Toggle publish
     await act(async () => {
@@ -130,23 +156,6 @@ describe('WeekQuizManager', () => {
     });
     expect(updateWeekQuiz).toHaveBeenCalledWith('tok', 'q1', { published: true });
     await view.findByText('Unpublish Quiz');
-
-    // Add multiple choice question
-    fireEvent.press(view.getByText('+ Add Question'));
-    fireEvent.changeText(view.getByLabelText('Question prompt'), 'Who led Israel?');
-    fireEvent.changeText(view.getByLabelText('Question options'), 'Moses, Aaron');
-    fireEvent.changeText(view.getByLabelText('Answer key'), 'Moses');
-    await act(async () => {
-      fireEvent.press(view.getByText('Save Question'));
-    });
-    expect(createQuizQuestion).toHaveBeenCalledWith('tok', 'q1', {
-      question_type: 'multiple_choice',
-      prompt: 'Who led Israel?',
-      options: ['Moses', 'Aaron'],
-      answer_key: 'Moses',
-      points: 1,
-    });
-    await view.findByText('1. Who led Israel?');
 
     // Add true/false question
     fireEvent.press(view.getByText('+ Add Question'));
@@ -174,7 +183,7 @@ describe('WeekQuizManager', () => {
     });
     expect(updateQuizQuestion).toHaveBeenCalledWith('tok', 'qq1', {
       prompt: 'Who led the Exodus?',
-      options: ['Moses', 'Aaron'],
+      options: ['Moses', 'Aaron, his brother'],
       answer_key: 'Moses',
       points: 2,
     });
@@ -192,7 +201,7 @@ describe('WeekQuizManager', () => {
       fireEvent.press(view.getByText('View Attempts'));
     });
     expect(listQuizAttemptsAdmin).toHaveBeenCalledWith('tok', 'q1');
-    await view.findByText('#1 · student-1 · 2/2 (passed)');
+    await view.findByText('#1 · student-1 · 2 of 2 (100%) · passed');
 
     // Delete quiz
     await act(async () => {
@@ -201,6 +210,24 @@ describe('WeekQuizManager', () => {
     expect(deleteWeekQuiz).toHaveBeenCalledWith('tok', 'w1');
     await view.findByText('Create Quiz');
 
+    alertSpy.mockRestore();
+  });
+
+  it('shows the pass mark as a percentage and refuses more than 100', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const question = {
+      id: 'qq1', quiz_id: 'q1', question_type: 'true_false' as const, prompt: 'Is water wet?',
+      options: ['True', 'False'], answer_key: 'True', points: 5, sequence: 1,
+    };
+    jest.mocked(getWeekQuizAdmin).mockResolvedValueOnce({ quiz: baseQuiz, questions: [question] });
+    const view = render(<WeekQuizManager weekId="w1" weekNumber={1} />);
+    expect(await view.findByText(/Pass mark: 60% \(3 of 5 points\)/)).toBeTruthy();
+
+    fireEvent.press(view.getByText('Edit Quiz'));
+    fireEvent.changeText(view.getByLabelText('Pass mark in percent'), '101');
+    fireEvent.press(view.getByText('Save Quiz'));
+    expect(alertSpy).toHaveBeenCalledWith('Validation', expect.stringContaining('0 to 100'));
+    expect(updateWeekQuiz).not.toHaveBeenCalled();
     alertSpy.mockRestore();
   });
 });

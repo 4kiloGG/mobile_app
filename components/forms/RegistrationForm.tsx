@@ -165,7 +165,7 @@ export default function RegistrationForm({
             />
           }
           rightIcon={
-            <Pressable 
+            <Pressable accessibilityRole="button" accessibilityLabel={isPasswordVisible ? "Hide password" : "Show password"} 
               onPress={() => setIsPasswordVisible(!isPasswordVisible)}
               style={{ 
                 padding: 8,

@@ -65,6 +65,7 @@ export default function ResourcesScreen() {
         {CATEGORIES.map(category => (
           <Card key={category.key} padded={false} style={{ overflow: 'hidden' }}>
             <Pressable
+              cssInterop={false}
               accessibilityRole="button"
               accessibilityLabel={`${category.title}. ${category.subtitle}`}
               android_ripple={{ color: colors.surfacePressed }}

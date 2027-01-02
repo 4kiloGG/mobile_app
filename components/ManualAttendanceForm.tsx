@@ -14,15 +14,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useQueryClient } from '@tanstack/react-query';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { LoadError } from '@/components/composite/LoadError';
 import Button from '@/components/primitives/Button';
 import Card from '@/components/primitives/Card';
-import { markAttendanceManual } from '@/services/attendance';
+import { getMarkingRoster, markAttendanceManual } from '@/services/attendance';
 import { invalidateAttendanceInClient } from '@/services/cache/invalidate-attendance';
-import { getCourseOfferings, getOfferingSchedule } from '@/services/courses';
+import { getCourseOfferings } from '@/services/courses';
 import { listUpcomingEvents } from '@/services/events/events';
-import { listAllStudents } from '@/services/families';
 import { apiGet } from '@/services/api/client';
 import type { ManualMarkResult, ManualOutcome } from '@/schemas/attendance';
+import { errorMessage } from '@/utils/error-message';
 import { formatBatchAndYear } from '@/utils/ethiopian-calendar';
 
 interface Course {
@@ -55,15 +56,14 @@ interface Student {
   member_id?: string | null;
   id: string;
   full_name: string;
-  academic_year?: string;
   batch_year?: number | null;
   year_of_study?: number | null;
-  email?: string;
+  already_marked?: boolean;
 }
 
 export type ForcedTarget =
-  | { type: 'offering'; id: string; week_id?: string }
-  | { type: 'event'; id: string };
+  | { type: 'offering'; id: string; week_id?: string; title: string }
+  | { type: 'event'; id: string; title: string };
 
 interface ManualAttendanceFormProps {
   visible: boolean;
@@ -72,9 +72,9 @@ interface ManualAttendanceFormProps {
   forcedTarget?: ForcedTarget;
 }
 
-const OUTCOME_META: Record<ManualOutcome, { label: string; colorKey: 'accentGreen' | 'accentBlue' | 'danger' | 'textMuted' }> = {
-  marked: { label: 'Marked', colorKey: 'accentGreen' },
-  already_marked: { label: 'Already marked', colorKey: 'accentBlue' },
+const OUTCOME_META: Record<ManualOutcome, { label: string; colorKey: 'successText' | 'primary' | 'danger' | 'textMuted' }> = {
+  marked: { label: 'Marked', colorKey: 'successText' },
+  already_marked: { label: 'Already marked', colorKey: 'primary' },
   not_registered: { label: 'Not registered', colorKey: 'danger' },
   student_not_found: { label: 'Student not found', colorKey: 'textMuted' },
 };
@@ -83,10 +83,18 @@ export default function ManualAttendanceForm({
   visible,
   onClose,
   token,
-  forcedTarget,
+  forcedTarget: target,
 }: ManualAttendanceFormProps) {
   const { colors } = useThemeTokens();
   const client = useQueryClient();
+
+  // Screens build this object on every draw. Keep the same one until the target really changes, or the
+  // form would reload and lose its results each time the screen behind it refreshes.
+  const targetKey = target ? JSON.stringify(target) : '';
+  const forcedTarget = useMemo<ForcedTarget | undefined>(
+    () => (targetKey ? JSON.parse(targetKey) : undefined),
+    [targetKey],
+  );
 
   const [targetType, setTargetType] = useState<'offering' | 'event' | null>(
     forcedTarget ? forcedTarget.type : null
@@ -112,13 +120,14 @@ export default function ManualAttendanceForm({
 
   const [loadingCourses, setLoadingCourses] = useState(false);
   const [loadingOfferings, setLoadingOfferings] = useState(false);
-  const [loadingWeeks, setLoadingWeeks] = useState(false);
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [studentSearch, setStudentSearch] = useState('');
-  const [filteredStudents, setFilteredStudents] = useState<Student[]>([]);
+  const [rosterError, setRosterError] = useState<string | null>(null);
+  /** Raised to load the list again: after marking, or when the user retries. */
+  const [rosterRound, setRosterRound] = useState(0);
 
   const studentNameById = useMemo(() => {
     const map: Record<string, string> = {};
@@ -156,28 +165,6 @@ export default function ManualAttendanceForm({
     }
   };
 
-  const loadStudents = async () => {
-    if (!token) return;
-    setLoadingStudents(true);
-    try {
-      const items = await listAllStudents(token);
-      const normalized = items.map(item => ({
-        id: item.id,
-        full_name: item.full_name || item.id,
-        academic_year: item.academic_year ?? undefined,
-        batch_year: item.batch_year ?? null,
-        year_of_study: item.year_of_study ?? null,
-      }));
-      setStudents(normalized);
-      setFilteredStudents(normalized);
-    } catch (error: any) {
-      console.error('Failed to load students:', error);
-      Alert.alert('Error', error?.message || 'Failed to load students');
-    } finally {
-      setLoadingStudents(false);
-    }
-  };
-
   // Load offerings when a course is selected in standalone mode
   useEffect(() => {
     if (!visible || forcedTarget || !token || !selectedCourseId) {
@@ -204,66 +191,67 @@ export default function ManualAttendanceForm({
     };
   }, [visible, forcedTarget, token, selectedCourseId]);
 
-  // Load weeks whenever an offering is chosen and no week is forced
+  // A choice belongs to one target. Drop it, and the old list, as soon as the target changes, so students
+  // picked for one event, offering or week are never marked in another.
   useEffect(() => {
-    if (!visible || !token || !selectedOfferingId) return;
-    if (forcedTarget?.type === 'offering' && forcedTarget.week_id) {
-      setSelectedWeekId(forcedTarget.week_id);
-      return;
-    }
+    setSelectedStudents(new Set());
+    setStudents([]);
+  }, [targetType, selectedOfferingId, selectedWeekId, selectedEventId]);
+  useEffect(() => {
+    setWeeks([]);
+  }, [selectedOfferingId]);
+
+  // Who can be marked depends on the target: a run's registered students, or for an event every active one.
+  // Every staff role that may mark can read this list; the full student list is for admins only.
+  useEffect(() => {
+    if (!visible || !token) return;
+    const isOffering = targetType === 'offering' && selectedOfferingId;
+    const isEvent = targetType === 'event' && selectedEventId;
+    if (!isOffering && !isEvent) return;
     let active = true;
-    setLoadingWeeks(true);
-    getOfferingSchedule(selectedOfferingId, token)
-      .then(schedule => {
+    setLoadingStudents(true);
+    setRosterError(null);
+    getMarkingRoster(
+      token,
+      isOffering
+        ? { course_offering_id: selectedOfferingId, week_id: selectedWeekId ?? undefined }
+        : { event_id: selectedEventId! },
+    )
+      .then(roster => {
         if (!active) return;
-        const wk = (schedule.weeks || []).map(w => ({
-          id: w.week.id,
-          week_number: w.week.week_number,
-          title: w.week.title,
-        }));
-        setWeeks(wk);
-        setSelectedWeekId(prev => (prev && wk.some(w => w.id === prev) ? prev : (wk[0]?.id ?? null)));
+        setWeeks(roster.weeks);
+        setStudents(roster.students.map(s => ({ ...s, full_name: s.full_name || s.member_id || s.id })));
       })
-      .catch(() => {
-        if (active) setWeeks([]);
+      .catch(error => {
+        if (!active) return;
+        // Nobody can see or change a choice without the list, so it must not stay ready to send.
+        setSelectedStudents(new Set());
+        setStudents([]);
+        setRosterError(errorMessage(error, 'Failed to load students.'));
       })
       .finally(() => {
-        if (active) setLoadingWeeks(false);
+        if (active) setLoadingStudents(false);
       });
     return () => {
       active = false;
     };
-  }, [visible, token, selectedOfferingId, forcedTarget]);
+  }, [visible, token, targetType, selectedOfferingId, selectedWeekId, selectedEventId, rosterRound]);
 
-  const batchFilterOptions = useMemo(() => {
-    const batches = Array.from(
-      new Set(students.map(s => s.batch_year).filter((b): b is number => typeof b === 'number'))
-    ).sort((a, b) => b - a);
-    if (batches.length > 0) {
-      return batches.map(b => ({ key: `batch:${b}`, label: `Batch ${b}`, batchYear: b }));
-    }
-    const years = Array.from(
-      new Set(students.map(s => s.academic_year).filter((y): y is string => Boolean(y && y.trim())))
+  const batches = useMemo(
+    () => Array.from(new Set(students.map(s => s.batch_year).filter((b): b is number => typeof b === 'number')))
+      .sort((a, b) => b - a),
+    [students],
+  );
+
+  const filteredStudents = useMemo(() => {
+    const q = studentSearch.trim().toLowerCase();
+    if (!q) return students;
+    return students.filter(
+      student =>
+        student.full_name.toLowerCase().includes(q) ||
+        student.member_id?.toLowerCase().includes(q) ||
+        (student.batch_year != null && String(student.batch_year).includes(q))
     );
-    return years.map(y => ({ key: `year:${y}`, label: y, legacyYear: y }));
-  }, [students]);
-
-  // Filter students based on search
-  useEffect(() => {
-    if (!studentSearch.trim()) {
-      setFilteredStudents(students);
-    } else {
-      const q = studentSearch.toLowerCase();
-      setFilteredStudents(
-        students.filter(
-          student =>
-            student.full_name.toLowerCase().includes(q) ||
-            student.member_id?.toLowerCase().includes(q) ||
-            (student.batch_year != null && String(student.batch_year).includes(q)) ||
-            (student.academic_year && student.academic_year.toLowerCase().includes(q))
-        )
-      );
-    }
   }, [studentSearch, students]);
 
   // Sync forced target and load catalogs on open
@@ -285,7 +273,6 @@ export default function ManualAttendanceForm({
       void loadCourses();
       void loadEvents();
     }
-    void loadStudents();
   }, [visible, forcedTarget]);
 
   const resetSelection = () => {
@@ -307,6 +294,7 @@ export default function ManualAttendanceForm({
   const handleMarkMore = () => {
     setSelectedStudents(new Set());
     setResults(null);
+    setRosterRound(round => round + 1);
   };
 
   const toggleStudent = (studentId: string) => {
@@ -316,9 +304,9 @@ export default function ManualAttendanceForm({
     setSelectedStudents(next);
   };
 
-  const selectAllVisibleStudents = () => {
+  const selectStudents = (chosen: Student[]) => {
     const next = new Set(selectedStudents);
-    filteredStudents.forEach(student => next.add(student.id));
+    chosen.filter(student => !student.already_marked).forEach(student => next.add(student.id));
     setSelectedStudents(next);
   };
 
@@ -326,14 +314,8 @@ export default function ManualAttendanceForm({
     setSelectedStudents(new Set());
   };
 
-  const selectByBatchOption = (opt: { batchYear?: number; legacyYear?: string }) => {
-    const next = new Set(selectedStudents);
-    students
-      .filter(student =>
-        opt.batchYear != null ? student.batch_year === opt.batchYear : student.academic_year === opt.legacyYear
-      )
-      .forEach(student => next.add(student.id));
-    setSelectedStudents(next);
+  const selectBatch = (batchYear: number) => {
+    selectStudents(students.filter(student => student.batch_year === batchYear));
   };
 
   const hasValidTarget =
@@ -341,6 +323,7 @@ export default function ManualAttendanceForm({
     (targetType === 'offering' && Boolean(selectedOfferingId) && Boolean(selectedWeekId));
 
   const handleSubmit = async () => {
+    if (loadingStudents || rosterError) return;
     if (!token || selectedStudents.size === 0) {
       Alert.alert('Error', 'Please select a target and at least one student');
       return;
@@ -385,6 +368,7 @@ export default function ManualAttendanceForm({
   };
 
   const getSelectedTargetTitle = () => {
+    if (forcedTarget) return forcedTarget.title;
     if (targetType === 'event' && selectedEventId) {
       const event = events.find(e => e.id === selectedEventId);
       return event ? event.title : `Event ${selectedEventId}`;
@@ -404,10 +388,10 @@ export default function ManualAttendanceForm({
     !(forcedTarget?.type === 'offering' && forcedTarget.week_id);
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
       <View style={[styles.container, { backgroundColor: colors.bg }]}>
         <LinearGradient
-          colors={[colors.accent, colors.primaryHover]}
+          colors={[colors.primary, colors.primaryHover]}
           style={styles.header}
         >
           <View style={styles.headerContent}>
@@ -417,13 +401,13 @@ export default function ManualAttendanceForm({
                 Manual Attendance
               </Text>
             </View>
-            <Pressable onPress={handleClose} style={styles.closeButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={handleClose} style={styles.closeButton}>
               <Ionicons name="close" size={24} color={colors.surface} />
             </Pressable>
           </View>
         </LinearGradient>
 
-        <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+        <ScrollView keyboardShouldPersistTaps="handled" style={styles.content} contentContainerStyle={styles.contentContainer}>
           {results ? (
             <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
               <Text style={[styles.sectionTitle, { color: colors.primary }]}>
@@ -472,13 +456,13 @@ export default function ManualAttendanceForm({
                       style={[
                         styles.targetTypeButton,
                         {
-                          backgroundColor: targetType === 'offering' ? colors.accent + '20' : colors.surfaceAlt,
-                          borderColor: targetType === 'offering' ? colors.accent : colors.borderSubtle,
+                          backgroundColor: targetType === 'offering' ? colors.primary + '20' : colors.surfaceAlt,
+                          borderColor: targetType === 'offering' ? colors.primary : colors.borderSubtle,
                         },
                       ]}
                     >
-                      <Ionicons name="school" size={20} color={targetType === 'offering' ? colors.accent : colors.textMuted} />
-                      <Text style={[styles.targetTypeText, { color: targetType === 'offering' ? colors.accent : colors.textMuted }]}>
+                      <Ionicons name="school" size={20} color={targetType === 'offering' ? colors.primary : colors.textMuted} />
+                      <Text style={[styles.targetTypeText, { color: targetType === 'offering' ? colors.primary : colors.textMuted }]}>
                         Course Week
                       </Text>
                     </Pressable>
@@ -492,13 +476,13 @@ export default function ManualAttendanceForm({
                       style={[
                         styles.targetTypeButton,
                         {
-                          backgroundColor: targetType === 'event' ? colors.accent + '20' : colors.surfaceAlt,
-                          borderColor: targetType === 'event' ? colors.accent : colors.borderSubtle,
+                          backgroundColor: targetType === 'event' ? colors.primary + '20' : colors.surfaceAlt,
+                          borderColor: targetType === 'event' ? colors.primary : colors.borderSubtle,
                         },
                       ]}
                     >
-                      <Ionicons name="calendar" size={20} color={targetType === 'event' ? colors.accent : colors.textMuted} />
-                      <Text style={[styles.targetTypeText, { color: targetType === 'event' ? colors.accent : colors.textMuted }]}>
+                      <Ionicons name="calendar" size={20} color={targetType === 'event' ? colors.primary : colors.textMuted} />
+                      <Text style={[styles.targetTypeText, { color: targetType === 'event' ? colors.primary : colors.textMuted }]}>
                         Event
                       </Text>
                     </Pressable>
@@ -510,9 +494,9 @@ export default function ManualAttendanceForm({
                 <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
                   <Text style={[styles.sectionTitle, { color: colors.primary }]}>2. Select Course & Offering</Text>
                   {loadingCourses ? (
-                    <ActivityIndicator size="small" color={colors.accent} />
+                    <ActivityIndicator size="small" color={colors.primary} />
                   ) : (
-                    <ScrollView style={styles.targetList} nestedScrollEnabled>
+                    <ScrollView keyboardShouldPersistTaps="handled" style={styles.targetList} nestedScrollEnabled>
                       {courses.map(course => (
                         <Pressable
                           key={course.id}
@@ -524,8 +508,8 @@ export default function ManualAttendanceForm({
                           style={[
                             styles.targetItem,
                             {
-                              backgroundColor: selectedCourseId === course.id ? colors.accent + '10' : 'transparent',
-                              borderColor: selectedCourseId === course.id ? colors.accent : colors.borderSubtle,
+                              backgroundColor: selectedCourseId === course.id ? colors.primary + '10' : 'transparent',
+                              borderColor: selectedCourseId === course.id ? colors.primary : colors.borderSubtle,
                             },
                           ]}
                         >
@@ -538,7 +522,7 @@ export default function ManualAttendanceForm({
                             </Text>
                           </View>
                           {selectedCourseId === course.id && (
-                            <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
+                            <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
                           )}
                         </Pressable>
                       ))}
@@ -549,13 +533,13 @@ export default function ManualAttendanceForm({
                     <View style={{ marginTop: 12 }}>
                       <Text style={[styles.subLabel, { color: colors.charcoal }]}>Offering</Text>
                       {loadingOfferings ? (
-                        <ActivityIndicator size="small" color={colors.accent} />
+                        <ActivityIndicator size="small" color={colors.primary} />
                       ) : offerings.length === 0 ? (
                         <Text style={[styles.studentDetails, { color: colors.textMuted }]}>
                           No offerings found for this course.
                         </Text>
                       ) : (
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                           {offerings.map(o => (
                             <Pressable
                               key={o.id}
@@ -566,8 +550,8 @@ export default function ManualAttendanceForm({
                               style={[
                                 styles.chip,
                                 {
-                                  borderColor: o.id === selectedOfferingId ? colors.accent : colors.borderSubtle,
-                                  backgroundColor: o.id === selectedOfferingId ? colors.accent : colors.surfaceAlt,
+                                  borderColor: o.id === selectedOfferingId ? colors.primary : colors.borderSubtle,
+                                  backgroundColor: o.id === selectedOfferingId ? colors.primary : colors.surfaceAlt,
                                 },
                               ]}
                             >
@@ -586,14 +570,16 @@ export default function ManualAttendanceForm({
               {needsWeekPicker && (
                 <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
                   <Text style={[styles.sectionTitle, { color: colors.primary }]}>Select Week (required)</Text>
-                  {loadingWeeks ? (
-                    <ActivityIndicator size="small" color={colors.accent} />
+                  {loadingStudents && weeks.length === 0 ? (
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : weeks.length === 0 && rosterError ? (
+                    <LoadError message={rosterError} onRetry={() => setRosterRound(round => round + 1)} />
                   ) : weeks.length === 0 ? (
                     <Text style={[styles.studentDetails, { color: colors.danger }]}>
-                      No weeks published for this offering yet.
+                      This offering has no weeks yet.
                     </Text>
                   ) : (
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                    <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                       {weeks.map(w => (
                         <Pressable
                           key={w.id}
@@ -601,8 +587,8 @@ export default function ManualAttendanceForm({
                           style={[
                             styles.chip,
                             {
-                              borderColor: w.id === selectedWeekId ? colors.accent : colors.borderSubtle,
-                              backgroundColor: w.id === selectedWeekId ? colors.accent : colors.surfaceAlt,
+                              borderColor: w.id === selectedWeekId ? colors.primary : colors.borderSubtle,
+                              backgroundColor: w.id === selectedWeekId ? colors.primary : colors.surfaceAlt,
                             },
                           ]}
                         >
@@ -620,9 +606,9 @@ export default function ManualAttendanceForm({
                 <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
                   <Text style={[styles.sectionTitle, { color: colors.primary }]}>2. Select Event</Text>
                   {loadingEvents ? (
-                    <ActivityIndicator size="small" color={colors.accent} />
+                    <ActivityIndicator size="small" color={colors.primary} />
                   ) : (
-                    <ScrollView style={styles.targetList} nestedScrollEnabled>
+                    <ScrollView keyboardShouldPersistTaps="handled" style={styles.targetList} nestedScrollEnabled>
                       {events.map(event => (
                         <Pressable
                           key={event.id}
@@ -630,8 +616,8 @@ export default function ManualAttendanceForm({
                           style={[
                             styles.targetItem,
                             {
-                              backgroundColor: selectedEventId === event.id ? colors.accent + '10' : 'transparent',
-                              borderColor: selectedEventId === event.id ? colors.accent : colors.borderSubtle,
+                              backgroundColor: selectedEventId === event.id ? colors.primary + '10' : 'transparent',
+                              borderColor: selectedEventId === event.id ? colors.primary : colors.borderSubtle,
                             },
                           ]}
                         >
@@ -649,7 +635,7 @@ export default function ManualAttendanceForm({
                             )}
                           </View>
                           {selectedEventId === event.id && (
-                            <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
+                            <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
                           )}
                         </Pressable>
                       ))}
@@ -661,10 +647,11 @@ export default function ManualAttendanceForm({
               {hasValidTarget && (
                 <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}>
                   <Text style={[styles.sectionTitle, { color: colors.primary }]}>
-                    3. Select Students ({selectedStudents.size} selected)
+                    {forcedTarget ? '' : '3. '}Select Students ({selectedStudents.size} selected)
                   </Text>
 
                   <TextInput
+                    accessibilityLabel="Search students"
                     placeholder="Search students..."
                     value={studentSearch}
                     onChangeText={setStudentSearch}
@@ -680,8 +667,8 @@ export default function ManualAttendanceForm({
                   />
 
                   <View style={styles.bulkActions}>
-                    <Pressable onPress={selectAllVisibleStudents} style={styles.bulkButton}>
-                      <Text style={[styles.bulkButtonText, { color: colors.accent }]}>
+                    <Pressable onPress={() => selectStudents(filteredStudents)} style={styles.bulkButton}>
+                      <Text style={[styles.bulkButtonText, { color: colors.primary }]}>
                         Select All Visible
                       </Text>
                     </Pressable>
@@ -693,23 +680,33 @@ export default function ManualAttendanceForm({
                   </View>
 
                   <View style={styles.yearFilters}>
-                    {batchFilterOptions.map(opt => (
+                    {batches.map(batch => (
                       <Pressable
-                        key={opt.key}
-                        onPress={() => selectByBatchOption(opt)}
-                        style={[styles.yearButton, { backgroundColor: colors.accent + '20' }]}
+                        key={batch}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Select batch ${batch}`}
+                        onPress={() => selectBatch(batch)}
+                        style={[styles.yearButton, { backgroundColor: colors.primary + '20' }]}
                       >
-                        <Text style={[styles.yearButtonText, { color: colors.accent }]}>
-                          {opt.label}
-                        </Text>
+                        <Text style={[styles.yearButtonText, { color: colors.primary }]}>Batch {batch}</Text>
                       </Pressable>
                     ))}
                   </View>
 
                   {loadingStudents ? (
-                    <ActivityIndicator size="small" color={colors.accent} />
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : rosterError ? (
+                    <LoadError message={rosterError} onRetry={() => setRosterRound(round => round + 1)} />
+                  ) : students.length === 0 ? (
+                    <Text style={[styles.studentDetails, { color: colors.textMuted }]}>
+                      {targetType === 'offering'
+                        ? 'Nobody is registered for this course run yet.'
+                        : 'There are no active students yet.'}
+                    </Text>
+                  ) : filteredStudents.length === 0 ? (
+                    <Text style={[styles.studentDetails, { color: colors.textMuted }]}>No student matches your search.</Text>
                   ) : (
-                    <ScrollView style={styles.studentsList} nestedScrollEnabled>
+                    <ScrollView keyboardShouldPersistTaps="handled" style={styles.studentsList} nestedScrollEnabled>
                       {filteredStudents.map(student => (
                         <Pressable
                           key={student.id}
@@ -717,8 +714,8 @@ export default function ManualAttendanceForm({
                           style={[
                             styles.studentItem,
                             {
-                              backgroundColor: selectedStudents.has(student.id) ? colors.accent + '10' : 'transparent',
-                              borderColor: selectedStudents.has(student.id) ? colors.accent : colors.borderSubtle,
+                              backgroundColor: selectedStudents.has(student.id) ? colors.primary + '10' : 'transparent',
+                              borderColor: selectedStudents.has(student.id) ? colors.primary : colors.borderSubtle,
                             },
                           ]}
                         >
@@ -727,16 +724,17 @@ export default function ManualAttendanceForm({
                               {student.full_name}
                             </Text>
                             <Text style={[styles.studentDetails, { color: colors.textMuted }]}>
-                              {formatBatchAndYear(student.batch_year, student.year_of_study, student.academic_year) || 'No batch'}
+                              {formatBatchAndYear(student.batch_year, student.year_of_study) || 'No batch'}
                               {student.member_id ? ` • ${student.member_id}` : ''}
+                              {student.already_marked ? ' • Already marked' : ''}
                             </Text>
                           </View>
                           <View
                             style={[
                               styles.checkbox,
                               {
-                                backgroundColor: selectedStudents.has(student.id) ? colors.accent : 'transparent',
-                                borderColor: colors.accent,
+                                backgroundColor: selectedStudents.has(student.id) ? colors.primary : 'transparent',
+                                borderColor: colors.primary,
                               },
                             ]}
                           >
@@ -752,8 +750,8 @@ export default function ManualAttendanceForm({
               )}
 
               {hasValidTarget && selectedStudents.size > 0 && (
-                <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.accent }]}>
-                  <Text style={[styles.sectionTitle, { color: colors.accent }]}>
+                <Card style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.primary }]}>
+                  <Text style={[styles.sectionTitle, { color: colors.primary }]}>
                     Summary
                   </Text>
                   <Text style={[styles.summaryText, { color: colors.charcoal }]}>
@@ -774,7 +772,7 @@ export default function ManualAttendanceForm({
               title={submitting ? 'Marking Attendance...' : 'Mark Attendance'}
               onPress={handleSubmit}
               loading={submitting}
-              disabled={submitting}
+              disabled={submitting || loadingStudents || Boolean(rosterError)}
               style={styles.submitButton}
             />
           </View>
@@ -786,7 +784,7 @@ export default function ManualAttendanceForm({
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingTop: 60, paddingBottom: 20, paddingHorizontal: 20 },
+  header: { paddingTop: 20, paddingBottom: 20, paddingHorizontal: 20 },
   headerContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   headerTitle: { fontSize: 20, fontWeight: '600', marginLeft: 12 },

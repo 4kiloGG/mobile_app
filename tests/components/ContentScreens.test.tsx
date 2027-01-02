@@ -113,7 +113,7 @@ describe('home screen', () => {
     jest.mocked(listUpcomingEvents).mockRejectedValue({ message: 'Events are down.', status: 500 });
     jest.mocked(getMyProfile).mockResolvedValue({ profile: { user_id: 'me', first_name: 'Sara' }, profile_complete: true });
     jest.mocked(getMyAttendance).mockResolvedValue({
-      runs: [{ run_id: 'r1', course_id: 'c1', course_title: 'Bible Study', ec_year: 2019, status: 'active', weeks: [], week_count: 4, present_count: 3 }],
+      runs: [{ run_id: 'r1', course_id: 'c1', course_title: 'Bible Study', ec_year: 2019, status: 'open', weeks: [], week_count: 4, present_count: 3 }],
       events: [],
     });
     const view = render(<HomeDashboard />, queryWrapper());
