@@ -224,6 +224,8 @@ export default function ManualAttendanceForm({
       })
       .catch(error => {
         if (!active) return;
+        // Nobody can see or change a choice without the list, so it must not stay ready to send.
+        setSelectedStudents(new Set());
         setStudents([]);
         setRosterError(errorMessage(error, 'Failed to load students.'));
       })
@@ -321,7 +323,7 @@ export default function ManualAttendanceForm({
     (targetType === 'offering' && Boolean(selectedOfferingId) && Boolean(selectedWeekId));
 
   const handleSubmit = async () => {
-    if (loadingStudents) return;
+    if (loadingStudents || rosterError) return;
     if (!token || selectedStudents.size === 0) {
       Alert.alert('Error', 'Please select a target and at least one student');
       return;
@@ -570,6 +572,8 @@ export default function ManualAttendanceForm({
                   <Text style={[styles.sectionTitle, { color: colors.primary }]}>Select Week (required)</Text>
                   {loadingStudents && weeks.length === 0 ? (
                     <ActivityIndicator size="small" color={colors.primary} />
+                  ) : weeks.length === 0 && rosterError ? (
+                    <LoadError message={rosterError} onRetry={() => setRosterRound(round => round + 1)} />
                   ) : weeks.length === 0 ? (
                     <Text style={[styles.studentDetails, { color: colors.danger }]}>
                       This offering has no weeks yet.
@@ -768,7 +772,7 @@ export default function ManualAttendanceForm({
               title={submitting ? 'Marking Attendance...' : 'Mark Attendance'}
               onPress={handleSubmit}
               loading={submitting}
-              disabled={submitting || loadingStudents}
+              disabled={submitting || loadingStudents || Boolean(rosterError)}
               style={styles.submitButton}
             />
           </View>

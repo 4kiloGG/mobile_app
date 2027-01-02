@@ -92,6 +92,18 @@ it('says why the list is empty, and lets a failed load be tried again', async ()
   expect(await screen.findByText('Nobody is registered for this course run yet.')).toBeTruthy();
 });
 
+it('says the weeks failed to load, rather than that there are none', async () => {
+  jest.mocked(getMarkingRoster)
+    .mockRejectedValueOnce(new Error('No connection'))
+    .mockResolvedValueOnce(roster([], [{ id: 'w1', week_number: 1 }]));
+  render(form({ type: 'offering', id: 'off-1', title: 'Friday group' }));
+
+  expect(await screen.findByText('No connection')).toBeTruthy();
+  expect(screen.queryByText('This offering has no weeks yet.')).toBeNull();
+  fireEvent.press(screen.getByText('Try again'));
+  expect(await screen.findByText('Week 1')).toBeTruthy();
+});
+
 it('lists students for an event', async () => {
   jest.mocked(getMarkingRoster).mockResolvedValue(roster([{ id: 's1', full_name: 'Abel' }]));
   render(form({ type: 'event', id: 'ev-1', title: 'Vigil' }));
@@ -110,8 +122,9 @@ describe('switching to another target', () => {
   );
   const held = () => {
     let release: (value: any) => void = () => {};
-    const promise = new Promise<any>(resolve => { release = resolve; });
-    return { promise, release };
+    let fail: (error: Error) => void = () => {};
+    const promise = new Promise<any>((resolve, reject) => { release = resolve; fail = reject; });
+    return { promise, release, fail };
   };
 
   beforeEach(() => {
@@ -191,5 +204,33 @@ describe('switching to another target', () => {
     expect(markAttendanceManual).not.toHaveBeenCalled();
     await act(async () => { again.release(roster([{ id: 's1', full_name: 'Abel' }])); });
     expect(screen.getByText(/1 selected\)/)).toBeTruthy();
+  });
+
+  it('drops the choice when the same list fails to load again, and sends nothing until it is back', async () => {
+    const again = held();
+    jest.mocked(getMarkingRoster)
+      .mockResolvedValueOnce(roster([{ id: 's1', full_name: 'Abel' }]))
+      .mockReturnValueOnce(again.promise)
+      .mockResolvedValueOnce(roster([{ id: 's1', full_name: 'Abel' }]));
+    const sheet = (token: string) => (
+      <QueryClientProvider client={client}>
+        <ThemeProvider>
+          <ManualAttendanceForm visible onClose={jest.fn()} token={token} forcedTarget={{ type: 'event', id: 'A', title: 'Vigil' }} />
+        </ThemeProvider>
+      </QueryClientProvider>
+    );
+    const view = render(sheet('tok'));
+    fireEvent.press(await screen.findByText('Abel'));
+    view.rerender(sheet('renewed'));
+    await act(async () => { again.fail(new Error('No connection')); });
+
+    expect(screen.getByText('No connection')).toBeTruthy();
+    expect(screen.getByText(/0 selected\)/)).toBeTruthy();
+    expect(screen.queryByText('Mark Attendance')).toBeNull();
+
+    fireEvent.press(screen.getByText('Try again'));
+    expect(await screen.findByText('Abel')).toBeTruthy();
+    expect(screen.queryByText('Mark Attendance')).toBeNull();
+    expect(markAttendanceManual).not.toHaveBeenCalled();
   });
 });
