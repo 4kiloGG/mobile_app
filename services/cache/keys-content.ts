@@ -36,5 +36,6 @@ export const contentKeys = {
     events: () => ['home', 'events'] as const,
     attendance: () => ['home', 'attendance'] as const,
     profile: () => ['home', 'profile'] as const,
+    appVersion: () => ['home', 'app-version'] as const,
   },
 };
