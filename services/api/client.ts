@@ -247,6 +247,16 @@ function refreshUnavailable(status: number): RefreshResult {
   return { kind: 'unavailable', error };
 }
 
+/** `fetch`, with words people understand when the server can't be reached. Still a TypeError, so reads are retried. */
+async function send(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (error instanceof TypeError) throw new TypeError('No connection. Check your internet and try again.');
+    throw error;
+  }
+}
+
 export async function attemptRefreshOnce(session: number): Promise<RefreshResult> {
   if (!isCurrentSession(session)) return { kind: 'stale' };
   const auth = getAuth();
@@ -259,7 +269,7 @@ export async function attemptRefreshOnce(session: number): Promise<RefreshResult
 
   const promise = (async (): Promise<RefreshResult> => {
     try {
-      const res = await fetch(buildUrl('/auth/refresh'), {
+      const res = await send(buildUrl('/auth/refresh'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify({ refresh_token: refreshToken }),
@@ -324,7 +334,7 @@ export async function apiRequest<T = any>(path: string, options: RequestInit & {
   };
   if (token) h['Authorization'] = `Bearer ${token}`;
 
-  const res = await fetch(buildUrl(path), { ...rest, headers: h });
+  const res = await send(buildUrl(path), { ...rest, headers: h });
   // Short-circuit 204 No Content success
   if (res.status === 204) {
     return undefined as T;
@@ -374,7 +384,7 @@ export async function apiUpload<T = any>(path: string, form: FormData, token?: s
   };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  const res = await fetch(buildUrl(path), { method: 'POST', headers, body: form as any });
+  const res = await send(buildUrl(path), { method: 'POST', headers, body: form as any });
   const data = await parseJSON(res);
   if (!res.ok) {
     if (res.status === 401) {
