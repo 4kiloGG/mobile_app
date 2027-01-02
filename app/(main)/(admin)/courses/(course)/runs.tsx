@@ -46,6 +46,15 @@ function runStatusTone(status: string): 'success' | 'neutral' | 'info' {
   return 'info';
 }
 
+const TELEGRAM_REASONS: Record<string, string> = {
+  telegram_not_configured: 'Telegram messages are not set up on the server. The student still sees the invitation in the app.',
+  telegram_chat_not_linked: 'This student has not linked Telegram. They still see the invitation in the app.',
+};
+
+function telegramReason(code: string): string {
+  return TELEGRAM_REASONS[code] ?? `Telegram could not deliver it (${code}).`;
+}
+
 export default function AdminCourseRunsScreen() {
   const { token } = useAuth();
   const { courseId } = useAdminCourse();
@@ -447,8 +456,8 @@ export default function AdminCourseRunsScreen() {
                                 Request {invitation.status} · Telegram {invitation.telegram_status || 'not requested'}
                               </Typography>
                               {invitation.telegram_error ? (
-                                <Typography variant="bodyXs" style={{ color: colors.statusError }}>
-                                  {invitation.telegram_error}
+                                <Typography variant="bodyXs" style={{ color: invitation.telegram_status === 'failed' ? colors.statusError : colors.textMuted }}>
+                                  {telegramReason(invitation.telegram_error)}
                                 </Typography>
                               ) : null}
                             </View>
