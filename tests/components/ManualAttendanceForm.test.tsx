@@ -4,16 +4,22 @@ import React from 'react';
 
 import ManualAttendanceForm, { type ForcedTarget } from '@/components/ManualAttendanceForm';
 import { ThemeProvider } from '@/contexts/ThemeContext';
+import { apiGet } from '@/services/api/client';
 import { getMarkingRoster, markAttendanceManual } from '@/services/attendance';
+import { getCourseOfferings } from '@/services/courses';
+import { listUpcomingEvents } from '@/services/events/events';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: ({ children }: any) => children }));
 jest.mock('@/services/attendance', () => ({ getMarkingRoster: jest.fn(), markAttendanceManual: jest.fn() }));
+jest.mock('@/services/courses', () => ({ getCourseOfferings: jest.fn() }));
+jest.mock('@/services/events/events', () => ({ listUpcomingEvents: jest.fn() }));
+jest.mock('@/services/api/client', () => ({ ...jest.requireActual('@/services/api/client'), apiGet: jest.fn() }));
 
 const client = new QueryClient();
 const roster = (students: any[], weeks: any[] = []): any => ({ students, weeks });
 // A new target object each time, as the screens pass it.
-const form = (target: ForcedTarget = { type: 'offering', id: 'off-1', week_id: 'w1', title: 'Friday group · Week 1' }) => (
+const form = (target: ForcedTarget | undefined = { type: 'offering', id: 'off-1', week_id: 'w1', title: 'Friday group · Week 1' }) => (
   <QueryClientProvider client={client}>
     <ThemeProvider>
       <ManualAttendanceForm
@@ -92,4 +98,98 @@ it('lists students for an event', async () => {
 
   expect(await screen.findByText('Abel')).toBeTruthy();
   expect(getMarkingRoster).toHaveBeenCalledWith('tok', { event_id: 'ev-1' });
+});
+
+describe('switching to another target', () => {
+  const open = () => render(
+    <QueryClientProvider client={client}>
+      <ThemeProvider>
+        <ManualAttendanceForm visible onClose={jest.fn()} token="tok" />
+      </ThemeProvider>
+    </QueryClientProvider>,
+  );
+  const held = () => {
+    let release: (value: any) => void = () => {};
+    const promise = new Promise<any>(resolve => { release = resolve; });
+    return { promise, release };
+  };
+
+  beforeEach(() => {
+    jest.mocked(apiGet).mockResolvedValue({ items: [{ id: 'c1', code: 'BIB-1', title: 'Bible', status: 'active' }] } as any);
+    jest.mocked(listUpcomingEvents).mockResolvedValue({
+      items: [{ id: 'A', title: 'Vigil', starts_at: '2027-01-05T10:00:00Z' }, { id: 'B', title: 'Retreat', starts_at: '2027-01-06T10:00:00Z' }],
+    } as any);
+    jest.mocked(getCourseOfferings).mockResolvedValue([{ id: 'off-1', label: 'Friday' }, { id: 'off-2', label: 'Sunday' }] as any);
+  });
+
+  it('never marks the students chosen for one event in another', async () => {
+    const second = held();
+    jest.mocked(getMarkingRoster)
+      .mockResolvedValueOnce(roster([{ id: 's1', full_name: 'Abel' }, { id: 's2', full_name: 'Sara' }]))
+      .mockReturnValueOnce(second.promise);
+    jest.mocked(markAttendanceManual).mockResolvedValue([{ student_id: 's2', outcome: 'marked' }] as any);
+    open();
+    fireEvent.press(screen.getByText('Event'));
+    fireEvent.press(await screen.findByText('Vigil'));
+    fireEvent.press(await screen.findByText('Abel'));
+    expect(screen.getByText('Mark Attendance')).toBeTruthy();
+
+    fireEvent.press(screen.getByText('Retreat'));
+    // The new list is still loading: nobody is chosen, nobody can be chosen, nothing can be sent.
+    expect(screen.getByText(/0 selected\)/)).toBeTruthy();
+    expect(screen.queryByText('Abel')).toBeNull();
+    fireEvent.press(screen.getByText('Select All Visible'));
+    expect(screen.queryByText('Mark Attendance')).toBeNull();
+
+    await act(async () => { second.release(roster([{ id: 's1', full_name: 'Abel' }, { id: 's2', full_name: 'Sara' }])); });
+    expect(screen.queryByText('Mark Attendance')).toBeNull();
+    fireEvent.press(screen.getByText('Sara'));
+    await act(async () => { fireEvent.press(screen.getByText('Mark Attendance')); });
+    expect(markAttendanceManual).toHaveBeenCalledTimes(1);
+    expect(markAttendanceManual).toHaveBeenCalledWith('tok', { event_id: 'B', student_ids: ['s2'] });
+  });
+
+  it('clears the choice for another week, and the weeks for another offering', async () => {
+    const other = held();
+    const weeks = [{ id: 'w1', week_number: 1 }, { id: 'w2', week_number: 2 }];
+    jest.mocked(getMarkingRoster).mockImplementation((_token, target: any) =>
+      target.course_offering_id === 'off-2' ? other.promise : Promise.resolve(roster([{ id: 's1', full_name: 'Abel' }], weeks)));
+    open();
+    fireEvent.press(screen.getByText('Course Week'));
+    fireEvent.press(await screen.findByText('BIB-1'));
+    fireEvent.press(await screen.findByText('Week 1'));
+    fireEvent.press(await screen.findByText('Abel'));
+    expect(screen.getByText('Mark Attendance')).toBeTruthy();
+
+    fireEvent.press(screen.getByText('Week 2'));
+    expect(await screen.findByText('Abel')).toBeTruthy();
+    expect(screen.queryByText('Mark Attendance')).toBeNull();
+
+    // Week 1 and 2 belong to the Friday group, so they must not be offered for Sunday while its weeks load.
+    fireEvent.press(screen.getByText('Sunday'));
+    expect(screen.queryByText('Week 1')).toBeNull();
+    await act(async () => { other.release(roster([], [{ id: 'w9', week_number: 9 }])); });
+    expect(screen.getByText('Week 9')).toBeTruthy();
+  });
+
+  it('keeps the choice, but waits, while the same list loads again', async () => {
+    const again = held();
+    jest.mocked(getMarkingRoster)
+      .mockResolvedValueOnce(roster([{ id: 's1', full_name: 'Abel' }]))
+      .mockReturnValueOnce(again.promise);
+    const sheet = (token: string) => (
+      <QueryClientProvider client={client}>
+        <ThemeProvider>
+          <ManualAttendanceForm visible onClose={jest.fn()} token={token} forcedTarget={{ type: 'event', id: 'A', title: 'Vigil' }} />
+        </ThemeProvider>
+      </QueryClientProvider>
+    );
+    const view = render(sheet('tok'));
+    fireEvent.press(await screen.findByText('Abel'));
+    view.rerender(sheet('renewed'));
+    await act(async () => { fireEvent.press(screen.getByText('Mark Attendance')); });
+    expect(markAttendanceManual).not.toHaveBeenCalled();
+    await act(async () => { again.release(roster([{ id: 's1', full_name: 'Abel' }])); });
+    expect(screen.getByText(/1 selected\)/)).toBeTruthy();
+  });
 });
