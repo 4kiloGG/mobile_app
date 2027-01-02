@@ -212,7 +212,7 @@ export function ForumPostCard({ post, onPress }: Props) {
                     fontSize: 11,
                   }}
                 >
-                  {formatRelativeTime(post.created_at)}
+                  {[post.author_name, formatRelativeTime(post.created_at)].filter(Boolean).join(' · ')}
                 </Typography>
               </View>
               
