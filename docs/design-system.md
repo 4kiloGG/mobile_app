@@ -74,7 +74,7 @@ All are in `components/primitives/` unless noted.
 2. A search field if the list can be long.
 3. While loading: `ListSkeleton`. If it failed: `LoadError`. If empty: `EmptyState`.
 4. A `FlatList` with pull-to-refresh, never a long list inside a `ScrollView`.
-5. `KeyboardAvoidingView` around forms.
+5. `KeyboardAvoidingView` around forms, with `behavior={Platform.OS === 'ios' ? 'padding' : undefined}`. On Android `KeyboardSpace` in the root layout already ends every screen at the keyboard, so a second one would leave a gap.
 6. A question before anything that can't be undone.
 
 ## Words on screen
