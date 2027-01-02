@@ -36,7 +36,7 @@ export default function OfferingPickerScreen() {
     setLoading(true);
     setError(null);
     try {
-      const list = await getCourseOfferings(courseId, token);
+      const list = await getCourseOfferings(courseId, token, { mine: true });
       setItems(list);
       setLoaded(true);
     } catch (e: any) {
