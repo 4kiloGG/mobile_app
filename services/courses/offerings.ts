@@ -66,8 +66,13 @@ export async function updateOffering(
 }
 
 
-export async function fetchCourseOfferings(courseId: string, token: string): Promise<CourseOfferingDetail[]> {
-  const raw = await apiGet(`/courses/${encodeURIComponent(courseId)}/offerings`, token);
+/** With `mine`, only the class times of the runs the caller is registered in. */
+export async function fetchCourseOfferings(
+  courseId: string,
+  token: string,
+  { mine = false }: { mine?: boolean } = {},
+): Promise<CourseOfferingDetail[]> {
+  const raw = await apiGet(`/courses/${encodeURIComponent(courseId)}/offerings${mine ? '?mine=true' : ''}`, token);
   return parseOrThrow(courseOfferingsListSchema, raw, 'courseOfferingsList');
 }
 export async function fetchOffering(offeringId: string, token: string): Promise<CourseOfferingDetail> {

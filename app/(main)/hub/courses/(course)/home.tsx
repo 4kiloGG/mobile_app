@@ -67,7 +67,7 @@ export default function CourseHomeTab() {
   const findOffering = useCallback(async () => {
     if (!token || !resolvedCourseId || resolvedOfferingId) return;
     try {
-      const list = await getCourseOfferings(resolvedCourseId, token);
+      const list = await getCourseOfferings(resolvedCourseId, token, { mine: true });
       setHasNoOfferings(list.length === 0);
       if (list.length === 1) setOffering(list[0].id);
     } catch (e) {

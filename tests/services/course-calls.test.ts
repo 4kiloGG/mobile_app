@@ -1,7 +1,7 @@
 import { apiGet, apiPost, apiRequest } from '@/services/api/client';
 import { getRegistrationQr, listOpenCourseRuns, registerForCourseRun } from '@/services/course-runs';
 import { updateCourse } from '@/services/courses/admin';
-import { updateOffering } from '@/services/courses/offerings';
+import { fetchCourseOfferings, updateOffering } from '@/services/courses/offerings';
 import { createRecordingComment, getRecording, listCourseRecordings, listRecordingComments } from '@/services/courses/recordings';
 import { getWeekQuiz, listMyQuizAttempts, submitQuizAttempt } from '@/services/quizzes';
 
@@ -30,6 +30,16 @@ describe('course calls use the routes the API has', () => {
 
     expect(apiRequest).toHaveBeenNthCalledWith(1, '/courses/c1', { method: 'PATCH', body: '{"title":"Faith"}', token: 't' });
     expect(apiRequest).toHaveBeenNthCalledWith(2, '/courses/offerings/o1', { method: 'PATCH', body: '{"label":"A"}', token: 't' });
+  });
+
+  it('asks for every class time, or only the caller\'s own', async () => {
+    jest.mocked(apiGet).mockResolvedValue([offering]);
+
+    await fetchCourseOfferings('c1', 't');
+    await fetchCourseOfferings('c1', 't', { mine: true });
+
+    expect(apiGet).toHaveBeenNthCalledWith(1, '/courses/c1/offerings', 't');
+    expect(apiGet).toHaveBeenNthCalledWith(2, '/courses/c1/offerings?mine=true', 't');
   });
 
   it('reads recordings and their comments', async () => {
