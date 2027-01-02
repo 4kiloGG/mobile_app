@@ -193,6 +193,10 @@ export default function WeekQuizManager({ weekId, weekNumber }: { weekId: string
       Alert.alert('No questions yet', 'Add at least one question before publishing this quiz.');
       return;
     }
+    if (!data.quiz.published && totalPoints === 0) {
+      Alert.alert('No points yet', 'Give at least one question 1 point or more before publishing this quiz.');
+      return;
+    }
     setBusy(true);
     try {
       const updated = await updateWeekQuiz(token, data.quiz.id, {

@@ -191,6 +191,16 @@ export default function ManualAttendanceForm({
     };
   }, [visible, forcedTarget, token, selectedCourseId]);
 
+  // A choice belongs to one target. Drop it, and the old list, as soon as the target changes, so students
+  // picked for one event, offering or week are never marked in another.
+  useEffect(() => {
+    setSelectedStudents(new Set());
+    setStudents([]);
+  }, [targetType, selectedOfferingId, selectedWeekId, selectedEventId]);
+  useEffect(() => {
+    setWeeks([]);
+  }, [selectedOfferingId]);
+
   // Who can be marked depends on the target: a run's registered students, or for an event every active one.
   // Every staff role that may mark can read this list; the full student list is for admins only.
   useEffect(() => {
@@ -311,6 +321,7 @@ export default function ManualAttendanceForm({
     (targetType === 'offering' && Boolean(selectedOfferingId) && Boolean(selectedWeekId));
 
   const handleSubmit = async () => {
+    if (loadingStudents) return;
     if (!token || selectedStudents.size === 0) {
       Alert.alert('Error', 'Please select a target and at least one student');
       return;
@@ -757,7 +768,7 @@ export default function ManualAttendanceForm({
               title={submitting ? 'Marking Attendance...' : 'Mark Attendance'}
               onPress={handleSubmit}
               loading={submitting}
-              disabled={submitting}
+              disabled={submitting || loadingStudents}
               style={styles.submitButton}
             />
           </View>
