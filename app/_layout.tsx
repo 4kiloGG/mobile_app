@@ -7,6 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 import { AuthContext, AuthProvider } from '../contexts/AuthContext';
+import { KeyboardSpace } from '../components/navigation/KeyboardSpace';
 import { ThemeProvider as AppThemeProvider, useThemeTokens } from '../contexts/ThemeContext';
 import { NotificationProvider } from '../contexts/NotificationContext';
 import { ExpoNotificationProvider } from '../contexts/ExpoNotificationContext';
@@ -101,6 +102,12 @@ function RootLayoutNav() {
     return false;
   }, [loading, group, status, isAuthenticated]);
 
+  // What shows behind a screen: between screens, and while the keyboard moves.
+  const navigationTheme = React.useMemo(
+    () => ({ ...DefaultTheme, dark: mode === 'dark', colors: { ...DefaultTheme.colors, background: colors.bg } }),
+    [mode, colors.bg],
+  );
+
   // The splash stays until we know where the person belongs, or the welcome screen shows first to people
   // who are signed in. On a slow connection the loader takes over after a few seconds.
   const readyToShow = !shouldGate || Boolean(profileError);
@@ -128,7 +135,7 @@ function RootLayoutNav() {
   }, [shouldGate, fade]);
   
   return (
-    <ThemeProvider value={DefaultTheme}>
+    <ThemeProvider value={navigationTheme}>
       {/* Icons that show on the theme's background. Screens with a dark top render LightStatusBar. */}
       <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} />
       {shouldGate && (
@@ -161,14 +168,16 @@ function RootLayoutNav() {
           )}
         </Animated.View>
       )}
-      <Stack screenOptions={{ headerShown: false }}>
-        {/**
-         * Note: Do not declare group routes like (auth), (onboarding), or (admin) here.
-         * Expo Router flattens group segments and they are not navigable by themselves.
-         * Declaring non-existent children can cause "No route named '(group)' exists" errors.
-         * Leaving the Stack empty allows Expo Router to auto-register leaf screens.
-         */}
-      </Stack>
+      <KeyboardSpace>
+        <Stack screenOptions={{ headerShown: false }}>
+          {/**
+           * Note: Do not declare group routes like (auth), (onboarding), or (admin) here.
+           * Expo Router flattens group segments and they are not navigable by themselves.
+           * Declaring non-existent children can cause "No route named '(group)' exists" errors.
+           * Leaving the Stack empty allows Expo Router to auto-register leaf screens.
+           */}
+        </Stack>
+      </KeyboardSpace>
     </ThemeProvider>
   );
 }

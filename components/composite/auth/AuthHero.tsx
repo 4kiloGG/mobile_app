@@ -4,6 +4,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';
 
+// The background is dark green in both themes, so the text stays light in both.
+const HERO_TEXT = '#F4F7FA';
+
 const { height: screenHeight } = Dimensions.get('window');
 
 interface AuthHeroProps {
@@ -148,7 +151,7 @@ export const AuthHero: React.FC<AuthHeroProps> = ({
           <Typography 
             variant="headingXL" 
             style={{ 
-              color: colors.surface, 
+              color: HERO_TEXT,
               fontSize: 28,
               fontFamily: 'Inter_700Bold',
               textAlign: 'center',
@@ -161,7 +164,7 @@ export const AuthHero: React.FC<AuthHeroProps> = ({
           <Typography 
             variant="bodySmMuted" 
             style={{ 
-              color: colors.surface + 'CC', 
+              color: HERO_TEXT + 'CC',
               textAlign: 'center',
               opacity: 0.9,
             }}

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { CommonActions } from '@react-navigation/native';
@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NotificationBadge } from '@/components/primitives/NotificationBadge';
 import { Typography } from '@/components/primitives/Typography';
 import { useThemeTokens } from '@/contexts/ThemeContext';
+import { useKeyboardOpen } from '@/hooks/useKeyboardOpen';
 
 const PRIMARY_TABS: Record<
   string,
@@ -28,6 +29,7 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, mode } = useThemeTokens();
+  const keyboardOpen = useKeyboardOpen();
 
   const visibleRoutes = useMemo(() => {
     const allowed = state.routes.filter(route => route.name in PRIMARY_TABS);
@@ -37,6 +39,9 @@ export default function MainTabBar({ state, descriptors, navigation }: BottomTab
   const focusedRoute = state.routes[state.index];
   const activeRouteKey = focusedRoute?.key;
   const activePillBg = mode === 'dark' ? 'rgba(205, 204, 128, 0.18)' : 'rgba(3, 41, 31, 0.10)';
+
+  // On Android the screen ends at the keyboard, so the bar would sit on top of it and take the form's space.
+  if (keyboardOpen && Platform.OS === 'android') return null;
 
   return (
     <View
