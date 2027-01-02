@@ -34,7 +34,7 @@ const ADMIN_TILES: AdminTile[] = [
   {
     key: 'students',
     title: 'Students',
-    subtitle: 'Search and filter students; export CSV.',
+    subtitle: 'Find people, change roles, disable accounts; export CSV.',
     icon: 'people-outline',
     route: '/students',
   },

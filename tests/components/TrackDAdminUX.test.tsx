@@ -10,15 +10,18 @@ import { ThemeProvider } from '@/contexts/ThemeContext';
 import { useAdminStats } from '@/hooks/useAdminStats';
 import { getPendingUsers } from '@/services/admin';
 import { apiGet } from '@/services/api/client';
+import { adminKeys } from '@/services/cache/keys-admin';
 import { createCourse } from '@/services/courses';
 import { listApostles, listFamilies, listStudents } from '@/services/families';
 import { queryWrapper } from '../helpers/query';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+let mockFocus: () => void = () => {};
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: mockBack }),
+  useFocusEffect: (effect: () => void) => { mockFocus = effect; },
   Stack: { Screen: () => null },
 }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -96,6 +99,25 @@ describe('Track D admin UX', () => {
 
     fireEvent.press(view.getByLabelText(/Families\. Browse families/));
     expect(mockPush).toHaveBeenCalledWith('/(main)/(admin)/families');
+  });
+
+  it('AdminStudentsScreen opens a person and shows their new role on return without loading the list again', async () => {
+    jest.mocked(listStudents).mockResolvedValue({
+      items: [{ id: 's1', full_name: 'Dawit Bekele', role: 'student', account_status: 'active' }, { id: 's2', full_name: 'Sara Alemu', role: 'admin', account_status: 'disabled' }],
+      next_cursor: null,
+    } as any);
+    const { client, wrapper: QW } = queryWrapper();
+    const view = render(<ThemeProvider><QW><AdminStudentsScreen /></QW></ThemeProvider>);
+    expect(await view.findByText('Dawit Bekele')).toBeTruthy();
+    expect(view.getByText('Admin')).toBeTruthy();
+    expect(view.getByText('Disabled')).toBeTruthy();
+
+    fireEvent.press(view.getByLabelText('Open Dawit Bekele'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/students/[id]', params: { id: 's1' } });
+    client.setQueryData(adminKeys.account('s1'), { role: 'qr-moderator', account_status: 'active' });
+    act(() => mockFocus());
+    expect(view.getByText('QR moderator')).toBeTruthy();
+    expect(listStudents).toHaveBeenCalledTimes(1);
   });
 
   it('AdminStudentsScreen does not loop when next_cursor is non-null', async () => {
